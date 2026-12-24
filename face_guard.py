@@ -13,7 +13,7 @@ import httpx
 
 URL = os.environ.get("FACE_GUARD_URL", "http://127.0.0.1:8765")
 TIMEOUT = 5.0
-ICONS = {"locked": "🔒", "unlocked": "🔓", "paused": "⏸", "disarmed": "⚪", "setup": "🛠"}
+SYMBOLS = {"locked": "●", "unlocked": "○", "paused": "◐", "disarmed": "○", "setup": "◐"}
 
 
 class Unreachable(Exception):
@@ -22,6 +22,8 @@ class Unreachable(Exception):
 
 async def call(method: str, path: str) -> dict:
     """One API call -> the JSON object; any failure is an Unreachable carrying a one-line reason."""
+    if not URL:
+        raise Unreachable("this PC has no Face Guard")
     try:
         async with httpx.AsyncClient(base_url=URL, timeout=TIMEOUT, headers={"X-Face-Guard": "1", "X-Face-Guard-Source": "telegram"}) as c:
             r = await c.request(method, path)
@@ -38,21 +40,22 @@ async def call(method: str, path: str) -> dict:
 
 
 def clock(ts: float) -> str:
-    return time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(ts))
+    """Date and time: written his app's way, with this text where an app cannot."""
+    return f'<tg-time unix="{int(ts)}" format="dt">{time.strftime("%Y-%m-%d %H:%M", time.localtime(ts))}</tg-time>'
 
 
 def status_text(st: dict) -> str:
     """HTML status block: state, reason, since (local time), paused-until, camera, seen faces."""
     state = str(st.get("state"))
-    lines = [f"🛡 <b>Face Guard</b> — {ICONS.get(state, '❔')} <b>{html.escape(state)}</b>"]
+    lines = [f"{SYMBOLS.get(state, '○')} <b>{html.escape(state.capitalize())}</b>"]
     if st.get("reason"):
-        lines.append(f"reason: {html.escape(str(st['reason']))}")
+        lines.append(f"Reason: {html.escape(str(st['reason']))}")
     if st.get("since"):
-        lines.append(f"since: {clock(st['since'])}")
+        lines.append(f"Since: {clock(st['since'])}")
     if st.get("override_until"):
-        lines.append(f"paused until: {clock(st['override_until'])}")
-    lines.append(f"camera: {html.escape(str((st.get('camera') or {}).get('status', '?')))}")
+        lines.append(f"Paused until: {clock(st['override_until'])}")
+    lines.append(f"Camera: {html.escape(str((st.get('camera') or {}).get('status', '?')))}")
     faces = ", ".join(f"{html.escape(f.get('name') or 'unknown')} ({float(f.get('score') or 0):.2f})"
                       for f in st.get("faces") or [])
-    lines.append(f"faces: {faces or 'none'}")
+    lines.append(f"Faces: {faces or 'none'}")
     return "\n".join(lines)

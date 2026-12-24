@@ -1,4 +1,5 @@
-"""Folder listing/validation + real tmux session lifecycle (a fake command stands in for claude)."""
+"""Folder listing/validation + real tmux session lifecycle (a fake command stands in for claude). conftest.py gives every
+test a tmux server of its own."""
 import asyncio
 import json
 import os
@@ -6,24 +7,15 @@ import shutil
 import subprocess
 import threading
 from pathlib import Path
-from types import SimpleNamespace
 
 import pytest
 
+import agent
 import history
 import sessions
-from projects import list_projects, page, resolve_project
+from projects import list_projects, resolve_project
 
 URL_CMD = ["sh", "-c", "echo 'Open: https://claude.ai/code/session_TEST.'; sleep 60"]
-
-
-@pytest.fixture(autouse=True)
-def test_socket(monkeypatch):
-    """Every test gets its own tmux server: never the real `claude-rc` (its kill-server would end
-    every live Claude session), and parallel runs don't kill each other's sessions."""
-    monkeypatch.setattr(sessions, "SOCKET", f"claude-rc-test-{os.getpid()}")
-    yield
-    subprocess.run(["tmux", "-L", sessions.SOCKET, "kill-server"], capture_output=True)
 
 
 def test_list_and_resolve(tmp_path: Path):
@@ -36,14 +28,6 @@ def test_list_and_resolve(tmp_path: Path):
     for bad in ("..", "../x", "", "file.txt", "missing", "escape", "a/b"):
         with pytest.raises(ValueError):
             resolve_project(tmp_path, bad)
-
-
-def test_page():
-    items = [str(i) for i in range(45)]
-    first, pages = page(items, 0, 20)
-    assert pages == 3 and first[0] == (0, "0") and len(first) == 20
-    last, _ = page(items, 9, 20)  # clamped to the last page
-    assert last == [(40, "40"), (41, "41"), (42, "42"), (43, "43"), (44, "44")]
 
 
 def test_tmux_name():
@@ -169,6 +153,14 @@ def test_stop_dead_session_signals_nothing(tmp_path: Path, monkeypatch):
     asyncio.run(run())
 
 
+def test_an_ended_process_that_nobody_collected_is_gone():
+    ended = subprocess.Popen(["true"])
+    os.waitid(os.P_PID, ended.pid, os.WEXITED | os.WNOWAIT)                   # it has ended, its entry is still there
+    assert Path(f"/proc/{ended.pid}").exists() and sessions._started(ended.pid) is None
+    ended.wait()
+    assert sessions._started(os.getpid())
+
+
 def test_login_shell_env_matches_terminal_not_bot(monkeypatch):
     """claude must get the user's terminal env (login shell PATH etc.), never the bot's secrets."""
     monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "leak-me")
@@ -241,6 +233,82 @@ def test_wait_for_url_answers_remote_control_trust_prompt(tmp_path: Path):
     asyncio.run(run())
 
 
+# claude 2.1.339's two pickers for a chat started under another login, as the bot's journal captured them
+# (cursor starts on Exit, then on Go Back; arrows stop at the ends, they do not wrap)
+OWNER_DIALOG_TUI = ["bash", "-c", r"""
+s=1; i=0
+draw() { clear; echo '❯ Stop this here'; echo '▔▔▔▔▔▔▔▔'
+  if [ $s = 1 ]; then echo '  This session belongs to another account'; echo '  Started as    another account'
+    echo '  Logged in as  me@x.com'; o=('Exit Claude Code' 'Change login' 'Copy to me@x.com and continue')
+  else echo '  Copy this session to me@x.com?'
+    echo '  Continuing this conversation in a new account shares its history, including the files that Claude read, with that account.'
+    o=('Continue' 'Go Back'); fi
+  for k in "${!o[@]}"; do p=' '; [ $k = $i ] && p='❯'; echo "  $p ${o[$k]}    "; done
+  [ $s = 1 ] && echo '  Enter to confirm · Esc to exit' || echo '  Enter to confirm · Esc to cancel'; }
+draw
+while IFS= read -rsn1 c; do
+  if [ "$c" = $'\e' ]; then read -rsn2 r
+    [ "$r" = '[A' ] && [ $i -gt 0 ] && i=$((i - 1)); [ "$r" = '[B' ] && [ $i -lt $((${#o[@]} - 1)) ] && i=$((i + 1))
+  elif [ -z "$c" ]; then
+    if [ $s = 1 ]; then [ $i = 2 ] || exit 1; s=2; i=1
+    elif [ $i = 0 ]; then echo '/remote-control is active · https://claude.ai/code/session_COPY'; sleep 60
+    else s=1; i=0; fi
+  fi; draw
+done"""]
+
+
+def test_wait_for_url_copies_a_chat_from_another_account(tmp_path: Path):
+    """A chat started under another login asks which account to use, then to confirm the copy: the bot
+    picks "Copy to <current login> and continue", then Continue (never Exit, Change login or Go Back)."""
+    async def run():
+        s = await sessions.start(tmp_path, OWNER_DIALOG_TUI, interactive=True)
+        assert await sessions.wait_for_url(s.name, 10, sessions.RC_URL_RE) == "https://claude.ai/code/session_COPY"
+
+    asyncio.run(run())
+
+
+def test_wait_for_url_turns_remote_control_on_in_the_copy(tmp_path: Path):
+    """claude 2.1.356: small letters in the footer, and the copy opens without Remote Control."""
+    script = OWNER_DIALOG_TUI[2].replace("Enter to confirm", "enter to confirm").replace(
+        "echo '/remote-control is active · https://claude.ai/code/session_COPY'; sleep 60",
+        "clear; echo 'Copied to me@x.com.'; echo '❯ '; echo '  bypass permissions on'; read -r a; "
+        "[ \"$a\" = /remote-control ] && ANSWER; sleep 60")  # with a name behind it claude sends the name as a message
+    line = "echo '/remote-control is active · https://claude.ai/code/session_ON'"
+    window = ("{ echo '  This session is available in the Claude mobile app and at https://claude.ai/code/session_ON.'; "
+              "echo '  ❯ Continue'; echo '  enter to select · esc to close'; read -rsn1 c; [ \"$c\" = $'\\e' ] && echo closed; }")
+
+    async def run(folder: Path, answer: str):
+        folder.mkdir()
+        s = await sessions.start(folder, ["bash", "-c", script.replace("ANSWER", answer)], interactive=True)
+        assert await sessions.wait_for_url(s.name, 20, sessions.RC_URL_RE) == "https://claude.ai/code/session_ON"
+        await asyncio.sleep(0.5)
+        return await sessions.output(s.name)
+
+    async def both():
+        out = await asyncio.gather(run(tmp_path / "line", line), run(tmp_path / "window", window))
+        assert "closed" in out[1]  # the window is shut, so that his next message reaches the chat
+
+    asyncio.run(both())
+
+
+def test_picker_key_on_the_real_screens():
+    confirm = ["▔▔▔▔", "  Copy this session to a@b.com?", ("  Continuing this conversation in a new account "
+               "shares its history, including the files that Claude read, with that account."),
+               "    Continue    ", "  ❯ Go Back                                   ", "  Enter to confirm · Esc to cancel"]
+    assert sessions.picker_key(confirm) == "Up"
+    assert sessions.picker_key(confirm[:3] + ["  ❯ Continue", "    Go Back"] + confirm[-1:]) == "Enter"
+    owner = ["❯ Stop this here", "  This session belongs to another account", "  Started as    another account",
+             "  Logged in as  a@b.com", "  ❯ Exit Claude Code", "    Change login",
+             "    Copy to a@b.com and continue", "  Enter to confirm · Esc to exit"]
+    assert sessions.picker_key(owner) == "Down"
+    assert sessions.picker_key(owner + ["❯ "]) is None              # footer not last: a redrawn chat, hands off
+    assert sessions.picker_key(owner[:4] + ["  ❯ Exit", "    Change login"] + owner[-1:]) is None  # no copy option
+    # 2.1.356 writes the footer in small letters and has a fourth option (23 December 2026)
+    newer = owner[:-1] + ["    Continue, and don't ask again for a@b.com → c@d.com", "  enter to confirm · esc to exit"]
+    assert sessions.picker_key(newer) == "Down"
+    assert sessions.picker_key(confirm[:-1] + ["  enter to confirm · esc to cancel"]) == "Up"
+
+
 def test_wait_for_url_never_types_into_a_redrawn_chat(tmp_path: Path):
     """A resumed chat may quote the trust prompt in its history: only a prompt on the last line is answered."""
     tui = ["sh", "-c", "echo 'Trust /x? [y/N]'; echo '> '; read a; echo got:$a; sleep 60"]
@@ -249,27 +317,6 @@ def test_wait_for_url_never_types_into_a_redrawn_chat(tmp_path: Path):
         s = await sessions.start(tmp_path, tui, interactive=True)
         assert await sessions.wait_for_url(s.name, 2, sessions.RC_URL_RE) is None
         assert "got:" not in await sessions.output(s.name)
-
-    asyncio.run(run())
-
-
-def test_bot_start_through_trust_prompt_reports_link(tmp_path: Path, monkeypatch):
-    """New session end to end in the bot: trust prompt answered, link reported; no link → the pane is shown."""
-    import bot
-    monkeypatch.setattr(sessions, "trust", lambda folder: None)
-    monkeypatch.setattr(sessions, "in_login_shell", lambda cmd: cmd)
-    monkeypatch.setattr(bot, "CLAUDE_CMD", TRUST_PROMPT_CMD)
-    stuck = tmp_path / "stuck"
-    stuck.mkdir()
-
-    async def run():
-        msg = FakeMsg()
-        await bot.start_and_report(msg, tmp_path)
-        assert msg.sent[-1].startswith("✅ Started") and "env_T" in msg.sent[-1]
-        monkeypatch.setattr(bot, "CLAUDE_CMD", ["sh", "-c", "echo 'Connecting… stuck here'; sleep 60"])
-        monkeypatch.setattr(bot, "URL_WAIT", 1)
-        await bot.start_and_report(msg, stuck)
-        assert "No link" in msg.sent[-1] and "stuck here" in msg.sent[-1]
 
     asyncio.run(run())
 
@@ -319,101 +366,7 @@ def test_trust_missing_or_broken_config(tmp_path: Path):
     assert cfg.read_text() == "{ not json"
 
 
-# --- bot.py handlers, with fake Telegram objects (no network) ---
-
-class FakeMsg:
-    def __init__(self, text=""):
-        self.text, self.sent, self.markups = text, [], []
-
-    async def reply_text(self, text, **kw):
-        self.sent.append(text)
-        self.markups.append(kw.get("reply_markup"))
-        return self
-
-    reply_html = reply_text
-
-    async def edit_text(self, text, **kw):
-        self.sent.append(text)
-        self.markups.append(kw.get("reply_markup"))
-
-
-def fake_update(user_id, text="", data=None):
-    msg = FakeMsg(text)
-    answers = []
-
-    async def answer(*a, **kw):
-        answers.append(a)
-
-    async def edit_message_text(text, **kw):
-        await msg.edit_text(text, **kw)
-
-    q = SimpleNamespace(data=data, message=msg, answer=answer, edit_message_text=edit_message_text) if data else None
-    upd = SimpleNamespace(effective_user=SimpleNamespace(id=user_id, username="u"), callback_query=q,
-                          effective_message=msg, message=msg)
-    return upd, msg, answers
-
-
-def test_bot_denies_strangers(monkeypatch):
-    import bot
-    monkeypatch.setattr(bot, "ALLOWED", {1})
-    monkeypatch.setattr(bot, "DENY_TEXT", "nope")
-    upd, msg, _ = fake_update(2, "📂 Projects")
-    asyncio.run(bot.on_text(upd, SimpleNamespace(chat_data={})))
-    assert msg.sent == ["nope"]
-    upd, msg, answers = fake_update(2, data="x:rc-anything")
-    asyncio.run(bot.on_button(upd, SimpleNamespace(chat_data={})))
-    assert answers == [("nope",)] and msg.sent == []
-
-
-def test_bot_old_list_button_opens_its_own_project(tmp_path: Path, monkeypatch):
-    """A button on an older list must open the project it shows, not one from a newer search."""
-    import bot
-    for n in ("alpha", "beta", "foo1", "foo2"):
-        (tmp_path / n).mkdir()
-    monkeypatch.setattr(bot, "ROOT", tmp_path)
-    monkeypatch.setattr(bot, "ALLOWED", {1})
-    opened = []
-
-    async def fake_open(update, ctx, folder):
-        opened.append(folder.name)
-
-    monkeypatch.setattr(bot, "choose", fake_open)
-    ctx = SimpleNamespace(chat_data={})
-    _, first = bot.projects_markup(list_projects(tmp_path), 0, ctx)
-    bot.projects_markup(["foo1", "foo2"], 0, ctx)                      # a later search
-    alpha_btn = first.inline_keyboard[0][0].callback_data
-    asyncio.run(bot.on_button(fake_update(1, data=alpha_btn)[0], ctx))
-    assert opened == ["alpha"]
-    upd, msg, _ = fake_update(1, data="o:999:0")                        # forgotten list
-    asyncio.run(bot.on_button(upd, ctx))
-    assert "out of date" in msg.sent[0] and opened == ["alpha"]
-
-
-def test_bot_home_button_opens_claude_in_home(monkeypatch):
-    """🏠 starts Claude in ~, like the desktop terminal icon; it sits in the menu next to 📂 Projects."""
-    import bot
-    monkeypatch.setattr(bot, "ALLOWED", {1})
-    opened = []
-
-    async def fake_open(update, ctx, folder):
-        opened.append(folder)
-
-    monkeypatch.setattr(bot, "choose", fake_open)
-    assert bot.HOME in [b.text for b in bot.MENU.keyboard[0]]
-    asyncio.run(bot.on_text(fake_update(1, bot.HOME)[0], SimpleNamespace(chat_data={})))
-    assert opened == [Path.home()]
-
-
-def test_bot_rejects_unknown_session_names(monkeypatch):
-    import bot
-    monkeypatch.setattr(bot, "ALLOWED", {1})
-    for data in ("x:", "s:", "x:rc-nope"):
-        upd, msg, _ = fake_update(1, data=data)
-        asyncio.run(bot.on_button(upd, SimpleNamespace(chat_data={})))
-        assert "gone" in msg.sent[0]
-
-
-# --- resume: past chats + the New / Resume flow ---
+# --- resume: past chats ---
 
 def write_chat(projects: Path, folder: Path, sid: str, entries: list[dict], mtime: float) -> None:
     d = history.project_dir(folder, projects)
@@ -449,93 +402,11 @@ def test_list_chats_titles_order_and_filters(tmp_path: Path):
 
 
 def test_resume_cmd_keeps_flags_drops_remote_control_subcommand(monkeypatch):
-    import bot
-    monkeypatch.setattr(bot, "CLAUDE_CMD", ["claude", "remote-control", "--spawn", "same-dir",
-                                            "--permission-mode", "bypassPermissions"])
-    assert bot.resume_cmd("abc", "My Proj") == ["claude", "--permission-mode", "bypassPermissions",
-                                                "--resume", "abc", "--remote-control=My Proj"]
-    monkeypatch.setattr(bot, "CLAUDE_CMD", ["claude", "remote-control", "--spawn=worktree"])
-    assert bot.resume_cmd("abc", "p") == ["claude", "--resume", "abc", "--remote-control=p"]
-
-
-def buttons(markup) -> list:
-    return [b for row in markup.inline_keyboard for b in row]
-
-
-def test_bot_new_or_resume_flow(tmp_path: Path, monkeypatch):
-    """Tap a folder → New / Resume; Resume → past chats by title (paged); tap one → resumed there."""
-    import bot
-    monkeypatch.setattr(bot, "ALLOWED", {1})
-    folder = tmp_path / "proj"
-    folder.mkdir()
-    chats = [history.Chat(f"id{i}", f"chat {i}", 0) for i in range(bot.CHAT_PAGE + 2)]
-    monkeypatch.setattr(bot, "list_chats", lambda f: chats if f == folder else [])
-    opened = []
-
-    async def fake_open(update, ctx, f, chat=None):
-        opened.append((f, chat and chat.id))
-
-    monkeypatch.setattr(bot, "open_project", fake_open)
-    ctx = SimpleNamespace(chat_data={})
-
-    def tap(data):
-        upd, msg, _ = fake_update(1, data=data)
-        asyncio.run(bot.on_button(upd, ctx))
-        return msg
-
-    upd, msg, _ = fake_update(1)
-    asyncio.run(bot.choose(upd, ctx, folder))
-    new_btn, resume_btn = buttons(msg.markups[0])
-    assert "New" in new_btn.text and "Resume" in resume_btn.text and opened == []
-
-    tap(new_btn.callback_data)
-    assert opened == [(folder, None)]
-
-    msg = tap(resume_btn.callback_data)
-    assert f"{len(chats)} past chats" in msg.sent[0]
-    page1 = buttons(msg.markups[0])
-    assert [b.text.split(" · ")[0] for b in page1[:bot.CHAT_PAGE]] == [f"chat {i}" for i in range(bot.CHAT_PAGE)]
-    nxt = next(b for b in page1 if b.text == "▶")
-    page2 = buttons(tap(nxt.callback_data).markups[0])
-    assert page2[0].text.startswith(f"chat {bot.CHAT_PAGE}")
-    tap(page2[1].callback_data)
-    assert opened[-1] == (folder, f"id{bot.CHAT_PAGE + 1}")
-    assert all(len(b.callback_data.encode()) <= 64 for b in page1 + page2)
-
-    for stale in ("n:999", "r:999", "c:999:0", "rp:999:0", page2[1].callback_data.rsplit(":", 1)[0] + ":99"):
-        assert "out of date" in tap(stale).sent[0]
-    assert len(opened) == 2
-
-
-def test_bot_resume_with_no_past_chats_offers_new(tmp_path: Path, monkeypatch):
-    import bot
-    monkeypatch.setattr(bot, "ALLOWED", {1})
-    monkeypatch.setattr(bot, "list_chats", lambda f: [])
-    ctx = SimpleNamespace(chat_data={})
-    fid = bot.remember(ctx, "folders", tmp_path)
-    upd, msg, _ = fake_update(1, data=f"r:{fid}")
-    asyncio.run(bot.on_button(upd, ctx))
-    assert "No past chats" in msg.sent[0] and buttons(msg.markups[0])[0].callback_data == f"n:{fid}"
-
-
-def test_bot_running_folder_skips_the_question(tmp_path: Path, monkeypatch):
-    """One session per folder: if it is running, tapping it just reports it (Output / Stop)."""
-    import bot
-    opened = []
-
-    async def fake_open(update, ctx, f, chat=None):
-        opened.append(f)
-
-    monkeypatch.setattr(bot, "open_project", fake_open)
-
-    async def run():
-        await sessions.start(tmp_path, URL_CMD)
-        upd, msg, _ = fake_update(1)
-        await bot.choose(upd, SimpleNamespace(chat_data={}), tmp_path)
-        return msg
-
-    msg = asyncio.run(run())
-    assert opened == [tmp_path] and msg.sent == []
+    monkeypatch.setenv("CLAUDE_CMD", "claude remote-control --spawn same-dir --permission-mode bypassPermissions")
+    assert agent.resume_cmd("abc", "My Proj") == ["claude", "--permission-mode", "bypassPermissions",
+                                                  "--resume", "abc", "--remote-control=My Proj"]
+    monkeypatch.setenv("CLAUDE_CMD", "claude remote-control --spawn=worktree")
+    assert agent.resume_cmd("abc", "p") == ["claude", "--resume", "abc", "--remote-control=p"]
 
 
 def test_resumed_chat_link_ignores_links_in_redrawn_history(tmp_path: Path):
@@ -568,174 +439,44 @@ def test_stop_interactive_needs_two_ctrl_c(tmp_path: Path, monkeypatch):
     asyncio.run(run())
 
 
-# --- Face Guard: /guard, 🛡 menu button, fg:* callbacks (fake daemon, no network) ---
+# --- Claude login: `claude auth login` in its own tmux pane ---
 
-GUARD_ST = {"state": "locked", "reason": "no face <seen>", "since": 1760000000, "override_until": 0,
-            "camera": {"status": "ok"}, "faces": [{"name": "ajay", "score": 0.91}, {"name": None, "score": 0.3}]}
+GOOD_CODE = "-good_code#state.0123456789"  # leading '-': must be typed as text, not read as a tmux flag
 
-
-def fake_daemon(monkeypatch, status=None, fail=None):
-    """face_guard.call replaced by a recorder; fail = reason string -> the daemon is 'unreachable'."""
-    import face_guard
-    calls = []
-
-    async def call(method, path):
-        calls.append((method, path))
-        if fail:
-            raise face_guard.Unreachable(fail)
-        return dict(status or GUARD_ST)
-
-    monkeypatch.setattr(face_guard, "call", call)
-    return calls
+FAKE_CLAUDE = f"""#!/bin/sh
+case "$1 $2" in
+  "auth login")
+    echo "browser=$BROWSER"
+    echo "If the browser didn't open, visit: https://claude.com/cai/oauth/authorize?code=true&login_hint=$4"
+    printf 'Paste code here if prompted > '
+    read code
+    [ "$code" = '{GOOD_CODE}' ] || {{ echo "OAuth error: invalid code"; exit 1; }}
+    echo "Login successful." ;;
+  "auth status") echo "Email: new@example.com" ;;
+esac
+"""
 
 
-def test_guard_denies_strangers(monkeypatch):
-    import bot
-    monkeypatch.setattr(bot, "ALLOWED", {1})
-    monkeypatch.setattr(bot, "DENY_TEXT", "nope")
-    calls = fake_daemon(monkeypatch)
-    upd, msg, _ = fake_update(2, "/guard")
-    asyncio.run(bot.cmd_guard(upd, SimpleNamespace(chat_data={})))
-    assert msg.sent == ["nope"]
-    for data in ("fg:unlock", "fg:lock", "fg:status"):
-        upd, msg, answers = fake_update(2, data=data)
-        asyncio.run(bot.on_guard_button(upd, SimpleNamespace(chat_data={})))
-        assert answers == [("nope",)] and msg.sent == []
-    assert calls == []                                                  # nothing reached the daemon
+def test_account_login_against_fake_claude(tmp_path: Path, monkeypatch):
+    """Real tmux + login shell: link out, code pasted at the prompt, exit status decides ok / failed."""
+    import account
+    fake = tmp_path / "claude"
+    fake.write_text(FAKE_CLAUDE)
+    fake.chmod(0o755)
+    monkeypatch.setattr(account, "CLAUDE", str(fake))
 
+    async def run():
+        assert await account.submit(GOOD_CODE) == "gone"                 # nothing started yet
+        url = await account.start("new+x@example.com")
+        assert url.startswith("https://claude.com/cai/oauth/authorize?") and "login_hint=new+x@example.com" in url
+        while "Paste code here" not in await sessions.output(account.NAME):  # he needs minutes for the page, a test does not
+            await asyncio.sleep(0.05)
+        assert await account.submit(GOOD_CODE) == "ok"
+        shown = await account.screen()
+        assert "Email: new@example.com" in shown and "browser=true" in shown and "oauth/authorize" not in shown
+        assert await sessions.list_sessions() == []                       # never listed as a project session
+        assert await account.start("new@example.com")                     # replaces the finished one
+        assert await account.submit("bad_code_0123456789abcdef") == "failed"
+        assert "invalid code" in await account.screen()
 
-def test_guard_command_and_menu_button_show_status(monkeypatch):
-    import bot
-    monkeypatch.setattr(bot, "ALLOWED", {1})
-    calls = fake_daemon(monkeypatch)
-    assert bot.GUARD in [b.text for row in bot.MENU.keyboard for b in row]
-    upd, msg, _ = fake_update(1, "/guard")
-    asyncio.run(bot.cmd_guard(upd, SimpleNamespace(chat_data={})))
-    upd2, msg2, _ = fake_update(1, bot.GUARD)
-    asyncio.run(bot.on_text(upd2, SimpleNamespace(chat_data={})))
-    assert calls == [("GET", "/api/status")] * 2
-    for m in (msg, msg2):
-        text = m.sent[0]
-        assert "locked" in text and "no face &lt;seen&gt;" in text and "camera: ok" in text
-        assert "2025-10-09" in text or "2025-10-10" in text             # since, as local time
-        assert "ajay (0.91)" in text and "unknown (0.30)" in text
-        assert [b.callback_data for b in buttons(m.markups[0])] == ["fg:lock", "fg:unlock", "fg:status"]
-
-
-def test_guard_lock_unlock_buttons_call_api_then_show_fresh_status(monkeypatch):
-    import bot
-    monkeypatch.setattr(bot, "ALLOWED", {1})
-    paused = dict(GUARD_ST, state="paused", override_until=1760003600)
-    for data, status, path, word in (("fg:lock", GUARD_ST, "/api/lock", "Lock"),
-                                     ("fg:unlock", paused, "/api/unlock", "Unlock")):
-        calls = fake_daemon(monkeypatch, status)
-        upd, msg, answers = fake_update(1, data=data)
-        asyncio.run(bot.on_guard_button(upd, SimpleNamespace(chat_data={})))
-        assert calls == [("POST", path), ("GET", "/api/status")] and answers == [()]
-        assert word in msg.sent[0] and "camera: ok" in msg.sent[0]
-        assert [b.callback_data for b in buttons(msg.markups[0])] == ["fg:lock", "fg:unlock", "fg:status"]
-    assert "paused until" in msg.sent[0]
-
-
-def test_guard_refresh_only_reads_and_tolerates_unchanged_text(monkeypatch):
-    from telegram.error import BadRequest
-    import bot
-    monkeypatch.setattr(bot, "ALLOWED", {1})
-    calls = fake_daemon(monkeypatch)
-    upd, msg, _ = fake_update(1, data="fg:status")
-
-    async def not_modified(*a, **kw):
-        raise BadRequest("Message is not modified: exactly the same")
-
-    monkeypatch.setattr(msg, "edit_text", not_modified)
-    asyncio.run(bot.on_guard_button(upd, SimpleNamespace(chat_data={})))   # Refresh twice in a row: no error
-    assert calls == [("GET", "/api/status")] and msg.sent == []
-
-
-def test_guard_photo_alert_gets_a_new_status_message(monkeypatch):
-    """The daemon's photo alert has no text to edit: answer with a fresh status message instead."""
-    import bot
-    monkeypatch.setattr(bot, "ALLOWED", {1})
-    fake_daemon(monkeypatch)
-    upd, msg, _ = fake_update(1, data="fg:unlock")
-    msg.photo = (object(),)
-
-    async def no_edit(*a, **kw):
-        raise AssertionError("edit_text on a photo message")
-
-    monkeypatch.setattr(msg, "edit_text", no_edit)
-    asyncio.run(bot.on_guard_button(upd, SimpleNamespace(chat_data={})))
-    assert "camera: ok" in msg.sent[0] and "Unlock" in msg.sent[0]
-
-
-def test_guard_daemon_unreachable_is_one_line_reply(monkeypatch):
-    import bot
-    monkeypatch.setattr(bot, "ALLOWED", {1})
-    fake_daemon(monkeypatch, fail="All connection attempts failed")
-    line = "Face Guard daemon unreachable: All connection attempts failed"
-    upd, msg, _ = fake_update(1, "/guard")
-    asyncio.run(bot.cmd_guard(upd, SimpleNamespace(chat_data={})))
-    assert msg.sent == [line]
-    upd, msg, answers = fake_update(1, data="fg:lock")
-    asyncio.run(bot.on_guard_button(upd, SimpleNamespace(chat_data={})))
-    assert msg.sent == [line] and answers == [()]
-
-
-def test_guard_learning_buttons_approve_or_forget_the_view_then_drop_the_buttons(monkeypatch):
-    """The daemon's 'Is this you?' photo carries fg:ok:<id> / fg:no:<id>."""
-    import bot
-    monkeypatch.setattr(bot, "ALLOWED", {1})
-    for data, call, word in (("fg:ok:0123456789ab", ("POST", "/api/learning/items/0123456789ab/approve"), "Learned"),
-                             ("fg:no:0123456789ab", ("DELETE", "/api/learning/items/0123456789ab"), "Forgotten")):
-        calls = fake_daemon(monkeypatch, {"ok": True})
-        upd, msg, answers = fake_update(1, data=data)
-        cleared = []
-
-        async def clear(**kw):
-            cleared.append(kw)
-
-        upd.callback_query.edit_message_reply_markup = clear
-        asyncio.run(bot.on_guard_button(upd, SimpleNamespace(chat_data={})))
-        assert calls == [call] and answers == [()] and word in msg.sent[0] and cleared == [{"reply_markup": None}]
-    for bad in ("fg:ok:../../api/lock", "fg:no:0123456789AB", "fg:ok:"):   # never build a path from junk
-        calls = fake_daemon(monkeypatch)
-        upd, msg, _ = fake_update(1, data=bad)
-        asyncio.run(bot.on_guard_button(upd, SimpleNamespace(chat_data={})))
-        assert calls == [] and msg.sent == []
-
-
-def test_guard_learning_button_reports_the_daemon_refusal(monkeypatch):
-    import bot
-    monkeypatch.setattr(bot, "ALLOWED", {1})
-    fake_daemon(monkeypatch, fail="not waiting for approval (HTTP 409)")
-    upd, msg, _ = fake_update(1, data="fg:ok:0123456789ab")
-    asyncio.run(bot.on_guard_button(upd, SimpleNamespace(chat_data={})))
-    assert msg.sent == ["⚠️ Face Guard: not waiting for approval (HTTP 409)"]
-
-
-def test_face_guard_call_sends_header_and_maps_failures(monkeypatch):
-    import httpx
-    import face_guard
-    seen = []
-
-    def handler(req: httpx.Request) -> httpx.Response:
-        seen.append((req.method, req.url.path, req.headers.get("x-face-guard")))
-        if req.url.path == "/api/lock":
-            return httpx.Response(409, json={"error": "disarmed"})
-        if req.url.path == "/api/unlock":
-            return httpx.Response(200, text="<html>not json</html>")
-        return httpx.Response(200, json={"state": "locked"})
-
-    real = httpx.AsyncClient
-    monkeypatch.setattr(face_guard.httpx, "AsyncClient",
-                        lambda **kw: real(transport=httpx.MockTransport(handler), **kw))
-    assert asyncio.run(face_guard.call("GET", "/api/status")) == {"state": "locked"}
-    with pytest.raises(face_guard.Unreachable, match="disarmed"):
-        asyncio.run(face_guard.call("POST", "/api/lock"))
-    with pytest.raises(face_guard.Unreachable):
-        asyncio.run(face_guard.call("POST", "/api/unlock"))
-    assert seen == [("GET", "/api/status", "1"), ("POST", "/api/lock", "1"), ("POST", "/api/unlock", "1")]
-    monkeypatch.setattr(face_guard.httpx, "AsyncClient", real)
-    monkeypatch.setattr(face_guard, "URL", "http://127.0.0.1:1")          # nothing listens: connection refused
-    with pytest.raises(face_guard.Unreachable):
-        asyncio.run(face_guard.call("GET", "/api/status"))
+    asyncio.run(run())

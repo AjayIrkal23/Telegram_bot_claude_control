@@ -1,0 +1,165 @@
+"""Sessions in the chat: output and stop, a start that he leaves or that fails, a PC that goes away, the size of buttons."""
+import asyncio
+
+import session_ui
+from agent import mark
+from fakechat import OPENED, SESSION, Chat, fill, on_projects
+from session_views import screen_text
+
+
+def test_sessions_output_and_a_stop_that_needs_a_second_tap(two):
+    async def run():
+        gate = asyncio.Event()
+
+        async def stopping():
+            await asyncio.wait_for(gate.wait(), 5)
+
+        ended = {"name": "rc-old", "folder": "/r/old", "label": "old", "dead": True}
+        two[0].answers |= {"running": [SESSION, ended], "session": lambda key: SESSION if key == mark("rc-api") else None,
+                           "stop": lambda names: stopping()}
+        chat = Chat()
+        await chat.command("/start")
+        await chat.tap("mercy")
+        await chat.tap("Sessions")
+        assert chat.labels() == ["● api", "○ old (ended)", "‹ mercy", "↻ Refresh"] and "1 running. Tap one." in chat.text()
+        await chat.tap("● api")
+        await chat.tap("Output")
+        assert "<pre>&gt; hello\n⏺ Done.  right</pre>" in chat.messages[chat.panel_id].text   # no box lines, no wide gaps
+        await chat.tap("‹ api")
+        await chat.tap("Stop")
+        assert "Stop this session?" in chat.text() and two[0].did("stop") == []
+        assert chat.button("Stop it").api_kwargs == {"style": "danger"}
+        panel_id, yes = chat.panel_id, chat.button("Stop it").callback_data
+        first = asyncio.create_task(chat.press(yes))
+        await chat.until(lambda: two[0].did("stop") and "◐ Stopping…" in chat.text())
+        second = asyncio.create_task(chat.press(yes, panel_id))
+        await chat.until(lambda: "Already stopping it." in chat.toasts)
+        gate.set()
+        await asyncio.gather(first, second)
+        assert two[0].did("stop") == [{"names": ["rc-api"]}] and "✓ Stopped." in chat.text() and chat.notes() == []
+        await chat.press(f"s:mercy:{mark('rc-gone')}")       # a button of a session that has ended since
+        assert chat.toasts[-1] == "That session has ended." and "Tap one." in chat.text()
+
+    asyncio.run(run())
+
+
+def test_a_start_that_he_has_left_comes_as_a_note_beside_the_panel(two, monkeypatch):
+    monkeypatch.setattr(session_ui, "TICK", 0.02)
+
+    async def run():
+        gate = asyncio.Event()
+
+        async def opening():
+            await asyncio.wait_for(gate.wait(), 5)
+            return OPENED
+
+        fill(two[0], open_chat=lambda path, chat: opening())
+        chat = Chat()
+        await on_projects(chat)
+        await chat.tap("api")
+        start = asyncio.create_task(chat.tap("New session"))
+        await chat.until(lambda: "◐ Starting Claude…" in chat.text())
+        await chat.tap("‹ Projects")
+        gate.set()
+        await start
+        assert "Type a name to search" in chat.text()        # the page he is on stays
+        note, = chat.notes()
+        assert chat.text(note) == "● api is ready on mercy." and chat.labels(note) == ["Open in Claude", "OK"]
+        await chat.tap("OK", note)
+        assert chat.notes() == [] and len(chat.bot_messages()) == 1
+
+    asyncio.run(run())
+
+
+def test_the_output_is_readable_on_a_phone():
+    tail = "⏺ Done.      right\n\n╭──────╮\n▄▄▄▀▀█\n> \n  42 passed"
+    assert screen_text(tail) == "⏺ Done.  right\n  42 passed" and screen_text("────\n> ") == "(nothing on its screen)"
+
+
+def test_a_second_tap_on_new_session_joins_the_first(two):
+    async def run():
+        gate = asyncio.Event()
+
+        async def opening():
+            await asyncio.wait_for(gate.wait(), 5)
+            return OPENED
+
+        fill(two[0], open_chat=lambda path, chat: opening())
+        chat = Chat()
+        await on_projects(chat)
+        await chat.tap("api")
+        data, panel_id = chat.button("New session").callback_data, chat.panel_id
+        first = asyncio.create_task(chat.press(data))
+        await chat.until(lambda: two[0].did("open_chat"))
+        second = asyncio.create_task(chat.press(data, panel_id))
+        await asyncio.sleep(0.05)
+        gate.set()
+        await asyncio.gather(first, second)
+        assert len(two[0].did("open_chat")) == 1 and "● Started." in chat.text() and chat.notes() == []
+
+    asyncio.run(run())
+
+
+def test_a_failed_start_says_why_and_can_be_tried_again(two):
+    async def run():
+        fill(two[0], open_chat={"session": "rc-api", "url": None, "state": "exited", "reused": False,
+                                "tail": "Loading\nError: not logged in\nPane is dead (status 1)"})
+        chat = Chat()
+        await on_projects(chat)
+        await chat.tap("api")
+        await chat.tap("New session")
+        assert "✕ Error: not logged in" in chat.text() and "<blockquote expandable>" in chat.messages[chat.panel_id].text
+        two[0].answers["open_chat"] = RuntimeError("tmux is missing " + "x" * 9000)   # longer than a message may be
+        await chat.tap("Try again")
+        assert "✕ Could not start: tmux is missing" in chat.text() and len(two[0].did("open_chat")) == 2
+        assert len(chat.text()) < 700
+
+    asyncio.run(run())
+
+
+def test_a_pc_that_goes_offline_in_the_middle_can_be_tried_again(two):
+    async def run():
+        fill(two[1])
+        chat = Chat()
+        await on_projects(chat, "girni")
+        looking = two[1].answers.pop("find")                 # it goes away
+        await chat.tap("api")
+        assert "girni\n✕ Does not answer." in chat.text() and chat.labels() == ["↻ Try again", "‹ PCs"]
+        two[1].answers["find"] = looking
+        await chat.tap("Try again")
+        assert chat.labels() == ["New session", "Resume a chat", "‹ Projects"]
+        two[1].answers["find"] = RuntimeError("disk is full")
+        await chat.tap("‹ Projects")
+        await chat.tap("web")
+        assert "✕ That did not work." in chat.text() and "disk is full" in chat.text()
+
+    asyncio.run(run())
+
+
+def test_every_button_fits_in_64_bytes(two):
+    async def run():
+        long = "Ünïcode folder with a very long name " * 6
+        two[0].name = "a-very-long-host-name-of-a-pc"
+        live = {**SESSION, "name": "rc-" + "x" * 58, "label": long}
+        chats = [{"id": "d" * 36, "title": long, "mtime": 0} for _ in range(30)]
+        fill(two[0], names=[f"{long}{i}" for i in range(40)], chats=lambda path: chats, running=[live] * 20,
+             session=lambda key: live, stop=None, whoami="me@example.com (Max)", github="")
+        chat, datas = Chat(), set()
+        await chat.command("/start")
+
+        def keep():
+            datas.update(b.callback_data for b in chat.buttons() if b.callback_data)
+            assert all(len(b.text) <= 40 for b in chat.buttons())
+
+        for step in ("a-very-long", "Projects", "›", long[:20], "Resume a chat", "›", "‹ ", "‹ Projects", "‹ a-very",
+                     "Sessions", "›", "●", "Output", "‹ ", "Stop"):
+            await chat.tap(step)
+            keep()
+        await chat.type(long[:150])                          # a search far longer than a button can carry
+        keep()
+        await chat.tap("›")                                  # a page of a search carries the search
+        keep()
+        await chat.tap("All projects")
+        assert max(len(data.encode()) for data in datas) <= 64
+
+    asyncio.run(run())
