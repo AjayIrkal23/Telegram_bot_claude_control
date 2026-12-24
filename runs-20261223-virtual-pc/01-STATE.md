@@ -4,6 +4,12 @@
 
 - **mercy's processor is broken; the PC stands in a service centre** (his words in the session "Push uncommitted folders to GitHub"). He ordered everything to be pushed to GitHub; that session does it. The lead stopped all helpers
   to spare the PC and to leave a clean state. **No helper is started on this PC again before he says that it is repaired.**
+- **All helpers stopped cleanly by 14:02**; states: P2 (clock jumps repaired: three months ahead had deleted every paired browser; 350 tests), P8 (rows 15, 26, 38, 39 in), P14 (rows 44, 45 written, last whole runs missing), P7 (rows 14,
+  37 written, not measured), P0 (rows 5, 22, 23, 24, 26, 32 in; 25 partly), P1 (places written, suites not whole; **open fault: with a wrong clock the door rejects its good certificate and pauses 4 to 60 minutes**), P15 (open: a file
+  closed while in use on Python 3.10; `fit.mjs` findings), P6 (look in; `files` 1,237 findings of yesterday's build open; own rows not begun; `src/core` not handed over to P21).
+- Planner: the new rule for one bot on several PCs is in `spec/adding-a-pc.md` (unfinished): the chat is at one PC at a time and moves to the other with his tap, without ssh and without power of one PC over the other; 27,757 simulated
+  requests, none twice, none on the wrong PC. `install.sh` has to run on girni itself. Contracts, packages and rows 56 to 69 not begun.
+- The hourly job of this session is deleted, so that nothing starts by itself on the broken PC.
 - How to go on, here or on another PC: `HANDOVER.md`. Each stopped builder wrote into its report where it stopped.
 
 ## 13:55, 24 December (wins over everything below)
