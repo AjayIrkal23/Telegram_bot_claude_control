@@ -22,6 +22,8 @@ class Unreachable(Exception):
 
 async def call(method: str, path: str) -> dict:
     """One API call -> the JSON object; any failure is an Unreachable carrying a one-line reason."""
+    if not URL:
+        raise Unreachable("this PC has no Face Guard")
     try:
         async with httpx.AsyncClient(base_url=URL, timeout=TIMEOUT, headers={"X-Face-Guard": "1", "X-Face-Guard-Source": "telegram"}) as c:
             r = await c.request(method, path)

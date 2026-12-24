@@ -26,6 +26,31 @@ URL_RE = re.compile(r"https://claude\.ai/code\S*")
 RC_URL_RE = re.compile(r"remote-control is active.*?(https://claude\.ai/code/\S+)")
 # claude ≥2.1.294 remote-control in an untrusted folder waits here (older versions exited "Workspace not trusted")
 TRUST_PROMPT_RE = re.compile(r"^Trust .+\? \[y/N\]\s*$")
+# claude ≥2.1.33x: resuming a chat started under another login stops at two pickers before it starts:
+# "This session belongs to another account" (Exit / Change login / Copy to <current login> and continue),
+# then "Copy this session to <login>?" (Continue / ❯ Go Back). Title → the option the bot picks: the copy
+# runs on the current login, the original stays with the account that started it.
+PICKERS = (("This session belongs to another account", lambda opt: opt.startswith("Copy to ")),
+           ("Copy this session to ", lambda opt: opt == "Continue"))
+
+
+def picker_key(lines: list[str]) -> str | None:
+    """The key that moves a known picker (PICKERS) one step to its answer: Up / Down toward it, Enter on
+    it. Only when the picker's "Enter to confirm" footer is the LAST non-blank line (a picker quoted in a
+    redrawn chat never is); the newest title on screen wins; an unknown layout gets no key."""
+    if not lines or "Enter to confirm" not in lines[-1]:
+        return None
+    window = lines[-15:]
+    found = [(i, wanted) for i, ln in enumerate(window) for title, wanted in PICKERS if title in ln]
+    if not found:
+        return None
+    top, wanted = found[-1]
+    opts = [ln.strip() for ln in window[top + 1:-1]]
+    cursor = next((i for i, o in enumerate(opts) if o.startswith("❯")), None)
+    target = next((i for i, o in enumerate(opts) if wanted(o.removeprefix("❯").strip())), None)
+    if cursor is None or target is None:
+        return None
+    return "Enter" if cursor == target else "Up" if target < cursor else "Down"
 # stop(): claude gives its chats 30 s, then calls the API (stop-work, mark offline): ~40 s worst case
 GRACE, TERM_GRACE = 60.0, 15.0
 # the tmux server keeps the env of whoever started it for good: never hand it the bot's .env secrets
@@ -41,7 +66,7 @@ class Session:
 
 def tmux_name(project: str) -> str:
     """tmux forbids '.' and ':' in session names; keep it readable and unique enough."""
-    return "rc-" + re.sub(r"[^A-Za-z0-9_-]+", "_", project)[:58]   # + "x:" prefix fits Telegram's 64-byte callback
+    return "rc-" + re.sub(r"[^A-Za-z0-9_-]+", "_", project)[:58]   # with "x1:" in front it fits Telegram's 64-byte callback
 
 
 def _base_path() -> str:
@@ -77,7 +102,8 @@ def in_login_shell(command: list[str]) -> list[str]:
 
 
 async def _tmux(*args: str) -> tuple[int, str]:
-    p = await asyncio.create_subprocess_exec("tmux", "-L", SOCKET, *args,
+    # -u: without a UTF-8 locale (a call through ssh) tmux prints "_" for tabs and for claude's ❯ and …
+    p = await asyncio.create_subprocess_exec("tmux", "-u", "-L", SOCKET, *args,
                                              env={k: v for k, v in os.environ.items() if k in TMUX_ENV},
                                              stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT)
     out, _ = await p.communicate()
@@ -85,7 +111,8 @@ async def _tmux(*args: str) -> tuple[int, str]:
 
 
 async def list_sessions() -> list[Session]:
-    code, out = await _tmux("list-panes", "-a", "-F", "#{session_name}\t#{pane_start_path}\t#{pane_dead}")
+    # @folder is ours (start()): tmux before 3.3 does not know pane_start_path, which sessions from before 2026-12-23 still need
+    code, out = await _tmux("list-panes", "-a", "-F", "#{session_name}\t#{?@folder,#{@folder},#{pane_start_path}}\t#{pane_dead}")
     if code:  # no server running = no sessions
         return []
     found = []
@@ -115,6 +142,7 @@ async def start(folder: Path, command: list[str], interactive: bool = False) -> 
     for _ in range(2):
         code, out = await _tmux("new-session", "-d", "-s", name, "-c", start_dir, "-x", "220", "-y", "50",
                                 shlex.join(command), ";", "set-option", "-t", name, "remain-on-exit", "on",
+                                ";", "set-option", "-t", name, "@folder", f"{folder}/",
                                 *([";", "set-option", "-t", name, "@interactive", "1"] if interactive else []))
         if not code:
             return Session(name, str(folder), False)
@@ -142,7 +170,8 @@ async def wait_for_url(name: str, timeout: float = 30.0, pattern: re.Pattern = U
     """The claude.ai/code link the session prints (the last `pattern` match), if it shows up within
     `timeout` seconds (None at once if claude exits or the session is gone — a dead pane's error stays
     readable via output()). A `Trust <dir>? [y/N]` prompt on the last line is answered y: tapping the
-    folder is the consent (a prompt quoted in a resumed chat's history is never the last line)."""
+    folder is the consent (a prompt quoted in a resumed chat's history is never the last line). The
+    other-account pickers (PICKERS) are answered one key per poll by picker_key()."""
     for _ in range(int(timeout * 2)):
         screen = await output(name)
         if found := pattern.findall(screen):
@@ -150,6 +179,8 @@ async def wait_for_url(name: str, timeout: float = 30.0, pattern: re.Pattern = U
         lines = [ln for ln in screen.splitlines() if ln.strip()]
         if lines and TRUST_PROMPT_RE.match(lines[-1]):
             await _tmux("send-keys", "-t", f"={name}:", "y", "Enter")
+        if key := picker_key(lines):
+            await _tmux("send-keys", "-t", f"={name}:", key)
         code, dead = await _tmux("display-message", "-p", "-t", f"={name}:", "#{pane_dead}")
         if code or dead.strip() == "1":
             return None
@@ -211,9 +242,11 @@ def _descendants(pid: int) -> list[int]:
 
 
 def _started(pid: int) -> str | None:
-    """Start time of `pid` (/proc stat field 22), None if gone: tells a live process from a reused pid."""
+    """Start time of `pid` (/proc stat field 22), None if gone: tells a live process from a reused pid. An ended
+    process that its parent has not collected is gone too: tmux 3.2 leaves some, and stop() waited for them."""
     try:
-        return Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()[19]
+        fields = Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()
+        return None if fields[0] == "Z" else fields[19]
     except (OSError, IndexError):
         return None
 
