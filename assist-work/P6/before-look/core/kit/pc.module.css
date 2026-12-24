@@ -1,0 +1,38 @@
+.badge {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: var(--size);
+  height: var(--size);
+  font-size: calc(var(--size) * 0.56);
+  font-weight: 800;
+  line-height: 1;
+}
+
+.badge[data-shape='circle'] {
+  border-radius: 50%;
+}
+
+.badge[data-shape='square'] {
+  border-radius: 22%;
+}
+
+.lamp {
+  display: inline-block;
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--line);
+  border-radius: 50%;
+  background: var(--line);
+}
+
+.lamp[data-state='connecting'] {
+  background: linear-gradient(90deg, var(--line) 50%, transparent 50%);
+}
+
+.lamp[data-state='offline'],
+.lamp[data-state='not-connected'] {
+  border-color: var(--hint);
+  background: none;
+}

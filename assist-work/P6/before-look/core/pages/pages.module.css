@@ -1,0 +1,128 @@
+.code {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-12);
+  text-align: center;
+}
+
+.letters {
+  max-width: 21ch;
+  font-family: var(--mono);
+  font-size: var(--size-title);
+  line-height: 1.5;
+  user-select: all;
+  -webkit-user-select: all;
+}
+
+.hint {
+  color: var(--hint);
+  font-size: var(--size-label);
+  font-variant-numeric: tabular-nums;
+}
+
+.approve {
+  display: grid;
+  gap: var(--space-12);
+  max-width: 420px;
+  padding-top: var(--space-8);
+}
+
+.approve input {
+  width: 100%;
+  min-height: 72px;
+  padding: 0 var(--space-16);
+  border: var(--field-border);
+  border-radius: var(--corner);
+  background: var(--field-ground);
+  color: var(--text);
+  font-size: var(--size-code);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  text-align: center;
+}
+
+.approve input::placeholder {
+  color: color-mix(in srgb, var(--hint) 60%, var(--card));
+  opacity: 1;
+}
+
+.error {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+.honest {
+  display: grid;
+  gap: var(--space-10);
+  padding: var(--space-14) var(--space-16);
+  font-size: var(--size-label);
+}
+
+.keys {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--space-8) var(--space-16);
+  align-items: baseline;
+  padding: var(--space-14) var(--space-16);
+}
+
+.keys kbd {
+  min-width: 28px;
+  padding: var(--space-2) var(--space-8);
+  border-radius: min(var(--corner), 6px);
+  background: var(--soft);
+  font: 600 14px/1.5 var(--font);
+  text-align: center;
+  white-space: nowrap;
+}
+
+.job {
+  padding: var(--space-10) var(--space-8) var(--space-12) var(--space-16);
+}
+
+.jobTop {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+}
+
+.jobTop > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.jobTop p {
+  overflow-wrap: anywhere;
+}
+
+.jobTop p + p {
+  color: var(--hint);
+  font-size: var(--size-note);
+}
+
+.progress {
+  height: 4px;
+  margin: var(--space-8) var(--space-8) 0 0;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--soft);
+}
+
+.progress i {
+  display: block;
+  width: var(--done);
+  height: 100%;
+  background: var(--line);
+}
+
+.day {
+  padding: var(--space-16) var(--space-4) var(--space-6);
+  font-size: var(--size-row);
+  font-weight: 700;
+}
+
+.more {
+  display: grid;
+  justify-items: center;
+  padding: var(--space-16) 0;
+}

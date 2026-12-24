@@ -1,0 +1,5 @@
+screen/full-change
+   div.areaBox is cut off below by 5 px   [360x640 keyboard]
+screen/app-locked-no
+   p.name "mercy, Screen" is cut off by 5 px   [390x844 font 130 %]
+2 findings in 591 looks

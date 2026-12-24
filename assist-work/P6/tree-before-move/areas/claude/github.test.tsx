@@ -1,0 +1,95 @@
+import { act, screen } from '@testing-library/react';
+import { expect, it, vi } from 'vitest';
+import { VpcError } from '../../core/index.ts';
+import { go } from '../../core/state/nav.ts';
+import { answered, button, clean, kept, open, opened, page, press, reads, seen } from './testing.ts';
+
+clean();
+const given = { code: 'AB12-CD34', url: 'https://github.com/login/device' };
+const pending = { state: 'pending', user: null, screen: '' };
+const begin = async () => { await press(/^(Log in anew|New code|Log in)$/); await press('Yes'); await answered(); };
+
+it('shows the code, opens GitHub, and changes when the code is entered', async () => {
+  let end = (_: object) => {};
+  let user = 'old';
+  const written = vi.fn(async () => {});
+  Object.defineProperty(navigator, 'clipboard', { value: { writeText: written }, configurable: true });
+  const it = open('github', { acts: { 'claude.account': () => ({ claude: null, github: user }), 'github.login': given, 'github.result': () => new Promise((done) => { end = done; }) } });
+  expect(await reads('old')).toBeTruthy();
+  await press('Log in anew');
+  expect(await reads('Log mercy in to GitHub anew? The present login stays until the new one works.')).toBeTruthy();
+  await press('Yes');
+  await answered();
+  expect(await reads('AB12-CD34')).toBeTruthy();
+  expect(seen().getByText('It runs out in 15 minutes. This page changes when you have entered it.')).toBeTruthy();
+  await press('Copy');
+  expect(written).toHaveBeenCalledWith('AB12-CD34');
+  await press('Open GitHub');
+  expect(opened).toHaveBeenCalledWith(given.url, '_blank', 'noopener');
+  expect(it.ran('github.result')).toEqual([{ code: 'AB12-CD34' }]);
+  user = 'octo';
+  await act(async () => { end({ state: 'ok', user: 'octo', screen: '' }); });
+  expect(await reads('octo')).toBeTruthy();
+  expect(screen.queryByText('AB12-CD34')).toBeNull();
+  expect(it.ran('claude.account')).toHaveLength(2);
+  expect(kept()).not.toContain('AB12');
+  Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true });
+});
+
+it('says that the code ran out, after 15 minutes of asking', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const it = open('github', { acts: { 'github.login': given, 'github.result': pending } });
+  await begin();
+  await act(async () => { await vi.advanceTimersByTimeAsync(14 * 60_000 - 5000); });
+  expect(seen().getByText(/^It runs out in [12] minutes?\./)).toBeTruthy();
+  await act(async () => { await vi.advanceTimersByTimeAsync(70_000); });
+  expect(seen().getByText('The code ran out.')).toBeTruthy();
+  const asked = it.ran('github.result').length;
+  await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
+  expect(it.ran('github.result')).toHaveLength(asked);
+  expect(button('New code')).toBeTruthy();
+});
+
+it('waits on while the PC is away for a moment', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  let away = true;
+  open('github', { acts: { 'github.login': given, 'github.result': () => { if (away) throw new VpcError('offline', 'mercy is not connected.'); return { state: 'ok', user: 'octo', screen: '' }; } } });
+  await begin();
+  expect(seen().getByText('AB12-CD34')).toBeTruthy();
+  away = false;
+  await act(async () => { await vi.advanceTimersByTimeAsync(5100); });
+  expect(await reads('octo')).toBeTruthy();
+  expect(page()).not.toContain('is not connected');
+});
+
+it.each([['failed', 'That did not work.', 'access_denied'], ['gone', 'Another login took its place.', '']])('says %s', async (state, says, shows) => {
+  open('github', { acts: { 'github.login': given, 'github.result': { state, user: null, screen: shows } } });
+  await begin();
+  expect(await reads(says)).toBeTruthy();
+  if (shows) expect(seen().getByText(shows)).toBeTruthy();
+  expect(seen().getByText('AjayIrkal23')).toBeTruthy();           // the old login still holds
+  expect(button('New code')).toBeTruthy();
+});
+
+it('stops asking when he leaves, and goes on with the same code when he comes back', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const it = open('github', { acts: { 'github.login': given, 'github.result': pending } });
+  await begin();
+  await act(async () => { go(['mercy', 'settings', 'claude']); });
+  const asked = it.ran('github.result').length;
+  await act(async () => { await vi.advanceTimersByTimeAsync(20_000); });
+  expect(it.ran('github.result')).toHaveLength(asked);
+  await act(async () => { go(['mercy', 'settings', 'claude', 'github']); });
+  expect(await reads('AB12-CD34')).toBeTruthy();
+  expect(it.ran('github.result').length).toBeGreaterThan(asked);
+});
+
+it('asks again when GitHub was silent, and shows what came in place of a code', async () => {
+  const it = open('github', { acts: { 'claude.account': { claude: null, github: null }, 'github.login': () => { throw new VpcError('failed', 'GitHub gave no code.', { screen: 'error connecting' }); } } });
+  expect(await reads('GitHub did not answer.')).toBeTruthy();
+  await press('Ask again');
+  expect(it.ran('claude.account')).toHaveLength(2);
+  await begin();
+  expect(await reads('GitHub gave no code.')).toBeTruthy();
+  expect(seen().getByText('error connecting')).toBeTruthy();
+});

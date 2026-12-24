@@ -1,0 +1,118 @@
+/*
+ * Colours, type and sizes of "Signal Box", the same in a browser and in Telegram. `shell/theme.ts` sets data-theme; until it runs the device
+ * decides, so the dark colours stand here twice. --page has to be a colour like #112233: Telegram takes no other for its bars.
+ * The colours of a PC come from config.json: `<PcScope>` sets --pc-*, and the rules below pick for light or dark.
+ */
+:root {
+  color-scheme: light;
+  --page: #efeff4;
+  --card: #ffffff;
+  --text: #101114;
+  --hint: #5a5e63;
+  --sep: #d9d9de;
+  --link: #2457c5;
+  --danger: #b3261e;
+
+  /* See-through, so that a control stands out on the page and on a card alike. */
+  --soft: color-mix(in srgb, var(--text) 8%, transparent);
+  --softer: color-mix(in srgb, var(--text) 4%, transparent);
+  --pressed: color-mix(in srgb, var(--text) 15%, transparent);
+  --scrim: rgb(0 0 0 / 0.42);
+
+  /* Surfaces, solid today. Each has a ground, an edge (a list of shadows, so that it takes no room), a filter for what lies behind it, and
+     `solid`, the ground without transparency: `solid.css` takes that one where he wants it so. */
+  --ground: var(--page);         /* behind everything */
+  --card-ground: var(--card);
+  --card-edge: 0 0 transparent;
+  --card-blur: none;
+  --card-solid: var(--card);
+  --card-away: color-mix(in srgb, var(--card) 55%, var(--page));   /* the card of a PC that does not answer */
+  --bar-ground: var(--card);     /* what stays at the bottom: tabs, search, jobs, a change that waits */
+  --bar-edge: 0 0 transparent;
+  --bar-blur: none;
+  --bar-solid: var(--card);
+  --sheet-ground: var(--card);
+  --sheet-edge: 0 0 transparent;
+  --sheet-blur: none;
+  --sheet-solid: var(--card);
+  --field-ground: var(--card);
+  --field-border: 1px solid color-mix(in srgb, var(--text) 28%, var(--card));
+  --hairline: 1px solid var(--sep);
+  --unlit: color-mix(in srgb, var(--text) 16%, var(--card));       /* what of a meter is empty */
+  --groove: color-mix(in srgb, var(--text) 24%, var(--card));      /* a slider beyond its thumb */
+  --switch-off: color-mix(in srgb, var(--text) 38%, var(--card));
+  --note-ground: var(--text);    /* toasts and banners */
+  --note-text: var(--page);
+
+  --font: 'Atkinson Hyperlegible Next Variable', system-ui, sans-serif;
+  --mono: 'Atkinson Hyperlegible Mono Variable', ui-monospace, monospace;
+  --term: 'Cascadia Mono', ui-monospace, monospace;
+
+  /* In rem, so that they follow the font size that he has set in his browser. */
+  --size-note: 0.8125rem;
+  --size-label: 0.9375rem;
+  --size-row: 1rem;
+  --size-title: 1.25rem;
+  --size-name: 1.375rem;
+  --size-figure: 1.5rem;
+
+  --corner: 10px;                /* everything that is pressed: button, field, chip, key */
+  --corner-card: 12px;
+  --radius-sheet: 16px;
+  --rail: 4px;
+  --target: 44px;
+  --row: 52px;
+  --gap: 16px;
+
+  --press: 80ms;
+  --switch: 160ms;
+  --move: 240ms;
+  --exit: 180ms;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  --safe-top: calc(var(--tg-safe-area-inset-top, env(safe-area-inset-top, 0px)) + var(--tg-content-safe-area-inset-top, 0px));
+  --safe-bottom: calc(var(--tg-safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)) + var(--tg-content-safe-area-inset-bottom, 0px));
+  --safe-left: var(--tg-safe-area-inset-left, env(safe-area-inset-left, 0px));
+  --safe-right: var(--tg-safe-area-inset-right, env(safe-area-inset-right, 0px));
+  --view: var(--tg-viewport-stable-height, 100dvh);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    color-scheme: dark;
+    --page: #111317;
+    --card: #1c1f24;
+    --text: #f2f3f5;
+    --hint: #9aa0a8;
+    --sep: #2c3038;
+    --link: #8ab4ff;
+    --danger: #ff8a80;
+    --scrim: rgb(0 0 0 / 0.6);
+  }
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --page: #111317;
+  --card: #1c1f24;
+  --text: #f2f3f5;
+  --hint: #9aa0a8;
+  --sep: #2c3038;
+  --link: #8ab4ff;
+  --danger: #ff8a80;
+  --scrim: rgb(0 0 0 / 0.6);
+}
+
+[data-pc] {
+  --fill: var(--pc-fill);
+  --on-fill: var(--pc-on-fill);
+  --line: var(--pc-light);
+  --rail-color: var(--pc-rail);
+  --tint: color-mix(in srgb, var(--line) 12%, var(--card));      /* a button that leads into this PC */
+  --tint-on: color-mix(in srgb, var(--line) 16%, var(--card));   /* a quick switch that is on */
+}
+
+:root[data-theme='dark'] [data-pc] {
+  --line: var(--pc-dark);
+  --rail-color: var(--pc-dark);
+}

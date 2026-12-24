@@ -1,0 +1,228 @@
+.card {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-10);
+  padding: var(--space-10) var(--space-12) var(--space-12) var(--space-16);
+  overflow: hidden;
+  border-radius: var(--corner-card);
+  background: var(--card-ground);
+  box-shadow: var(--card-edge);
+  backdrop-filter: var(--card-blur);
+}
+
+.card::before {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--rail);
+  background: var(--rail-color);
+  content: '';
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+  min-width: 0;
+  min-height: var(--target);
+  border-radius: min(var(--corner), 8px);
+}
+
+.names {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+.name {
+  font-size: var(--size-name);
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.first {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+}
+
+.first > :first-child {
+  flex: 1;
+}
+
+.place,
+.ms {
+  color: var(--hint);
+  font-size: var(--size-note);
+  font-variant-numeric: tabular-nums;
+}
+
+.place span {
+  white-space: nowrap;
+}
+
+.away {
+  background: var(--card-away);
+}
+
+.away::before {
+  background: var(--hint);
+}
+
+.away .name {
+  color: var(--hint);
+}
+
+.figures {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0 var(--space-14);
+}
+
+.figures > div {
+  min-width: 0;
+}
+
+.figures p {
+  overflow: hidden;
+  color: var(--hint);
+  font-size: var(--size-note);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.figures b {
+  display: block;
+  margin-bottom: var(--space-6);
+  font-size: var(--size-title);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.figures small {
+  color: var(--hint);
+  font-size: var(--size-note);
+  font-weight: 400;
+}
+
+.figures .net {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+}
+
+.net svg {
+  color: var(--line);
+}
+
+.net svg + svg,
+.net svg:last-of-type {
+  margin-left: var(--space-6);
+}
+
+.figures[data-stale] b,
+.figures[data-stale] small {
+  color: var(--hint);
+}
+
+.figures[data-stale] i,
+.figures[data-stale] svg {
+  filter: grayscale(1);
+  opacity: 0.6;
+}
+
+.figures .age {
+  grid-column: 1 / -1;
+  padding-top: var(--space-6);
+}
+
+.places {
+  display: flex;
+  gap: var(--space-6);
+}
+
+.places > button {
+  flex: 1 1 auto;
+  gap: var(--space-6);
+  padding: 0 var(--space-4);     /* the least: they share what is left, and "PowerShell" needs it */
+  background: var(--tint);
+  font-size: var(--size-label);
+}
+
+.places > button:last-of-type {
+  flex: 0 0 44px;
+  background: var(--soft);
+}
+
+.places svg {
+  color: var(--line);
+}
+
+.places > button:last-of-type svg {
+  color: var(--text);
+}
+
+.locked {
+  display: grid;
+  gap: var(--space-10);
+  padding: var(--space-2) 0;
+}
+
+.locked p,
+.note p {
+  color: var(--hint);
+  font-size: var(--size-label);
+}
+
+.note {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+}
+
+.note p {
+  flex: 1;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.more {
+  margin: 0 calc(-1 * var(--space-20)) calc(-1 * var(--space-8));
+}
+
+/* Phones narrower than 390 px: the words stay, their icons go. */
+@container home (max-width: 24.0625rem) {
+  .figures {
+    gap: 0 var(--space-10);
+  }
+
+  .figures b {
+    font-size: var(--size-row);
+  }
+
+  .figures small {
+    font-size: var(--size-tab);
+  }
+
+  .places > button:not(:last-of-type) svg {
+    display: none;
+  }
+}
+
+/* A large font on a narrow phone. */
+@container home (max-width: 19.5rem) {
+  .figures {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: var(--space-10);
+  }
+
+  .figures > div:nth-of-type(3) {
+    grid-column: 1 / -1;
+  }
+
+  .places {
+    flex-wrap: wrap;
+  }
+}

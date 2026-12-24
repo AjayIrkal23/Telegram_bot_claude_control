@@ -1,0 +1,155 @@
+.lead {
+  margin-bottom: var(--space-4);
+  text-align: center;
+  text-wrap: balance;
+}
+
+.error {
+  color: var(--danger);
+  font-weight: 600;
+  text-align: center;
+}
+
+.other {
+  display: grid;
+  gap: var(--space-8);
+  margin-top: var(--space-8);
+}
+
+.pad {
+  display: grid;
+  gap: var(--space-12);
+  max-width: 340px;
+  margin: 0 auto;
+}
+
+.dots {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-8) var(--space-12);
+  min-height: 44px;
+  color: var(--hint);
+}
+
+.dots i {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--line, var(--text));
+  animation: dot var(--press) ease-out;
+}
+
+.dots[data-wrong] {
+  animation: shake var(--shake);
+}
+
+.digits {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--space-8);
+}
+
+
+.digits button,
+.letters button {
+  display: grid;
+  place-items: center;
+  border-radius: var(--corner);
+  background: var(--soft);
+  transition: background-color var(--press);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.digits button {
+  min-height: var(--bar);
+  font-size: var(--size-figure);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.digits button:active,
+.letters button:active {
+  background: var(--pressed);
+}
+
+.digits .quiet {
+  background: none;
+  font-size: var(--size-title);
+}
+
+.digits button:disabled,
+.letters button:disabled {
+  color: var(--hint);
+}
+
+.letters {
+  display: grid;
+  gap: var(--space-8);
+  margin: 0 calc(-1 * var(--space-8));
+}
+
+.letters > div {
+  display: flex;
+  justify-content: center;
+  gap: var(--space-4);
+}
+
+.letters button {
+  flex: 0 1 34px;
+  min-width: 0;
+  min-height: 48px;
+  border-radius: min(var(--corner), 8px);
+  font-size: var(--size-title);
+}
+
+.letters .quiet {
+  flex: 1 0 44px;
+  font-size: var(--size-row);
+  font-weight: 600;
+}
+
+.letters .quiet[aria-pressed='true'] {
+  color: var(--line, var(--text));
+}
+
+.letters .modes button {
+  flex: 1;
+}
+
+@keyframes dot {
+  from {
+    transform: scale(0.3);
+  }
+}
+
+@keyframes shake {
+  20%,
+  60% {
+    transform: translateX(-8px);
+  }
+
+  40%,
+  80% {
+    transform: translateX(8px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dots i,
+  .dots[data-wrong] {
+    animation: none;
+  }
+}
+
+@media (max-height: 640px) {
+  .digits button {
+    min-height: 46px;
+  }
+
+  .pad {
+    gap: var(--space-8);
+  }
+}

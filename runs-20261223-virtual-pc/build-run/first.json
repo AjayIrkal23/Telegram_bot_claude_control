@@ -1,0 +1,16 @@
+{
+  "packages": [
+    {
+      "id": "P1",
+      "title": "Front and door (Go)",
+      "goal": "A browser reaches a PC through a front that cannot read what it passes on (contracts 3 and 4; the image as install.md 2 describes it).",
+      "agent": "implementation-engineer",
+      "owned_paths": ["front/**", "vpc/door/**"],
+      "depends_on": [],
+      "acceptance": [
+        "(cd front && go vet ./... && go test -p 2 ./... && ./check-image.sh)",
+        "(cd vpc/door && go vet ./... && go test -p 2 ./...)"
+      ]
+    }
+  ]
+}

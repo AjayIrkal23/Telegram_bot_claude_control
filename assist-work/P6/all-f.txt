@@ -1,0 +1,8 @@
+== core 13:51
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  src/core/settings/settings.test.tsx > Reset asks, and the rows are read again
+TestingLibraryElementError: Unable to find an element with the text: Reset Animations to the default on mercy?. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher
+      Tests  1 failed | 239 passed (240)
+fit core exit 0 nothing cut off, covered or too small in 770 looks
+== claude 13:56
+      Tests  45 passed (45)

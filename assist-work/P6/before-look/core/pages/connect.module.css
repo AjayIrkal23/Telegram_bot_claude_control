@@ -1,0 +1,160 @@
+.page {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  height: 100%;
+  overflow: auto;
+}
+
+.page::before {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--rail);
+  background: var(--rail-color);
+  content: '';
+}
+
+.back {
+  position: absolute;
+  top: 8px;
+  left: 12px;
+}
+
+.box {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-20);
+  width: min(100%, 420px);
+  margin: auto;
+  padding: 56px var(--space-24) var(--space-32);
+}
+
+.head {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-16);
+  text-align: center;
+}
+
+.app {
+  color: var(--hint);
+  font-weight: 700;
+}
+
+.head h1 {
+  font-size: var(--size-figure);
+  font-weight: 700;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+
+.head p {
+  text-wrap: pretty;
+}
+
+.how {
+  color: var(--hint);
+  text-align: center;
+  text-wrap: pretty;
+}
+
+.how code {
+  padding: var(--space-2) var(--space-6);
+  border-radius: min(var(--corner), 6px);
+  background: var(--soft);
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: var(--size-label);
+  white-space: nowrap;
+}
+
+.how b {
+  color: var(--text);
+}
+
+.form {
+  display: grid;
+  gap: var(--space-12);
+}
+
+.form textarea {
+  width: 100%;
+  padding: var(--space-14) var(--space-16);
+  border: var(--field-border);
+  border-radius: var(--corner);
+  background: var(--field-ground);
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: var(--size-title);
+  line-height: 1.5;
+  resize: none;
+}
+
+.form textarea::placeholder {
+  color: var(--hint);
+  font-family: var(--font);
+  opacity: 1;
+}
+
+.error {
+  color: var(--danger);
+  font-weight: 600;
+  text-align: center;
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+}
+
+.buttons > * {
+  flex: 1 1 8rem;
+}
+
+.number {
+  font-size: var(--size-code);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  line-height: 1.2;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.left {
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.kinds {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-8);
+}
+
+.kinds button {
+  display: grid;
+  align-content: start;
+  gap: var(--space-4);
+  min-height: 84px;
+  padding: var(--space-12);
+  border: 2px solid transparent;
+  border-radius: var(--corner);
+  background: var(--card-ground);
+  box-shadow: var(--card-edge);
+  backdrop-filter: var(--card-blur);
+}
+
+.kinds button[aria-checked='true'] {
+  border-color: var(--line);
+}
+
+.kinds span {
+  color: var(--hint);
+  font-size: var(--size-label);
+}
+
+.other {
+  display: grid;
+}

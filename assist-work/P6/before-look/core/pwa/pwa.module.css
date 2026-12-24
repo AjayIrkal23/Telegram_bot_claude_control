@@ -1,0 +1,151 @@
+.text {
+  display: grid;
+  gap: var(--space-10);
+  padding: var(--space-12) var(--space-16) var(--space-14);
+}
+
+.lead {
+  text-wrap: pretty;
+}
+
+.calm {
+  margin-top: var(--space-12);
+  color: var(--hint);
+  font-size: var(--size-label);
+}
+
+.news {
+  display: grid;
+  gap: var(--space-10);
+}
+
+.news li {
+  position: relative;
+  padding-left: var(--space-20);
+  text-wrap: pretty;
+}
+
+.news li::before {
+  position: absolute;
+  top: 0.6em;
+  left: var(--space-4);
+  width: 0.375rem;
+  height: 0.375rem;
+  border-radius: 50%;
+  background: var(--hint);
+  content: '';
+}
+
+.steps {
+  display: grid;
+  gap: var(--space-12);
+  counter-reset: step;
+}
+
+.lead + .steps {
+  margin-top: var(--space-16);
+}
+
+.steps li {
+  position: relative;
+  min-height: 1.75rem;
+  padding: var(--space-2) 0 0 calc(1.75rem + var(--space-12));
+  counter-increment: step;
+}
+
+.steps li::before {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  place-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 50%;
+  background: var(--soft);
+  font-size: var(--size-label);
+  font-weight: 700;
+  content: counter(step);
+}
+
+/* Under the words of the row above, behind its icon. */
+.under {
+  padding: 0 var(--space-16) var(--space-14) calc(22px + var(--space-16) + var(--space-12));
+}
+
+.times {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--space-8) var(--space-12);
+  padding: 0 var(--space-16) var(--space-12);
+}
+
+.times div {
+  display: grid;
+  flex: 0 1 9rem;
+  gap: var(--space-4);
+}
+
+.times input {
+  width: 100%;
+  min-height: var(--target);
+  padding: 0 var(--space-12);
+  border: var(--field-border);
+  border-radius: var(--corner);
+  background: var(--field-ground);
+  color: var(--text);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
+.times label {
+  color: var(--hint);
+  font-size: var(--size-label);
+}
+
+.test {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-8);
+  padding: var(--space-12) var(--space-16);
+}
+
+.test p {
+  font-size: var(--size-label);
+  text-wrap: pretty;
+}
+
+.test p:empty {
+  display: none;
+}
+
+.broken {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: var(--space-16);
+  height: var(--height);
+  padding: var(--space-24);
+  text-align: center;
+}
+
+.broken h1 {
+  font-size: var(--size-title);
+}
+
+.broken > a {
+  display: grid;
+  place-content: center;
+  min-height: 48px;
+  padding: 0 var(--space-24);
+  border-radius: var(--corner);
+  background: var(--text);
+  color: var(--page);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.broken p a {
+  color: var(--link);
+}

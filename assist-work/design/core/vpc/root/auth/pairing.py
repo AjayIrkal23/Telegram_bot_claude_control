@@ -1,0 +1,147 @@
+"""The first two steps of a browser connection: pairing a new device with a code (contracts 5.2) and `auth` (5.1)."""
+import base64
+import hashlib
+import hmac
+import os
+
+from vpc.common.protocol import VpcError, b64u, lp
+
+from ..config import APP
+from . import keys, telegram
+from .devices import PLATFORMS
+
+CODE_LIFE, CODE_TRIES = 300, 3
+FAILS_AN_HOUR = 30
+
+
+class Pairing:
+    def __init__(self, core):
+        self.core, self.config, self.clock = core, core.config, core.clock
+        self._code: list | None = None          # [secret, when it ends, {door: tries left}]
+        self._fails: list[float] = []
+        self._left_out = 0
+
+    # the code
+
+    def new_code(self) -> dict:
+        """One at a time: a new code ends the one before."""
+        secret, end = os.urandom(16), self.clock.now() + CODE_LIFE
+        # each door has its own three tries: a stranger at the browser door, who can spend them within a second, must
+        # not be able to keep his phone out, which comes with Telegram's signature
+        self._code = [secret, end, {"tg": CODE_TRIES, "web": CODE_TRIES}]
+        return {"code": base64.b32encode(secret).decode().rstrip("="), "expires": self.clock.to_wall(end)}
+
+    def drop_code(self) -> None:
+        self._code = None
+
+    def _try_code(self, door: str, mac: bytes, message: bytes) -> bytes:
+        """The secret of the code, which is used up. A try is counted before it is looked at."""
+        if not self._code or self._code[1] <= self.clock.now() or self._code[2][door] <= 0:
+            raise VpcError("refused", "There is no code to connect with, or it has run out. Make a new one.")
+        self._code[2][door] -= 1
+        secret, left = self._code[0], self._code[2][door]
+        if not hmac.compare_digest(hmac.new(secret, message, hashlib.sha256).digest(), mac):
+            raise VpcError("refused", f"wrong code, {left} tries left" if left != 1 else "wrong code, 1 try left",
+                           {"tries_left": left})
+        self._code = None
+        return secret
+
+    def _page(self, origin: str) -> None:
+        if origin not in self.config.origins:
+            raise VpcError("refused", "This page may not talk to this PC.")
+
+    def _open(self) -> None:
+        if self.core.store.state["off"]:
+            raise VpcError("door_closed", f"{APP} is turned off on {self.config.pc}.")
+
+    def _browsers_open(self) -> None:
+        if not self.core.store.state["door"]:
+            raise VpcError("door_closed", "The door for browsers is closed. Open it in the app inside Telegram.")
+
+    def pair(self, nonce: str, pub: str, label: str, platform: str, mac: str, addr: str, origin: str,
+             init_data: str | None = None) -> dict:
+        """A page in Telegram sends init_data and becomes a `tg` device; without it, it is a browser."""
+        self._open()
+        self.core.sessions.check_nonce(nonce)
+        self._page(origin)
+        point = keys.raw(pub, 65, "pub")
+        keys.public_key(point)
+        if platform not in PLATFORMS:
+            raise VpcError("bad_args", "platform: not one of the list.")
+        given = keys.raw(mac, 32, "mac")
+        if init_data is None:
+            self._browsers_open()
+        else:
+            telegram.verify(init_data, self.config, self.clock.signed(), telegram.AGE_PAIR)
+        host, door = self.config.host, "web" if init_data is None else "tg"
+        try:
+            secret = self._try_code(door, given, lp("vpc1 pair", host, point))
+        except VpcError as error:
+            self.failed("pair", error.msg)
+            raise
+        device = self.core.devices.add(point, label, door, platform, origin)
+        self.core.devices.seen(device, addr)
+        name = self.core.devices.label(device)
+        self.core.audit.write("pair", {"label": name, "platform": platform, "by": "code"}, device)
+        self.core.notices.paired(name, platform)
+        root = self.core.key.public
+        answer = hmac.new(secret, lp("vpc1 pair ok", host, point, root), hashlib.sha256).digest()
+        return {"device": device, "root_pub": b64u(root), "mac": b64u(answer)}
+
+    # auth
+
+    def auth(self, nonce: str, device: str, sig: str, platform: str, addr: str, origin: str,
+             init_data: str | None = None) -> dict:
+        try:
+            self._open()
+            self.core.sessions.check_nonce(nonce, use=True)
+            entry = self._known(nonce, device, sig, origin, init_data)
+        except VpcError as error:
+            self.failed("auth", error.code, device if device in self.core.devices.all else None)
+            raise
+        session = self.core.sessions.begin(device, entry["door"], origin)
+        self.core.devices.seen(device, addr, save=True)
+        self.core.audit.write("auth", {"door": entry["door"], "platform": platform}, device)
+        return {"sid": session.sid, "device": self.core.devices.public(device),
+                "unlocked_until": self.core.sessions.until_wall(device), "methods": self.methods(device),
+                "pin_set": self.core.pins.is_set, "root_pub": b64u(self.core.key.public)}
+
+    def _known(self, nonce: str, device: str, sig: str, origin: str, init_data: str | None) -> dict:
+        entry = self.core.devices.all.get(device)
+        if not entry:
+            removed = device in self.core.store.devices["removed"]
+            raise VpcError("revoked" if removed else "unknown_device", "This device is not connected with this PC.")
+        message = lp("vpc1 auth", self.config.host, keys.raw(nonce, 32, "nonce"))
+        self._page(origin)
+        if not keys.signed(keys.raw(entry["pub"]), sig, message) or entry["origin"] != origin:
+            raise VpcError("bad_signature", "This device could not prove itself.")
+        if entry["door"] == "tg":
+            telegram.verify(init_data, self.config, self.clock.signed(), telegram.AGE_AUTH)
+        else:
+            self._browsers_open()
+        if why := self.core.devices.expired(entry):
+            self.core.devices.remove(device, why)
+            raise VpcError("revoked", "This browser was connected for a limited time. Connect it again.")
+        return entry
+
+    def failed(self, what: str, why: str, device: str | None = None) -> None:
+        """One line in the log for each, but strangers must not be able to fill the disk with them."""
+        now = self.clock.now()
+        self._fails = [t for t in self._fails if now - t < 3600]
+        if len(self._fails) >= FAILS_AN_HOUR:
+            self._left_out += 1
+            return
+        self._fails.append(now)
+        more = {"more": self._left_out} if self._left_out else {}
+        self._left_out = 0
+        self.core.audit.write("auth_fail", {"what": what, "why": why, **more}, device)
+
+    def methods(self, device: str) -> list[str]:
+        """How this device may unlock now."""
+        if not self.core.pins.is_set:
+            return []
+        if self.core.devices.has_passkey(device):
+            return ["passkey"]
+        if self.core.store.state["pin_off"]:
+            return []
+        return ["pin", "bio"] if self.core.devices.has_token(device) else ["pin"]

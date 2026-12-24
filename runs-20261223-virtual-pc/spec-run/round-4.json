@@ -1,0 +1,268 @@
+{
+  "summary": "A virtual PC for mercy and girni: a Telegram Mini App (the same page also at pc.docketrun.in in any browser) with terminals as user and root, live figures and a speed test, system, network, devices, settings, files and every monitor with mouse, keyboard and touch. Each PC serves the app itself through a pass-through front on the Docketrun server and decides on its own with device key and PIN. Thirteen work packages in four waves; mercy and its chat buttons go live with the release, girni follows after one word from him.",
+  "slices": 13,
+  "answers": [
+    {
+      "id": "r4-zoom-out-1",
+      "answer": "fixed",
+      "why": "Contracts 5.1: ready.pc.caa is the value of each PC's own config.json. 'This app' (ui-shell.md 7) shows the sentence for each connected PC whose value is false and names it; P4 sends it and P6 tests mercy true, girni false. I left it out of the Home card, because it would stand there for good if he never sets the entry."
+    },
+    {
+      "id": "r4-zoom-out-2",
+      "answer": "fixed",
+      "why": "ui-overview.md 1: before the unlock a verdict without a finding reads 'Unlock to see everything', never 'Nothing needs you.' ui-shell.md 4.1: 'Set up' shows only when the topic devices could be read. P9 tests the verdict."
+    },
+    {
+      "id": "r4-zoom-out-3",
+      "answer": "fixed",
+      "why": "Contracts 5.1: a phone's browser sends android or ios too, and a device is a phone exactly when it was paired with one of these two; vpc-root keeps that. Tests in P2 and P6."
+    },
+    {
+      "id": "r4-zoom-out-4",
+      "answer": "fixed",
+      "why": "SPEC 5, 10 and install.md 3 describe the state of today (the panel runs on both PCs). The release copies the running folder to the new ~/.cache/bot-before-vpc and stops when that exists; ~/.cache/bot-before stays as it is."
+    },
+    {
+      "id": "r4-comprehension-1",
+      "answer": "fixed",
+      "why": "P0 lists the four pins. It was a real gap: the file that P0 has written holds only aiohttp, so P0 has to add dbus-fast, pulsectl and httpx and fill vpc/.venv again before wave 2 (noted for the lead)."
+    },
+    {
+      "id": "r4-comprehension-2",
+      "answer": "fixed",
+      "why": "SPEC 11 names it: an hourly job in the lead's session looks for work that has stopped and starts it again after the reset with the same run folder. That job is running (01-STATE.md)."
+    },
+    {
+      "id": "r4-comprehension-3",
+      "answer": "fixed",
+      "why": "P12 builds alone in its wave, so it repairs faults between packages itself, in any file of vpc/** and front/**, with the smallest change and a test, and names each file in its report. A wrong contract goes to the lead first."
+    },
+    {
+      "id": "r4-design-1",
+      "answer": "fixed",
+      "why": "While mercy's page does not load although its bot listens (turned off, or no link), the menu button and girni's buttons lead to girni's own page (ui-chat.md 1; new ctl command page, contracts 9). SPEC 7, 9 and both confirmation texts say that mercy's page goes with mercy. I did not keep mercy's door open for the static page, because off has to mean that nothing answers."
+    },
+    {
+      "id": "r4-design-2",
+      "answer": "fixed",
+      "why": "power.lock and power.screen_off ask on a shared PC and say when somebody last used the desk (contracts 10.3); the risk row in SPEC 9 names it. Tests in P0 and P9."
+    },
+    {
+      "id": "r4-design-3",
+      "answer": "fixed",
+      "why": "SPEC 9 and security.md 1 name the five messages that a stranger can send to vpc-root (your four and auth), that they reach a root service, and what web_begin does to the chat. P2 and the checklist of security.md 8 try exactly these with broken, cut and random input."
+    },
+    {
+      "id": "r4-design-4",
+      "answer": "fixed",
+      "why": "Both are added: pkg.snap.install (danger, with the classic option) and Start, Stop, Enable, Disable on the Timers tab through svc.system; the topic timers carries active and enabled."
+    },
+    {
+      "id": "r4-structural-1",
+      "answer": "fixed",
+      "why": "SPEC 4 has a point 'After a restart or a log-out': the services start with the PC and need no login, both PCs log in by themselves after a restart (checked on both), and after Log out the screen, windows and desktop settings stay away until somebody logs in there. The question before Log out says so."
+    },
+    {
+      "id": "r4-structural-2",
+      "answer": "fixed",
+      "why": "SPEC 4 and 7 and ui-chat.md: on the panel both ask first and name the way back. SPEC 9 lists the misuse as accepted, because it only takes access away and a Claude session on that PC can run sudo vpc on and sudo vpc pair."
+    },
+    {
+      "id": "r4-structural-3",
+      "answer": "fixed",
+      "why": "SPEC 9 and decision 2 say that the entry names the PC's own Let's Encrypt account (accounturi) and that one without it does not count for the app; install.md already checks for exactly that."
+    },
+    {
+      "id": "r4-style-1",
+      "answer": "fixed",
+      "why": "P4 now says that Keep for a rev-a change is accepted over the socket that was already open before the change, and that its keep then runs."
+    },
+    {
+      "id": "r4-style-2",
+      "answer": "fixed",
+      "why": "P2 names the action (vpc.web.door {open: false}) and the answer that a connected browser then gets (door_closed). P6 names the two pages, /tg/ and /, and lists the ways to connect and to unlock separately."
+    },
+    {
+      "id": "r4-style-3",
+      "answer": "fixed",
+      "why": "Decision 15 is written out: a change that he does not keep goes back, but he can tap Keep without noticing that colleagues and mercy's bot no longer reach girni."
+    },
+    {
+      "id": "r4-implementation-readiness-1",
+      "answer": "fixed",
+      "why": "Contracts 14.4: the child alone obeys what the app sends, the same way from both paths. It reports pause, resume and audio to the agent as stdout type 3, and the agent tells it to hold while Face Guard is locked. ui-screen.md 6 tests all three over the socket and over an open ctl channel."
+    },
+    {
+      "id": "r4-implementation-readiness-2",
+      "answer": "fixed",
+      "why": "ui-settings.md 1: sockets to this PC itself or to a Docker network are left out, and each container with a network of its own gets its row from /proc/<pid>/net/dev. Tried without root on girni: all 19 readable. Its tests hold a loopback socket, a bridge container and one on the host's network."
+    },
+    {
+      "id": "r4-implementation-readiness-3",
+      "answer": "fixed",
+      "why": "Contracts 8 names the sources: the NVMe health page by ioctl for smart, and for bmc ipmitool dcmi power reading, sdr type Fan and sdr type Temperature (timed on girni, 2.2 s each, so no sensor names are needed). P3 tests both from recorded output."
+    },
+    {
+      "id": "r4-implementation-readiness-4",
+      "answer": "fixed",
+      "why": "The text is 'Change the address of {name}?{note} It goes back in 60 s unless you keep it.' with a note for each method; the registry of P0 has it already."
+    },
+    {
+      "id": "r4-implementation-readiness-5",
+      "answer": "fixed",
+      "why": "Same as r4-comprehension-1: P0 lists the four pins."
+    },
+    {
+      "id": "r4-implementation-readiness-6",
+      "answer": "fixed",
+      "why": "ui-screen.md 5: the child adds up the deltas and sends one notch per 100 px or 3 lines (a page counts as 3), the same on both backends; P5 tests 40, 40 and 40 px as one notch."
+    },
+    {
+      "id": "r4-codebase-details-1",
+      "answer": "fixed",
+      "why": "All places describe today's state: the panel runs on both PCs since 06:57. ~/.cache/bot-before stays untouched, the release takes a new backup, and the lead compares both folders before wave 2, before P12, before the commit and before the copy, and carries repairs over (install.md 3). At 07:20 every bot file was the same in both."
+    },
+    {
+      "id": "r4-codebase-details-2",
+      "answer": "fixed",
+      "why": "As r4-implementation-readiness-2; the pid comes from cgroup.procs, containers on the host's network are skipped by HostConfig.NetworkMode, and other never goes below 0 (contracts 10.4, ui-settings.md 1 and 4)."
+    },
+    {
+      "id": "r4-codebase-details-3",
+      "answer": "fixed",
+      "why": "sys.auto_updates is danger on a shared PC with a sentence of its own for girni, and switching it on is refused with list_only (contracts 2 and 10.3). Tests in P0 and P3."
+    },
+    {
+      "id": "r4-codebase-details-4",
+      "answer": "fixed",
+      "why": "Contracts 5.1 has the rule for both ways of pairing (see r4-zoom-out-3)."
+    },
+    {
+      "id": "r4-codebase-details-5",
+      "answer": "fixed",
+      "why": "ui-overview.md 3 names the file systems that count and shows one row per device; the test uses girni's mount table with 27 snaps and 19 overlays (counted there)."
+    },
+    {
+      "id": "r4-codebase-details-6",
+      "answer": "fixed",
+      "why": "install.md 1 step 4: projects_roots is the bot's PROJECTS_ROOT, split at the colon; ~/CODE_FILES only when that is unset."
+    },
+    {
+      "id": "r4-requests-1",
+      "answer": "owner",
+      "why": "Decision 1 holds it: girni is a live office PC, and he reserves changes to production for his own word. SPEC 1, 2 (row 3) and 3 now say plainly that girni comes after that word; the lead asks for it now that he is awake, and with a yes girni follows directly after mercy."
+    },
+    {
+      "id": "r4-requests-2",
+      "answer": "fixed",
+      "why": "He said yes at 06:57 and the redesign runs on both PCs. The buttons of the virtual PC go live on mercy with mercy's release, not after a word: mercy's bot can go alone, because girni's pages show no such button before girni has the same version. The switch chat_buttons, which existed only for the old bot, is gone."
+    },
+    {
+      "id": "r4-requests-3",
+      "answer": "fixed",
+      "why": "The camera was in the plan, but SPEC.md did not name it: a picture per tap behind the unlock (ui-settings.md 2, Cameras; cam.snapshot; package P10). SPEC 1, 2 and P10 name it now, and section 12 says that live video is left out and why."
+    },
+    {
+      "id": "r4-requests-4",
+      "answer": "owner",
+      "why": "Brightness stays in decision 16, because 03-DECISIONS.md section 5 lists ddcutil under 'not without him'; the lead asks it together with decision 1. The microphone and images in the clipboard have their reasons in section 12."
+    },
+    {
+      "id": "r4-requests-5",
+      "answer": "owner",
+      "why": "Decision 9 holds it. The stricter default is the lead's settled choice (03-DECISIONS.md section 2). The question itself now names the PIN for every dangerous action and the daily PIN in a computer's browser, and is asked before his phone is connected."
+    },
+    {
+      "id": "r4-requests-6",
+      "answer": "fixed",
+      "why": "He approved the trial itself at 06:57. install.md 2 says that it needs no commit and no push, that pc.docketrun.in (503 today) leads to it for some minutes, and that the lead has his word 'delete' before he creates it, so that it is always removed."
+    },
+    {
+      "id": "r4-requests-7",
+      "answer": "fixed",
+      "why": "Row 16 of SPEC 2 says that at most 7 builders work at once, because the packages build on each other."
+    }
+  ],
+  "open": [
+    {
+      "question": "One word for girni: install the virtual PC there too, screen and keyboard included, where colleagues work with the same login?",
+      "default": "built for girni but not installed, because it is a live office PC; until then he has the virtual PC of mercy only",
+      "otherwise": "step 7 of install.md 3 runs right after mercy"
+    },
+    {
+      "question": "CAA entries at BigRock: mercy's before he types the PIN in the app for the first time (about ten minutes)?",
+      "default": "the release does not wait for them and the app says for which PC one is missing; setting them first is strongly advised, because without them everybody at girni's shared login can take mercy with root",
+      "otherwise": "two CAA records with each PC's own Let's Encrypt account and two A records, or the keys of the Docketrun server and the GitHub token leave girni's login"
+    },
+    {
+      "question": "New PIN for mercy (the present one stands in a chat log) and one for girni?",
+      "default": "mercy keeps the chosen PIN; girni stays look only until he sets one from his phone",
+      "otherwise": "changed in the app or with sudo vpc pin; nothing to build"
+    },
+    {
+      "question": "Keep the sudo askpass helper and the docker group?",
+      "default": "keep them; the PIN does not stop programs already on the PC",
+      "otherwise": "removing them also stops Claude sessions using sudo"
+    },
+    {
+      "question": "mercy after a restart?",
+      "default": "the disk password stays, Restart is offered with the warning",
+      "otherwise": "TPM unlock, or hide Restart"
+    },
+    {
+      "question": "Faster screen from far away?",
+      "default": "no TURN; direct WebRTC where possible, else through the server (about 0.4 s)",
+      "otherwise": "a free Cloudflare TURN key adds a setting"
+    },
+    {
+      "question": "Update the server's Traefik 3.7.17, which has a memory hole?",
+      "default": "left as it is (production)",
+      "otherwise": "update to 3.7.23"
+    },
+    {
+      "question": "A second launch bot only for opening the app?",
+      "default": "not used",
+      "otherwise": "he creates it in BotFather; the menu buttons move to it, without code"
+    },
+    {
+      "question": "How often the PIN: every time for danger and once a day in a computer's browser, or once every few hours for everything, as he was told?",
+      "default": "stricter than he was told: a phone with fingerprint stays open 4 hours, every other device until 15 minutes without use and 4 hours at most, a computer's browser asks once a day besides its passkey, danger asks every time",
+      "otherwise": "idle_minutes 240, danger_minutes 240 and pin_days_computer 30 make it every few hours everywhere"
+    },
+    {
+      "question": "Computers that are not his?",
+      "default": "Only for today is offered",
+      "otherwise": "removed"
+    },
+    {
+      "question": "girni package updates from the app?",
+      "default": "allowed behind the PIN with the list shown",
+      "otherwise": "list_only"
+    },
+    {
+      "question": "Hear mercy's sound with its screen?",
+      "default": "built, off until tapped",
+      "otherwise": "left out"
+    },
+    {
+      "question": "Forward mercy's notifications to the chat?",
+      "default": "a switch, off",
+      "otherwise": "on"
+    },
+    {
+      "question": "Move the chat's Claude login, GitHub login and Face Guard unlock (no PIN today) behind the app's PIN?",
+      "default": "left as the chat works today",
+      "otherwise": "they become danger actions in the app and leave the chat, one more package; opening a project stays in the chat either way"
+    },
+    {
+      "question": "May the app change girni's address, eth0 or firewall and unlock its locked screen?",
+      "default": "yes, behind the PIN; what he does not keep goes back after 60 s, but he can tap Keep although colleagues and mercy's bot no longer reach girni, and the sheet says so",
+      "otherwise": "read only, and power.unlock refused on girni"
+    },
+    {
+      "question": "May ddcutil be installed for the brightness of the monitors, and does he have the login of girni's board controller, the sure way to switch girni on?",
+      "default": "no to both: brightness is left out, and girni is switched on by a signal from mercy that has never been tried while girni was off",
+      "otherwise": "each is a small addition after this release"
+    }
+  ]
+}

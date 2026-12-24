@@ -1,0 +1,110 @@
+w-delete-light-phone-small: lowest 6.0
+w-delete-light-phone: lowest 6.0
+w-delete-phone-small: lowest 5.8
+w-delete-phone: lowest 5.7
+w-edit-light-phone-small: lowest 1.1 
+   1.13  CODE: ));
+w-edit-light-phone: lowest 1.1 
+   1.13  CODE: ));
+w-edit-phone-small: lowest 1.1 
+   1.11  CODE: ));
+w-edit-phone: lowest 1.1 
+   1.11  CODE: ));
+w-empty-light-phone-small: lowest 6.2
+w-empty-light-phone: lowest 6.2
+w-empty-phone-small: lowest 5.6
+w-empty-phone: lowest 5.6
+w-error-light-phone-small: lowest 6.1
+w-error-light-phone: lowest 6.1
+w-error-phone-small: lowest 5.6
+w-error-phone: lowest 5.6
+w-files-desk: lowest 5.2
+w-files-light-desk: lowest 5.4
+w-files-light-phone-small: lowest 6.1
+w-files-light-phone: lowest 6.0
+w-files-phone-small: lowest 5.6
+w-files-phone: lowest 5.6
+w-home-desk: lowest 5.3
+w-home-light-desk: lowest 5.4
+w-home-light-phone-small: lowest 5.5
+w-home-light-phone: lowest 5.5
+w-home-phone-small: lowest 5.7
+w-home-phone: lowest 5.7
+w-install-light-phone-small: lowest 5.8
+w-install-light-phone: lowest 5.7
+w-install-phone-small: lowest 6.7
+w-install-phone: lowest 6.7
+w-keep-light-phone-small: lowest 6.0
+w-keep-light-phone: lowest 3.8 
+   3.78  SPAN: 16.9 GB 
+   3.99  EM: 1 Oct
+w-keep-phone-small: lowest 5.6
+w-keep-phone: lowest 2.3 
+   2.34  SPAN: 4 KB 
+   2.36  EM: 28 Nov 
+   4.27  SPAN: 16.9 GB 
+   4.27  EM: 1 Oct
+w-loading-light-phone-small: lowest 6.6
+w-loading-light-phone: lowest 6.8
+w-loading-phone-small: lowest 5.2
+w-loading-phone: lowest 5.6
+w-off-light-phone-small: lowest 6.0
+w-off-light-phone: lowest 6.0
+w-off-phone-small: lowest 5.8
+w-off-phone: lowest 5.7
+w-offline-light-phone-small: lowest 6.2
+w-offline-light-phone: lowest 6.2
+w-offline-phone-small: lowest 6.5
+w-offline-phone: lowest 6.5
+w-overview-desk: lowest 5.3
+w-overview-light-desk: lowest 5.3
+w-overview-light-phone-small: lowest 6.1
+w-overview-light-phone: lowest 6.1
+w-overview-phone-small: lowest 5.6
+w-overview-phone: lowest 5.6
+w-restart-light-phone-small: lowest 6.0
+w-restart-light-phone: lowest 6.0
+w-restart-mercy-light-phone-small: lowest 6.0
+w-restart-mercy-light-phone: lowest 6.0
+w-restart-mercy-phone-small: lowest 5.7
+w-restart-mercy-phone: lowest 5.7
+w-restart-phone-small: lowest 5.8
+w-restart-phone: lowest 5.7
+w-root-ask-light-phone-small: lowest 12.6
+w-root-ask-light-phone: lowest 12.6
+w-root-ask-phone-small: lowest 8.6
+w-root-ask-phone: lowest 8.7
+w-root-light-phone-small: lowest 5.6
+w-root-light-phone: lowest 5.6
+w-root-phone-small: lowest 6.6
+w-root-phone: lowest 6.6
+w-screen-desk: lowest 1.0 
+   1.00  on: Samsung
+w-screen-light-desk: lowest 1.0 
+   1.00  on: Samsung
+w-screen-light-phone-small: lowest 6.1
+w-screen-light-phone: lowest 6.1
+w-screen-phone-small: lowest 6.4
+w-screen-phone: lowest 6.4
+w-screen2-light-phone-small: lowest 6.1
+w-screen2-light-phone: lowest 6.1
+w-screen2-phone-small: lowest 6.7
+w-screen2-phone: lowest 6.8
+w-settings-desk: lowest 4.8
+w-settings-light-desk: lowest 5.4
+w-settings-light-phone-small: lowest 6.1
+w-settings-light-phone: lowest 6.1
+w-settings-phone-small: lowest 5.7
+w-settings-phone: lowest 5.7
+w-terminal-desk: lowest 1.0 
+   1.00  on: split.ts
+w-terminal-light-desk: lowest 1.0 
+   1.00  on: split.ts
+w-terminal-light-phone-small: lowest 5.6
+w-terminal-light-phone: lowest 4.7
+w-terminal-phone-small: lowest 6.4
+w-terminal-phone: lowest 5.0
+w-unlock-light-phone-small: lowest 6.0
+w-unlock-light-phone: lowest 6.0
+w-unlock-phone-small: lowest 5.9
+w-unlock-phone: lowest 5.9

@@ -1,0 +1,170 @@
+/* Files, search and changes of the project, and what lies in the sheets for them. Their rows: lines.module.css */
+.side,
+.part {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.side {
+  /* The design's rows: 44 where a finger taps, 36 where a mouse clicks. */
+  --code-row: var(--target);
+
+  height: 100%;
+}
+
+@media (pointer: fine) {
+  .side,
+  .finder {
+    --code-row: 2.25rem;
+  }
+}
+
+.project {
+  display: flex;
+  flex: none;
+}
+
+.project > :first-child {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-8);
+  min-width: 0;
+  min-height: var(--target);
+  padding: 0 0 0 var(--space-12);
+}
+
+.project b,
+.project small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.project b {
+  flex: none;
+  max-width: 65%;
+  font-size: var(--size-row);
+  font-weight: 600;
+}
+
+.project small {
+  flex: 0 1 auto;
+  color: var(--hint);
+  font-size: var(--size-note);
+}
+
+.project > :first-child svg {
+  color: var(--hint);
+}
+
+.views {
+  flex: none;
+  padding: 0 var(--space-8) var(--space-4);
+}
+
+.query {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: var(--space-6);
+  padding: var(--space-4) var(--space-12);
+}
+
+.field {
+  width: 100%;
+  min-height: var(--target);
+  padding: 0 var(--space-10);
+  border: var(--field-border);
+  border-radius: var(--corner);
+  background: var(--field-ground);
+  font-size: 1rem;
+}
+
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-6);
+}
+
+.switches {
+  display: flex;
+}
+
+.switches button {
+  min-width: var(--target);
+  min-height: var(--target);
+  border-radius: var(--corner);
+  color: var(--hint);
+  font-family: var(--term);
+  font-size: var(--size-label);
+  text-align: center;
+}
+
+.switches button[aria-pressed='true'] {
+  background: var(--pressed);
+  color: var(--text);
+}
+
+.says {
+  flex: none;
+  padding: var(--space-4) var(--space-12);
+  color: var(--hint);
+  font-size: var(--size-note);
+  overflow-wrap: anywhere;
+}
+
+.says:empty {
+  display: none;
+}
+
+.wrong {
+  color: var(--danger);
+}
+
+.long {
+  overflow-wrap: anywhere;
+}
+
+.finder {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+}
+
+.results {
+  display: flex;
+  flex-direction: column;
+  height: min(26rem, calc(var(--height) * 0.6));
+  min-height: 6rem;
+}
+
+/* The side in a sheet: as high as the phone lets it. */
+.inSheet {
+  height: max(12rem, calc(var(--height) * 0.72));
+  margin: 0 calc(-1 * var(--space-12));
+}
+
+.naming {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-12);
+}
+
+.naming label {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  color: var(--hint);
+  font-size: var(--size-note);
+  overflow-wrap: anywhere;
+}
+
+.naming .field {
+  color: var(--text);
+  font-family: var(--term);
+}

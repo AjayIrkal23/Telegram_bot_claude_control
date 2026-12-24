@@ -1,0 +1,111 @@
+.meter {
+  display: flex;
+  gap: var(--space-2);
+  width: 100%;
+  height: 8px;
+}
+
+.meter i {
+  flex: 1;
+  border-radius: 1px;
+  background: var(--unlit);
+}
+
+.meter i[data-on] {
+  background: var(--line, var(--text));
+}
+
+.meter i[data-on][data-high] {
+  background: var(--danger);
+}
+
+.spark {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+
+.spark polyline {
+  fill: none;
+  stroke: var(--line, var(--text));
+  stroke-width: 1.75;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.spark polyline[data-second] {
+  stroke-dasharray: 3 3;
+}
+
+.tile {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--space-2);
+  width: 100%;
+  min-width: 0;
+  min-height: var(--tile);
+  padding: var(--space-10) var(--space-12);
+  overflow: hidden;
+  border-radius: var(--corner-card);
+  background: var(--card-ground);
+  box-shadow: var(--card-edge);
+  backdrop-filter: var(--card-blur);
+}
+
+button.tile {
+  transition: background-color var(--press);
+}
+
+button.tile:active {
+  background: var(--soft);
+}
+
+@media (hover: hover) {
+  button.tile:hover {
+    background: var(--softer);
+  }
+}
+
+.top {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  color: var(--hint);
+  font-size: var(--size-note);
+}
+
+.label {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.note {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* The line takes what the number leaves. */
+.tile > .spark {
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+.value {
+  flex: none;
+  overflow: hidden;
+  font-size: var(--size-figure);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  line-height: 1.1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.value small {
+  color: var(--hint);
+  font-size: var(--size-label);
+  font-weight: 400;
+}

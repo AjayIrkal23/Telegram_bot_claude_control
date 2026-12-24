@@ -1,0 +1,82 @@
+.screen {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.title {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-4);
+  width: 100%;
+  max-width: 760px;
+  min-height: 48px;
+  padding: 0 var(--space-16);
+}
+
+.title > button:first-child {
+  margin-left: calc(-1 * var(--space-14));
+}
+
+.title h1 {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--size-title);
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.top {
+  flex: none;
+  width: 100%;
+  max-width: 760px;
+  padding: 0 var(--space-16) var(--space-8);
+}
+
+.scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.content {
+  max-width: 760px;
+  padding: var(--space-4) var(--space-16) var(--space-24);
+}
+
+.filled {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+.bottom {
+  flex: none;
+  padding: var(--space-8) var(--space-16);
+  border-top: var(--hairline);
+  background: var(--bar-ground);
+  box-shadow: var(--bar-edge);
+  backdrop-filter: var(--bar-blur);
+}
+
+.screen[data-wide] .title,
+.screen[data-wide] .top,
+.screen[data-wide] .content {
+  max-width: none;
+}
+
+@container app (min-width: 37.5rem) {
+  .title,
+  .top,
+  .content,
+  .bottom {
+    padding-right: var(--space-24);
+    padding-left: var(--space-24);
+  }
+}

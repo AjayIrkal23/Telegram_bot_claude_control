@@ -1,0 +1,33 @@
+/* The other key pages, phone first. */
+.w h1 { font: 600 22px/28px var(--ui); letter-spacing: -.01em; }
+.w .lead { padding-left: 12px; } .w .lead + .name { padding-left: 8px; }
+.w.p-more .scroll { flex: 1; min-height: 0; overflow: hidden; padding: 0 16px; } .w .first { margin-top: 12px; } .w .first .btn { margin: 0; }
+.w .twocol { display: grid; grid-template-columns: 1fr 1fr; column-gap: 24px; } .w .on-phone .rows li { height: 44px; }
+.w .switch { width: 36px; height: 20px; flex: none; padding: 2px; border-radius: 10px; background: var(--switch-off); position: relative; } .w .switch::before { content: ''; position: absolute; inset: -12px -4px; } .w .switch i { display: block; width: 16px; height: 16px; border-radius: 50%; background: var(--page); } .w .switch.on { background: var(--text); } .w .switch.on i { margin-left: 16px; }
+.w .slide { display: flex; align-items: center; gap: 16px; height: 40px; } .w .slide .mono { color: var(--hint); } .w .track { flex: 1; height: 4px; border-radius: 2px; background: var(--unlit); position: relative; } .w .track i { display: block; height: 100%; border-radius: 2px; background: var(--text); } .w .track i::after { content: ''; position: absolute; left: 62%; top: -6px; width: 16px; height: 16px; margin-left: -8px; border-radius: 50%; background: var(--text); box-shadow: 0 0 0 3px var(--page); }
+.w .pairbtn, .w .go.two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .w .go.two { margin-top: 16px; }
+.w .course { display: flex; flex-wrap: wrap; align-items: baseline; } .w .course b { font-size: 17px; } .w .course > div { flex: 0 0 100%; margin-top: 4px; border-bottom: 1px solid var(--sep); --line-ink: var(--text); } .w .course .line { stroke-width: 1.25; }
+.w .table li { display: flex; align-items: center; height: 36px; } .w .table .mono { font-size: 15px; }
+.w .set .lacks { color: var(--hint); } .w .set .bad .hint { color: var(--warn); }
+
+/* Sheets lie above the page: glass, and the page dimmed behind it. */
+.w .behind { position: absolute; inset: 0; } .w .scrim { position: absolute; inset: 0; background: var(--scrim); }
+.w .sheetbox { position: absolute; inset: auto 8px 8px; padding: 16px 16px 24px; border-radius: var(--radius-sheet); background: var(--sheet-ground); box-shadow: var(--sheet-edge); backdrop-filter: var(--sheet-blur); } .w .sheetbox .small.pic { flex: none; width: 64px; height: 36px; border-radius: 6px; aspect-ratio: auto; } .w .sheetbox header { display: flex; align-items: center; gap: 12px; height: 44px; } .w .sheetbox header .ib { margin-right: -12px; } .w .sheetbox .btn { width: 100%; margin-top: 8px; }
+.w .dots { display: flex; gap: 16px; justify-content: center; padding: 24px 0 16px; } .w .dots i { width: 10px; height: 10px; border-radius: 50%; background: var(--unlit); } .w .dots .on { background: var(--text); }
+.w .pin { display: grid; grid-template-columns: repeat(3, 1fr); } .w .pin button { display: grid; place-items: center; height: 64px; font-size: 22px; } .w .pin .small { font-size: 15px; color: var(--hint); } .w .pin .ic { color: var(--hint); }
+.w .sheetbox .rows { margin-top: 8px; } .w .sheetbox .rows li { height: 36px; } .w .sheetbox .hint { color: color-mix(in srgb, var(--text) 78%, transparent); } .w .say { padding: 8px 0 4px; } .w .hold { margin-top: 12px; position: relative; display: block; width: 100%; height: 48px; overflow: hidden; border-radius: var(--corner); box-shadow: inset 0 0 0 1px var(--danger); color: var(--text); font-weight: 600; text-align: center; } .w .hold i { position: absolute; inset: 0 auto 0 0; background: color-mix(in srgb, var(--danger) 26%, transparent); } .w .hold span { position: relative; }
+
+/* States */
+.w .center { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0 48px 96px; text-align: center; } .w .center b { font-size: 17px; line-height: 24px; } .w .center p { margin: 4px 0 20px; } .w .center .btn { min-width: 168px; margin-top: 8px; } .w .off { color: var(--hint); margin-bottom: 20px; }
+.w .btn.plain { background: none; box-shadow: none; color: var(--hint); }
+.w .bones i { display: block; height: 12px; border-radius: 4px; background: var(--soft); } .w .bones i + i { margin-top: 8px; } .w .bones li i { margin: 0; }
+.w .old { color: var(--hint); }
+.w .show { flex: 1; min-height: 0; overflow: hidden; padding: 16px 56px 0; mask: linear-gradient(#000 70%, transparent); } .w .show > div { width: 390px; height: 844px; transform: scale(.713); transform-origin: 0 0; border-radius: 28px; overflow: hidden; box-shadow: 0 0 0 1px var(--sep); background: var(--page); position: relative; } .w .say2 { padding: 0 24px 12px; margin: 0; } .w .say2 h1 { margin-top: 16px; } .w .say2 p { margin-bottom: 20px; } .w .say2 .btn { width: 100%; margin-top: 4px; }
+
+/* On a computer */
+.w.on-desk .over .pc h1 { margin-top: 0; } .w.on-desk .over .go.two { grid-template-columns: 1fr 1fr; } .w.on-desk .over .pc > section { margin-top: 28px; } .w.on-desk .over .course { margin-top: 0; }
+.w .set3 .list { width: 336px; flex: none; padding: 16px 24px 0; border-right: var(--hairline); } .w .set3 .list section { margin: 0 0 20px; } .w .set3 .list li { margin: 0 -12px; padding: 0 12px; height: 34px !important; border-radius: var(--corner); } .w .set3 .on { background: var(--soft); }
+.w .detail { flex: 1; margin: 0; padding: 20px 32px; max-width: 640px; } .w .detail > header { display: flex; align-items: center; height: 36px; } .w .detail .go { margin-top: 24px; width: 336px; }
+.w .next { margin-top: 28px; }
+/* A change that goes back by itself: it lies above every page, and says on which PC. */
+.w .keep { position: absolute; z-index: 5; inset: auto 8px 168px; padding: 12px 16px 16px; border-radius: var(--radius-sheet); background: var(--sheet-ground); box-shadow: var(--sheet-edge); backdrop-filter: var(--sheet-blur); } .w .keep p { display: flex; align-items: center; height: 24px; margin-bottom: 8px; } .w .keep .hint { color: var(--text); font-family: var(--mono); }

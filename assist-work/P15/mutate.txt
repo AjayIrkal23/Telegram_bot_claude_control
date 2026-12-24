@@ -1,0 +1,20 @@
+began 14:26:02, load 5.82
+seen  any host may get the files: FAILED vpc/tests/test_transfer_copy_refused.py::test_files_go_only_to_a_pc_of_the_list
+seen  a token may be an address: FAILED vpc/tests/test_transfer_copy_refused.py::test_files_go_only_to_a_pc_of_the_list
+seen  a redirect is followed: FAILED vpc/tests/test_transfer_copy_refused.py::test_a_redirect_is_not_followed
+seen  the certificate is not checked: FAILED vpc/tests/test_transfer_copy_refused.py::test_another_certificate_gets_nothing
+seen  a lock does not end a copy: FAILED vpc/tests/test_transfer_copy_refused.py::test_lock_everything_on_either_side_ends_it
+seen  the copy belongs to any device: FAILED vpc/tests/test_transfer_copy_refused.py::test_somebody_elses_copy_is_not_joined
+seen  a wrong sum keeps its name: FAILED vpc/tests/test_transfer_sum.py::test_the_right_sum_saves_and_a_wrong_one_leaves_nothing
+seen  as root a wrong sum goes through: FAILED vpc/tests/test_transfer_sum.py::test_an_upload_as_root_is_compared_before_its_last_bytes_leave
+seen  damaged parts stay: FAILED vpc/tests/test_transfer_sum.py::test_the_right_sum_saves_and_a_wrong_one_leaves_nothing
+seen  a link at the place of the file is followed: FAILED vpc/tests/test_transfer_range.py::test_an_empty_file_and_one_that_is_gone
+seen  a download goes on in another version: FAILED vpc/tests/test_transfer_range.py::test_a_file_that_changed_meanwhile_begins_anew_and_is_never_joined
+seen  a second download over the same address: FAILED vpc/tests/test_transfer_range.py::test_a_broken_download_goes_on_at_its_byte
+seen  five at once: FAILED vpc/tests/test_transfer_range.py::test_ranges_that_make_no_sense_and_too_many_at_once
+seen  the idle lock leaves downloads: FAILED vpc/tests/test_transfer_range.py::test_every_lock_ends_an_address_that_waits
+seen  an address lives for ever: FAILED vpc/tests/test_transfer_range.py::test_a_broken_download_goes_on_at_its_byte
+seen  any file can be deleted: FAILED vpc/tests/test_transfer_book.py::test_a_part_file_is_the_only_thing_that_is_ever_deleted
+seen  the source changes while it is sent: FAILED vpc/tests/test_transfer_copy.py::test_a_file_that_changes_while_it_goes
+MISSED a stopped copy goes on over there: 7 passed in 9.86s
+seen  a stranger writes into the book: FAILED vpc/tests/test_transfer_copy_refused.py::test_a_stranger_cannot_write_into_the_list_of_the_target

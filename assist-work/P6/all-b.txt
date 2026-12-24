@@ -1,0 +1,11 @@
+== core 13:21
+      Tests  227 passed (227)
+fit core exit 0 nothing cut off, covered or too small in 757 looks
+== claude 13:26
+      Tests  44 passed (44)
+fit claude exit 1 12 findings in 520 looks
+== code 13:30
+      Tests  109 passed (109)
+fit code exit 1 322 findings in 503 looks
+== desktop 13:34
+      Tests  30 passed (30)

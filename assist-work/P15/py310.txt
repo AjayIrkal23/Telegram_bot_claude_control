@@ -1,0 +1,234 @@
+began 14:21:47, load 14.52
+.................FF.....F......F..............                           [100%]
+=================================== FAILURES ===================================
+_________________ test_lock_everything_on_either_side_ends_it __________________
+
+tmp_path = PosixPath('/tmp/pytest-of-mercy/pytest-3667/test_lock_everything_on_either0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7d8eeca49150>
+
+    @functools.wraps(work)
+    def test(tmp_path, monkeypatch):
+        monkeypatch.setattr(chatfiles, "BOOK", tmp_path / "went.json")
+        monkeypatch.setenv("VPC_TEST", "1")
+    
+        async def run():
+            async with Both(tmp_path) as both:
+                await work(both)
+    
+>       asyncio.run(run())
+
+vpc/tests/data/transfer/both.py:91: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+../../.local/share/uv/python/cpython-3.10-linux-x86_64-gnu/lib/python3.10/asyncio/runners.py:44: in run
+    return loop.run_until_complete(main)
+../../.local/share/uv/python/cpython-3.10-linux-x86_64-gnu/lib/python3.10/asyncio/base_events.py:649: in run_until_complete
+    return future.result()
+vpc/tests/data/transfer/both.py:89: in run
+    await work(both)
+vpc/tests/test_transfer_copy_refused.py:106: in test_lock_everything_on_either_side_ends_it
+    row = await p.over("cancelled" if side == "here" else "failed")
+vpc/tests/data/transfer/both.py:71: in over
+    await eventually(lambda: self.row()["state"] != "running", seconds)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+fits = <function Both.over.<locals>.<lambda> at 0x7d8eed87b7f0>, seconds = 15
+
+    async def eventually(fits, seconds: float = WAIT):
+        """Waits until fits() is true, and says which it was that never came."""
+        end = asyncio.get_running_loop().time() + seconds
+        while not (value := fits()):
+            if asyncio.get_running_loop().time() > end:
+>               raise AssertionError("it never came true")
+E               AssertionError: it never came true
+
+vpc/tests/test_agent_core_world.py:173: AssertionError
+------------------------------ Captured log call -------------------------------
+ERROR    asyncio:base_events.py:1758 Task exception was never retrieved
+future: <Task finished name='Task-7477' coro=<Line._visitor() done, defined at /home/mercy/.cache/bot-next/vpc/tests/data/transfer/line.py:63> exception=AttributeError("'NoneType' object has no attribute 'resume_reading'")>
+Traceback (most recent call last):
+  File "/home/mercy/.cache/bot-next/vpc/tests/data/transfer/line.py", line 77, in _visitor
+    await asyncio.gather(self._there(reader, there, writer), self._back(back, writer))
+  File "/home/mercy/.cache/bot-next/vpc/tests/data/transfer/line.py", line 88, in _there
+    while data := await reader.read(65536):
+  File "/home/mercy/.local/share/uv/python/cpython-3.10-linux-x86_64-gnu/lib/python3.10/asyncio/streams.py", line 675, in read
+    self._maybe_resume_transport()
+  File "/home/mercy/.local/share/uv/python/cpython-3.10-linux-x86_64-gnu/lib/python3.10/asyncio/streams.py", line 445, in _maybe_resume_transport
+    self._transport.resume_reading()
+  File "/home/mercy/.local/share/uv/python/cpython-3.10-linux-x86_64-gnu/lib/python3.10/asyncio/sslproto.py", line 343, in resume_reading
+    self._ssl_protocol._transport.resume_reading()
+AttributeError: 'NoneType' object has no attribute 'resume_reading'
+ERROR    asyncio:base_events.py:1758 Task exception was never retrieved
+future: <Task finished name='Task-7480' coro=<Line._visitor() done, defined at /home/mercy/.cache/bot-next/vpc/tests/data/transfer/line.py:63> exception=AttributeError("'NoneType' object has no attribute 'resume_reading'")>
+Traceback (most recent call last):
+  File "/home/mercy/.cache/bot-next/vpc/tests/data/transfer/line.py", line 77, in _visitor
+    await asyncio.gather(self._there(reader, there, writer), self._back(back, writer))
+  File "/home/mercy/.cache/bot-next/vpc/tests/data/transfer/line.py", line 88, in _there
+    while data := await reader.read(65536):
+  File "/home/mercy/.local/share/uv/python/cpython-3.10-linux-x86_64-gnu/lib/python3.10/asyncio/streams.py", line 675, in read
+    self._maybe_resume_transport()
+  File "/home/mercy/.local/share/uv/python/cpython-3.10-linux-x86_64-gnu/lib/python3.10/asyncio/streams.py", line 445, in _maybe_resume_transport
+    self._transport.resume_reading()
+  File "/home/mercy/.local/share/uv/python/cpython-3.10-linux-x86_64-gnu/lib/python3.10/asyncio/sslproto.py", line 343, in resume_reading
+    self._ssl_protocol._transport.resume_reading()
+AttributeError: 'NoneType' object has no attribute 'resume_reading'
+______________________ test_he_can_stop_it_on_either_side ______________________
+
+tmp_path = PosixPath('/tmp/pytest-of-mercy/pytest-3667/test_he_can_stop_it_on_either_0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7d8eeb38b820>
+
+    @functools.wraps(work)
+    def test(tmp_path, monkeypatch):
+        monkeypatch.setattr(chatfiles, "BOOK", tmp_path / "went.json")
+        monkeypatch.setenv("VPC_TEST", "1")
+    
+        async def run():
+            async with Both(tmp_path) as both:
+                await work(both)
+    
+>       asyncio.run(run())
+
+vpc/tests/data/transfer/both.py:91: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+../../.local/share/uv/python/cpython-3.10-linux-x86_64-gnu/lib/python3.10/asyncio/runners.py:44: in run
+    return loop.run_until_complete(main)
+../../.local/share/uv/python/cpython-3.10-linux-x86_64-gnu/lib/python3.10/asyncio/base_events.py:649: in run_until_complete
+    return future.result()
+vpc/tests/data/transfer/both.py:89: in run
+    await work(both)
+vpc/tests/test_transfer_copy_refused.py:125: in test_he_can_stop_it_on_either_side
+    row = await p.over("cancelled" if side == "here" else "failed")
+vpc/tests/data/transfer/both.py:71: in over
+    await eventually(lambda: self.row()["state"] != "running", seconds)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+fits = <function Both.over.<locals>.<lambda> at 0x7d8eea245f30>, seconds = 15
+
+    async def eventually(fits, seconds: float = WAIT):
+        """Waits until fits() is true, and says which it was that never came."""
+        end = asyncio.get_running_loop().time() + seconds
+        while not (value := fits()):
+            if asyncio.get_running_loop().time() > end:
+>               raise AssertionError("it never came true")
+E               AssertionError: it never came true
+
+vpc/tests/test_agent_core_world.py:173: AssertionError
+------------------------------ Captured log call -------------------------------
+ERROR    asyncio:base_events.py:1758 Task exception was never retrieved
+future: <Task finished name='Task-8010' coro=<Line._visitor() done, defined at /home/mercy/.cache/bot-next/vpc/tests/data/transfer/line.py:63> exception=AttributeError("'NoneType' object has no attribute 'resume_reading'")>
+Traceback (most recent call last):
+  File "/home/mercy/.cache/bot-next/vpc/tests/data/transfer/line.py", line 77, in _visitor
+    await asyncio.gather(self._there(reader, there, writer), self._back(back, writer))
+  File "/home/mercy/.cache/bot-next/vpc/tests/data/transfer/line.py", line 88, in _there
+    while data := await reader.read(65536):
+  File "/home/mercy/.local/share/uv/python/cpython-3.10-linux-x86_64-gnu/lib/python3.10/asyncio/streams.py", line 675, in read
+    self._maybe_resume_transport()
+  File "/home/mercy/.local/share/uv/python/cpython-3.10-linux-x86_64-gnu/lib/python3.10/asyncio/streams.py", line 445, in _maybe_resume_transport
+    self._transport.resume_reading()
+  File "/home/mercy/.local/share/uv/python/cpython-3.10-linux-x86_64-gnu/lib/python3.10/asyncio/sslproto.py", line 343, in resume_reading
+    self._ssl_protocol._transport.resume_reading()
+AttributeError: 'NoneType' object has no attribute 'resume_reading'
+ERROR    asyncio:base_events.py:1758 Task exception was never retrieved
+future: <Task finished name='Task-8015' coro=<Line._visitor() done, defined at /home/mercy/.cache/bot-next/vpc/tests/data/transfer/line.py:63> exception=AttributeError("'NoneType' object has no attribute 'resume_reading'")>
+Traceback (most recent call last):
+  File "/home/mercy/.cache/bot-next/vpc/tests/data/transfer/line.py", line 77, in _visitor
+    await asyncio.gather(self._there(reader, there, writer), self._back(back, writer))
+  File "/home/mercy/.cache/bot-next/vpc/tests/data/transfer/line.py", line 88, in _there
+    while data := await reader.read(65536):
+  File "/home/mercy/.local/share/uv/python/cpython-3.10-linux-x86_64-gnu/lib/python3.10/asyncio/streams.py", line 675, in read
+    self._maybe_resume_transport()
+  File "/home/mercy/.local/share/uv/python/cpython-3.10-linux-x86_64-gnu/lib/python3.10/asyncio/streams.py", line 445, in _maybe_resume_transport
+    self._transport.resume_reading()
+  File "/home/mercy/.local/share/uv/python/cpython-3.10-linux-x86_64-gnu/lib/python3.10/asyncio/sslproto.py", line 343, in resume_reading
+    self._ssl_protocol._transport.resume_reading()
+AttributeError: 'NoneType' object has no attribute 'resume_reading'
+_________________ test_downloads_a_zip_and_what_vpc_root_sends _________________
+
+    def test():
+        async def run():
+            async with World(**options) as world:
+                await function(world)
+>       asyncio.run(run())
+
+vpc/tests/test_agent_core_world.py:162: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+../../.local/share/uv/python/cpython-3.10-linux-x86_64-gnu/lib/python3.10/asyncio/runners.py:44: in run
+    return loop.run_until_complete(main)
+../../.local/share/uv/python/cpython-3.10-linux-x86_64-gnu/lib/python3.10/asyncio/base_events.py:649: in run_until_complete
+    return future.result()
+vpc/tests/test_agent_core_world.py:161: in run
+    await function(world)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+w = <test_agent_core_world.World object at 0x7d8ee89fe3e0>
+
+    @in_world(areas=AREAS)
+    async def test_downloads_a_zip_and_what_vpc_root_sends(w):
+        b = await w.browser(unlocked=True)
+        os.mkdir(f"{w.dir}/docs")
+        with open(f"{w.dir}/docs/x.bin", "wb") as file:
+            file.write(DATA)
+        one = (await b.req("files.download", items=[f"{w.dir}/docs/x.bin"]))["data"]
+        zipped = (await b.req("files.download", items=[f"{w.dir}/docs"]))["data"]
+        assert set(one) == {"url", "name", "id"}
+        assert (await get(w, one["url"]))[2] == DATA and (await get(w, zipped["url"]))[0] == 200
+    
+        async def carry(message, reader, writer):
+            writer.write(b"root:x")
+    
+        w.root.answers["stream"], w.root.streams["stream"] = {"size": 6}, carry
+        w.root.acts["rfiles.download"] = {"result": {"token": "R", "name": "shadow"}}
+        root = (await b.signed("rfiles.download", items=["/etc/shadow"]))["data"]
+        assert set(root) == {"url", "name", "id"} and (await get(w, root["url"]))[2] == b"root:x"
+        by_id = {row["id"]: row for row in w.app.transfers.book.shown([])}
+>       assert {id: (row["name"], row["folder"], row["state"]) for id, row in by_id.items()} == {
+            root["id"]: ("shadow", "/etc", "done"),
+            zipped["id"]: ("docs.zip", w.dir, "done"),
+            one["id"]: ("x.bin", f"{w.dir}/docs", "done"),
+        }
+E       AssertionError: assert {'b9899a2a23f...ocs', 'done')} == {'b9899a2a23f...ocs', 'done')}
+E         
+E         Omitting 2 identical items, use -vv to show
+E         Differing items:
+E         {'b9899a2a23f9': ('shadow', '/etc', 'running')} != {'b9899a2a23f9': ('shadow', '/etc', 'done')}
+E         Use -v to get more diff
+
+vpc/tests/test_transfer_list.py:152: AssertionError
+__________________ test_a_broken_download_goes_on_at_its_byte __________________
+
+    def test():
+        async def run():
+            async with World(**options) as world:
+                await function(world)
+>       asyncio.run(run())
+
+vpc/tests/test_agent_core_world.py:162: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+../../.local/share/uv/python/cpython-3.10-linux-x86_64-gnu/lib/python3.10/asyncio/runners.py:44: in run
+    return loop.run_until_complete(main)
+../../.local/share/uv/python/cpython-3.10-linux-x86_64-gnu/lib/python3.10/asyncio/base_events.py:649: in run_until_complete
+    return future.result()
+vpc/tests/test_agent_core_world.py:161: in run
+    await function(world)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+w = <test_agent_core_world.World object at 0x7d8eecc56320>
+
+    @in_world(areas=AREAS)
+    async def test_a_broken_download_goes_on_at_its_byte(w):
+        b = await w.browser(unlocked=True)
+        answer = await film(w, b)
+        have = await begin_and_break(w, answer["url"])
+        row = w.app.transfers.book.rows[answer["id"]]
+>       assert row["state"] == "waiting" and len(have) <= row["done"] < len(DATA)
+E       AssertionError: assert ('waiting' == 'waiting'
+E         
+E           waiting and 5046272 <= 4980736)
+E        +  where 5046272 = len(b'\x84\x17\x91\x119\xbf\xb1\xb7\xc7\xbbc\x11V\x0f\xf6l\xa3\x9c|\x87X\x1e>U\xb63\x96\xcc\xf1j\xf0\x1d+\xa9_\xedz\x91\x8...f\xfc\xaf\xff\xc9\xd4\x91\x8dGy\xa2\xc73\xe1\xbf\xb6>\'\xeb\xe4\xfd\x9e\x1b\xcd\xb9^L\xb9\xa3&\xc3\x89\xb5\xf3\xdf\xa2')
+
+vpc/tests/test_transfer_range.py:47: AssertionError
+=========================== short test summary info ============================
+FAILED vpc/tests/test_transfer_copy_refused.py::test_lock_everything_on_either_side_ends_it
+FAILED vpc/tests/test_transfer_copy_refused.py::test_he_can_stop_it_on_either_side
+FAILED vpc/tests/test_transfer_list.py::test_downloads_a_zip_and_what_vpc_root_sends
+FAILED vpc/tests/test_transfer_range.py::test_a_broken_download_goes_on_at_its_byte
+4 failed, 42 passed in 64.22s (0:01:04)

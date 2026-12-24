@@ -1,0 +1,184 @@
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-8);
+}
+
+.grid[data-where='home'] {
+  grid-template-columns: none;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: var(--space-6);
+}
+
+.grid:empty {
+  display: none;
+}
+
+.quick {
+  display: flex;
+  min-width: 0;
+  min-height: var(--row);
+  overflow: hidden;
+  border-radius: var(--corner);
+  background: var(--card-ground);
+  box-shadow: var(--card-edge);
+  backdrop-filter: var(--card-blur);
+}
+
+.quick[data-where='home'] {
+  min-height: var(--bar);
+  background: var(--soft);
+}
+
+.quick[data-on] {
+  background: var(--tint-on);
+}
+
+.body {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-10);
+  min-width: 0;
+  padding: var(--space-6) var(--space-12);
+}
+
+.quick[data-where='home'] .body {
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  padding: var(--space-6) var(--space-2);
+  text-align: center;
+}
+
+.body:active,
+.more:active {
+  background: var(--pressed);
+}
+
+.body:focus-visible,
+.more:focus-visible {
+  border-radius: var(--corner);
+  outline-offset: -2px;
+}
+
+.body:disabled {
+  color: var(--hint);
+}
+
+.icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 22px;
+}
+
+.quick[data-on] .icon {
+  color: var(--line);
+}
+
+.texts {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+.quick[data-where='home'] .texts {
+  flex: none;
+  width: 100%;
+}
+
+.first {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-6);
+  min-width: 0;
+}
+
+.quick[data-where='home'] .first {
+  justify-content: center;
+}
+
+.label,
+.value {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.label {
+  font-size: var(--size-label);
+  font-weight: 600;
+}
+
+.quick[data-where='home'] .label {
+  font-size: var(--size-note);
+}
+
+.value {
+  color: var(--hint);
+  font-size: var(--size-note);
+}
+
+.quick[data-on] .value,
+.quick[data-on] .badge {
+  color: color-mix(in srgb, var(--text) 80%, transparent);
+}
+
+.quick[data-where='home'] .value {
+  display: none;
+}
+
+.badge {
+  flex: none;
+  color: var(--hint);
+  font-size: var(--size-note);
+}
+
+.quick[data-where='home'] .badge {
+  display: none;
+}
+
+.more {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  color: var(--hint);
+}
+
+.ring {
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--line);
+  border-top-color: transparent;
+  border-radius: 50%;
+  animation: spin var(--spin) linear infinite;
+}
+
+@media (hover: hover) {
+  .body:hover:not(:disabled),
+  .more:hover {
+    background: color-mix(in srgb, var(--text) 5%, transparent);
+  }
+}
+
+/* A large font on a narrow phone. */
+@container home (max-width: 19.5rem) {
+  .grid[data-where='home'] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-flow: row;
+  }
+
+  .quick[data-where='home']:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+}
+
+@container page (min-width: 47.5rem) {
+  .grid[data-where='overview'] {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}

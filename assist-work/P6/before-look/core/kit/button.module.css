@@ -1,0 +1,187 @@
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-8);
+  min-width: var(--target);
+  min-height: var(--target);
+  padding: 0 var(--space-16);
+  border-radius: var(--corner);
+  background: var(--soft);
+  color: var(--text);
+  font-size: var(--size-row);
+  font-weight: 600;
+  white-space: nowrap;
+  transition: background-color var(--press), transform var(--press);
+}
+
+.button[data-icon] {
+  padding: 0;
+}
+
+.button[data-wide] {
+  width: 100%;
+}
+
+/* A label is never shortened: where a whole line is too short for it, it takes two. */
+.button[data-wide],
+.button[data-kind='plain'] {
+  white-space: normal;
+}
+
+.text {
+  text-wrap: balance;
+}
+
+.button:active:not(:disabled) {
+  background: var(--pressed);
+  transform: scale(0.98);
+}
+
+.button[data-kind='primary'] {
+  background: var(--fill, var(--text));
+  color: var(--on-fill, var(--card));
+}
+
+.button[data-kind='primary']:active:not(:disabled) {
+  background: color-mix(in srgb, var(--fill, var(--text)) 86%, var(--text));
+}
+
+.button[data-kind='plain'] {
+  background: none;
+  color: var(--line, var(--link));
+}
+
+.button[data-kind='plain'][data-icon] {
+  color: var(--text);
+}
+
+.button[data-kind='danger'] {
+  color: var(--danger);
+}
+
+.button[aria-pressed='true'] {
+  background: var(--fill, var(--text));
+  color: var(--on-fill, var(--card));
+}
+
+.button:disabled {
+  background: var(--softer);
+  color: var(--hint);
+}
+
+.button[data-kind='plain']:disabled {
+  background: none;
+}
+
+@media (hover: hover) {
+  .button:hover:not(:disabled) {
+    background: var(--pressed);
+  }
+
+  .button[data-kind='primary']:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--fill, var(--text)) 90%, var(--text));
+  }
+
+  .button[data-kind='plain']:hover:not(:disabled) {
+    background: var(--softer);
+  }
+}
+
+.ring {
+  width: 18px;
+  height: 18px;
+  border: 2px solid currentcolor;
+  border-top-color: transparent;
+  border-radius: 50%;
+  animation: spin var(--spin) linear infinite;
+}
+
+.holdBox {
+  display: grid;
+  gap: var(--space-12);
+  width: 100%;
+}
+
+.hold {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: var(--row);
+  overflow: hidden;
+  border: 2px solid var(--danger);
+  border-radius: var(--corner);
+  background: var(--card);
+  color: var(--danger);
+  font-weight: 700;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.holdFill {
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--danger) 24%, transparent);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform var(--exit) ease-out;
+}
+
+.hold[data-held] .holdFill {
+  transform: scaleX(1);
+  transition: transform var(--hold) linear;
+}
+
+.holdText {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+}
+
+.hold:disabled {
+  border-color: var(--sep);
+  color: var(--hint);
+}
+
+.typeBox label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+  color: var(--hint);
+  font-size: var(--size-label);
+}
+
+.typeBox b {
+  color: var(--text);
+}
+
+.typeBox input {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--target);
+  padding: 0 var(--space-12);
+  border: var(--hairline);
+  border-radius: var(--corner);
+  background: var(--field-ground);
+  color: var(--text);
+  font-size: var(--size-row);
+}
+
+/* The hold itself must stay visible: it tells how long is left. */
+@media (prefers-reduced-motion: reduce) {
+  .holdFill {
+    transform: none;
+    opacity: 0;
+    transition: opacity var(--exit) !important;
+  }
+
+  .hold[data-held] .holdFill {
+    opacity: 1;
+    transition: opacity var(--hold) linear !important;
+  }
+}

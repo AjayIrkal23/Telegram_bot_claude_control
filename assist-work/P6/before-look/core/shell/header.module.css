@@ -1,0 +1,89 @@
+.header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-12);
+  min-height: var(--head);
+  padding: var(--space-6) var(--space-8) var(--space-6) var(--space-16);
+}
+
+.names {
+  flex: 1;
+  min-width: 0;
+}
+
+.name {
+  overflow: hidden;
+  font-size: var(--size-name);
+  font-weight: 700;
+  line-height: 1.15;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.where {
+  overflow: hidden;
+  color: var(--hint);
+  font-size: var(--size-note);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.switch {
+  display: grid;
+  place-items: center;
+  width: var(--target);
+  height: var(--target);
+  border-radius: var(--corner);
+}
+
+.switch:active {
+  background: var(--soft);
+}
+
+.chip {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-6);
+  min-width: var(--target);
+  min-height: var(--target);
+  padding: 0 var(--space-10);
+  border-radius: var(--corner);
+  color: var(--hint);
+  font-size: var(--size-label);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.chip svg {
+  color: var(--line);
+}
+
+.chip[data-locked] {
+  padding: 0 var(--space-14) 0 var(--space-12);
+  background: var(--soft);
+  color: var(--text);
+}
+
+.chip:active {
+  background: var(--pressed);
+}
+
+@media (hover: hover) {
+  .chip:hover {
+    background: var(--soft);
+  }
+}
+
+/* On the narrowest phones the place of the PC needs the room more than the gaps do. */
+@container app (max-width: 23.375rem) {
+  .header {
+    gap: var(--space-8);
+  }
+
+  .chip {
+    padding: 0 var(--space-4);
+  }
+}

@@ -1,0 +1,59 @@
+.sheet-of-parts { padding: 24px 16px 40px; }
+.sheet-of-parts > h1 { margin-bottom: 16px; font-size: 30px; font-weight: 800; letter-spacing: -0.02em; }
+.parts { display: grid; gap: 28px; align-items: start; }
+.parts > div { display: grid; gap: 28px; }
+.block { display: grid; gap: 10px; min-width: 0; }
+.block > h2 { font-size: 16px; font-weight: 700; }
+.parts h3 { overflow: hidden; font-size: 21px; font-weight: 800; letter-spacing: -0.01em; line-height: 1.15; text-overflow: ellipsis; }
+
+.shape { overflow: hidden; border-radius: var(--corner-card); background: var(--card); }
+.shape .head { min-height: 64px; padding: 8px 10px 8px 14px; background: var(--fill); color: var(--on-fill); }
+.in { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 14px; }
+.lifted { box-shadow: var(--lift); }
+.line-up { display: flex; gap: 8px; }
+.line-up .button { flex: 1 1 auto; padding: 0 10px; }
+.button:disabled { background: var(--softer); color: var(--hint); }
+.soft { background: var(--soft); }
+.field { flex: 1; min-width: 0; }
+.field input { width: 100%; height: var(--target); padding: 0 16px; border: 1.5px solid color-mix(in srgb, var(--text) 45%, var(--card)); border-radius: var(--corner); background: var(--card); }
+.meters { display: grid; gap: 7px; padding: 4px 0; }
+.meters p { display: grid; grid-template-columns: 52px 1fr; align-items: center; }
+.meters b { font-weight: 750; }
+.shape .row { display: flex; align-items: center; width: 100%; min-height: 52px; border: 0; box-shadow: 0 -1px 0 var(--sep); }
+.shape .row span { flex: 1; font-weight: 650; }
+.shape .row small { display: block; color: var(--hint); font-size: 14px; font-weight: 400; }
+
+/* Danger never rests on its colour: stripes, a sign, words, and a button that has to be held. */
+.stripes { height: 9px; background: repeating-linear-gradient(-45deg, var(--danger) 0 9px, var(--card) 9px 18px); }
+.say { font-size: 16px; line-height: 1.35; text-wrap: pretty; }
+.stops li { display: flex; align-items: center; gap: 10px; min-height: 38px; font-weight: 650; }
+.stops li + li { box-shadow: 0 -1px 0 var(--sep); }
+.stops svg { color: var(--danger); }
+.stops small { margin-left: auto; color: var(--hint); font-size: 14px; font-weight: 400; }
+.hold { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 58px; border: 2px solid var(--danger); border-radius: var(--corner); background: linear-gradient(90deg, color-mix(in srgb, var(--danger) 26%, var(--card)) var(--held), var(--card) 0); color: var(--danger); font-size: 17px; font-weight: 750; touch-action: none; user-select: none; }
+[data-theme='light'] .hold { color: color-mix(in srgb, var(--danger) 80%, #000); }
+
+.keep p { color: var(--hint); }
+.keep b { color: var(--text); font-weight: 750; font-variant-numeric: tabular-nums; }
+
+/* Paint says that the PC is there. Offline: only the outline of its mark. Connecting: the mark is painted. Online: the whole head. */
+:is(.away, .waits) .head { background: var(--soft); color: var(--text); }
+:is(.away, .waits) .head .names p { color: var(--hint); }
+.away .head .mark i { background: none; box-shadow: inset 0 0 0 3px var(--line); color: var(--line); }
+
+.bones i { height: 18px; border-radius: min(var(--corner), 9px); background: linear-gradient(90deg, var(--soft) 30%, var(--softer) 50%, var(--soft) 70%) 0 0 / 300% 100%; animation: bones 1600ms linear infinite; }
+@keyframes bones { from { background-position: 150% 0; } to { background-position: 0 0; } }
+@media (prefers-reduced-motion: reduce) { .bones i { animation: none; } }
+
+.empty { justify-items: center; gap: 12px; padding: 26px 14px; text-align: center; }
+.empty > svg { color: var(--line); }
+
+.strip, .toast { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 4px 6px 4px 14px; border-radius: var(--corner); background: var(--card); font-size: 15px; font-weight: 650; }
+.strip svg { color: var(--line, var(--hint)); }
+.strip span { flex: 1; }
+.strip .button { min-height: 40px; padding: 0 12px; font-size: 15px; }
+.toast { justify-self: start; padding-right: 18px; background: var(--text); color: var(--card); box-shadow: var(--lift); }
+.toast.bad { background: var(--danger); }
+
+@media (min-width: 700px) { .parts { grid-template-columns: 1fr 1fr; } }
+@media (min-width: 1300px) { .parts { grid-template-columns: repeat(4, 1fr); gap: 24px; } .sheet-of-parts { padding: 28px 32px 40px; } }

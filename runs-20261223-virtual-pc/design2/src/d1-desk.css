@@ -1,0 +1,38 @@
+/* 1 Window, on a computer. */
+.d1 .wide { height: 100%; display: flex; gap: 14px; padding: 14px; }
+.d1 .rail { width: 60px; padding: 16px 8px 8px; display: flex; flex-direction: column; align-items: center; gap: 4px; flex: none; }
+.d1 .rail .logo { margin-bottom: 10px; } .d1 .rail hr { width: 24px; border: 0; border-top: 1px solid var(--hair); margin: 6px 0; } .d1 .rail .ib { color: var(--ink-2); } .d1 .rail .on { background: rgb(255 255 255 / .15); color: var(--ink); }
+.d1 .who { position: relative; opacity: .9; } .d1 .who.mine { opacity: 1; } .d1 .who.mine::before { content: ''; position: absolute; left: -8px; top: 13px; bottom: 13px; width: 3px; border-radius: 0 3px 3px 0; background: var(--ink); } .d1.at-both .who { opacity: 1; }
+
+.d1 .halves { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 14px; min-width: 0; }
+.d1 .half { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.d1 .half .view { flex: none; aspect-ratio: 16 / 9.6; border-radius: 20px; box-shadow: 0 0 0 1px rgb(255 255 255 / .16), 0 24px 60px rgb(0 0 0 / .4); }
+.d1 .half .foot { padding: 11px 18px 11px 14px; gap: 12px; } .d1 .half .foot b { font-size: 19px; line-height: 22px; } .d1 .half .foot em { font-size: 14px; line-height: 18px; }
+.d1 .half .figs { grid-template-columns: repeat(4, 1fr); gap: 22px; padding: 16px 20px 18px; } .d1 .half .fig p { line-height: 28px; } .d1 .half .fig b { font-size: 22px; } .d1 .half .spark { height: 52px; margin-top: 8px; }
+.d1 .rows { flex: 1; padding: 10px; display: flex; flex-direction: column; } .d1 .rows .acts { padding: 0; } .d1 .rows .act { flex: 1; } .d1 .rows .more { flex: 0 0 44px; padding: 0; }
+.d1 .rows ul { padding: 8px 10px 0; } .d1 .rows li { display: flex; align-items: center; gap: 10px; height: 44px; font-size: 14.5px; } .d1 .rows li b { font-weight: 500; } .d1 .rows li + li { border-top: 1px solid var(--hair); }
+.d1 .rows li:not(.alert-true) > .ic, .d1 .rows li > .ic:last-child { color: var(--ink-2); } .d1 .rows code { font: 13.5px var(--mono); color: var(--ink-2); }
+
+.d1 .live { display: grid; grid-template: 52px 1fr / 1fr 0 288px; gap: 12px 14px; }
+.d1 .hud { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; padding: 0 6px; border-radius: 16px; } .d1 .hud b { font-size: 16px; } .d1 .hud em { font-size: 14px; } .d1 .note { display: flex; align-items: center; gap: 7px; font-size: 14px; color: var(--ink-2); margin-right: 6px; } .d1 .hud .sign { margin-left: -6px; }
+.d1 .stagebox { display: flex; flex-direction: column; gap: 16px; min-width: 0; justify-content: center; } .d1 .stagebox .fit { border-radius: 10px; overflow: hidden; box-shadow: 0 0 0 1px rgb(255 255 255 / .16), 0 24px 60px rgb(0 0 0 / .45); }
+.d1 .stagebox .film { justify-content: center; gap: 12px; } .d1 .stagebox .film button { flex: 0 0 178px; border-radius: 10px; }
+.d1 .vedge { position: relative; z-index: 2; width: 0; cursor: ew-resize; } .d1 .vedge i { position: absolute; left: -2px; top: 50%; width: 4px; height: 44px; margin-top: -22px; border-radius: 3px; background: rgb(255 255 255 / .6); } .d1 .vedge::before { content: ''; position: absolute; inset: 0 -11px; }
+.d1 .work .vedge { margin: 0 -7px; }
+.d1 .side { padding: 16px; align-self: start; } .d1 .side h2 { font-size: 14px; font-weight: 600; margin: 20px 0 9px; } .d1 .side h2:first-child { margin-top: 0; }
+.d1 .seg { display: flex; padding: 3px; border-radius: 12px; background: rgb(0 0 0 / .28); } .d1 .seg button { flex: 1; height: 34px; text-align: center; border-radius: 9px; font-size: 14px; color: var(--ink-2); white-space: nowrap; } .d1 .seg .on { background: rgb(255 255 255 / .17); color: var(--ink); font-weight: 500; }
+.d1 .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .d1 .side .act { height: 38px; font-size: 14px; padding: 0 8px; }
+.d1 .side ul { margin-top: 18px; } .d1 .side li { display: flex; align-items: center; height: 46px; border-top: 1px solid var(--hair); font-size: 14.5px; }
+.d1 .switch { width: 42px; height: 25px; border-radius: 13px; background: rgb(255 255 255 / .18); padding: 3px; } .d1 .switch i { display: block; width: 19px; height: 19px; border-radius: 50%; background: #e9eef0; } .d1 .switch.on { background: var(--accent); } .d1 .switch.on i { margin-left: 17px; background: var(--on-accent); }
+
+.d1 .pane { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow: hidden; background: rgb(10 15 17 / .66); border-radius: 18px; }
+.d1 .ptabs { display: flex; align-items: center; height: 48px; padding: 0 4px 0 8px; gap: 4px; border-bottom: 1px solid var(--hair); flex: none; } .d1 .ptabs [role=tab] { display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 13px; border-radius: 10px; font-size: 14px; color: var(--ink-2); } .d1 .ptabs [role=tab].on { background: rgb(255 255 255 / .13); color: var(--ink); } .d1 .ptabs .ib { width: 38px; height: 38px; color: var(--ink-2); } .d1 .ptabs em { font-size: 12.5px; color: var(--warn); }
+.d1 .dot, .d1 .busy { width: 7px; height: 7px; border-radius: 50%; background: var(--ink-2); } .d1 .busy { background: var(--good); }
+.d1 .find { position: absolute; right: 12px; top: 58px; z-index: 2; display: flex; align-items: center; gap: 9px; height: 40px; padding: 0 2px 0 12px; border-radius: 12px; background: rgb(28 35 38 / .92); box-shadow: 0 0 0 1px rgb(255 255 255 / .14), 0 10px 30px rgb(0 0 0 / .4); font-size: 14px; } .d1 .find b { font: 500 14px var(--mono); min-width: 74px; } .d1 .find .ib { width: 30px; height: 36px; color: var(--ink-2); }
+.d1 .pane .code { flex: 1; min-height: 0; overflow: hidden; padding: 10px 0; font-size: 13.5px; line-height: 21px; } .d1 .pane .term { flex: 1; min-height: 0; overflow: hidden; padding: 12px 16px; font-size: 13.5px; line-height: 20px; display: flex; flex-direction: column; justify-content: flex-end; }
+.d1 .pane footer { display: flex; gap: 18px; height: 34px; align-items: center; padding: 0 16px; font-size: 13px; color: var(--ink-2); border-top: 1px solid var(--hair); }
+
+.d1 .filing .main { flex: 1.55; } .d1 .filing .col { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 14px; } .d1 .filing .look .code { font-size: 12.5px; line-height: 19px; }
+.d1 .path { display: flex; align-items: center; gap: 6px; height: 56px; padding: 0 10px 0 6px; flex: none; } .d1 .look .path { padding-left: 18px; } .d1 .path nav { display: flex; align-items: center; gap: 6px; color: var(--ink-2); font-size: 15px; } .d1 .path nav b { color: var(--ink); font-size: 17px; } .d1 .path .act { height: 38px; } .d1 .path .go { background: var(--accent); color: var(--on-accent); font-weight: 600; margin-left: 6px; }
+.d1 table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 14.5px; } .d1 th { height: 36px; font-weight: 500; font-size: 13px; text-align: left; color: var(--ink-2); } .d1 td { height: 50px; border-top: 1px solid var(--hair); color: var(--ink-2); white-space: nowrap; } .d1 th:first-child, .d1 td:first-child { padding-left: 20px; } .d1 th:nth-child(2) { width: 92px; } .d1 th:nth-child(3) { width: 134px; } .d1 th:nth-child(4) { width: 54px; }
+.d1 td > span { display: flex; align-items: center; gap: 12px; } .d1 td b { font-weight: 500; color: var(--ink); } .d1 tr.on td { background: rgb(255 255 255 / .08); } .d1 td .ib { height: 40px; }

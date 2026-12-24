@@ -1,0 +1,20 @@
+/* The sheet for his phone, 1080 px wide. */
+html, body { height: auto; overflow: visible; }
+body { width: 1080px; padding: 56px 36px 64px; background: #dfe3e5; color: #14191c; font: 400 38px/1.36 Hanken; }
+h1 { font-size: 62px; font-weight: 700; letter-spacing: -.02em; line-height: 1.1; margin-bottom: 40px; }
+img { display: block; width: 100%; }
+.three { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
+.three img, .phones img { border-radius: 30px; box-shadow: 0 0 0 2px #14191c22, 0 16px 40px #14191c33; }
+figcaption { display: flex; align-items: center; gap: 14px; margin-top: 26px; font-size: 42px; font-weight: 600; letter-spacing: -.01em; }
+figcaption b, ol b, .one h2 b { display: inline-grid; place-items: center; flex: none; width: 60px; height: 60px; border-radius: 14px; background: #14191c; color: #fff; font-size: 38px; font-weight: 700; }
+ol { margin: 40px 0; border-top: 2px solid #14191c26; }
+ol li { display: flex; align-items: center; gap: 24px; padding: 22px 0; border-bottom: 2px solid #14191c26; }
+aside { padding: 34px 38px 38px; border-radius: 28px; background: #fff; }
+aside h2 { font-size: 48px; font-weight: 700; letter-spacing: -.015em; margin-bottom: 12px; }
+.one { padding-top: 80px; }
+.one h2 { display: flex; align-items: center; gap: 20px; font-size: 58px; font-weight: 700; letter-spacing: -.02em; }
+.one > p { margin: 18px 0 34px; }
+.phones { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
+.desk { display: grid; gap: 28px; margin-top: 28px; }
+.desk img { border-radius: 16px; box-shadow: 0 0 0 2px #14191c22, 0 16px 40px #14191c33; }
+footer { margin-top: 70px; font-weight: 600; }

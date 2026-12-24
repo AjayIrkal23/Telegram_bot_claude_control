@@ -1,0 +1,23 @@
+{
+  "stage": "document",
+  "document": "/home/mercy/.claude/runs/20261223-virtual-pc/spec/SPEC.md",
+  "slices": 13,
+  "summary": "A virtual PC for mercy and girni: a Telegram Mini App (the same page also at pc.docketrun.in) with terminals as user and root, live figures, system, network, devices, settings, files and every monitor with mouse, keyboard and touch, served by each PC itself through a pass-through front on the Docketrun server, with a PIN checked on the PC. Thirteen work packages in four waves; the specification is SPEC.md plus ten part files in the same folder. Not verified yet: the pass-through on the real server, real Telegram clients, input on girni's real desktop and the 60-second network way back (SPEC.md section 14).",
+  "open": [
+    {"question": "Deploy the chat panel to both PCs, create the server app and install on girni?", "default": "not done until he says yes; mercy is installed", "otherwise": "each step of install.md 3 runs"},
+    {"question": "CAA entries at BigRock?", "default": "not set; the app says the server could get a certificate", "otherwise": "two CAA and two A records"},
+    {"question": "New PIN for mercy (the present one stands in a chat log) and one for girni?", "default": "mercy keeps the chosen PIN; girni stays look only until he sets one", "otherwise": "changed in the app or with sudo vpc pin"},
+    {"question": "Keep the sudo askpass helper and docker group?", "default": "keep; the PIN does not stop programs already on the PC", "otherwise": "removing them also stops Claude sessions using sudo"},
+    {"question": "mercy after a restart?", "default": "disk password stays, Restart offered with the warning", "otherwise": "TPM unlock or hide Restart"},
+    {"question": "Faster screen from far away (TURN)?", "default": "no TURN; direct WebRTC where possible, else through the server", "otherwise": "a Cloudflare TURN key and a setting"},
+    {"question": "Update the server's Traefik 3.7.17?", "default": "left as it is", "otherwise": "update to 3.7.23"},
+    {"question": "A second launch bot only for opening the app?", "default": "not used", "otherwise": "he creates it; bot_ids takes it"},
+    {"question": "PIN on a computer once a day?", "default": "once a day", "otherwise": "every 30 days"},
+    {"question": "Computers that are not his?", "default": "Only for today offered", "otherwise": "removed"},
+    {"question": "girni package updates from the app?", "default": "allowed behind PIN with the list shown", "otherwise": "list_only"},
+    {"question": "Hear mercy's sound with its screen?", "default": "built, off until tapped", "otherwise": "left out"},
+    {"question": "Forward mercy's notifications to the chat?", "default": "a switch, off", "otherwise": "on"},
+    {"question": "Move the chat's Claude login, GitHub login and Face Guard unlock (no PIN today) behind the app's PIN?", "default": "left as the chat works today", "otherwise": "they become danger actions in the app and leave the chat, one more package"},
+    {"question": "May the app change girni's address, eth0 or firewall and unlock its locked screen?", "default": "yes, behind the PIN, with the way back after 60 s", "otherwise": "read only, and power.unlock refused on girni"}
+  ]
+}

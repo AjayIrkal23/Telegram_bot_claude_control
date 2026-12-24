@@ -1,0 +1,192 @@
+.side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-height: 0;
+  padding: var(--space-12) var(--space-12) var(--space-8);
+  overflow: auto;
+  border-right: var(--hairline);
+  scrollbar-width: none;
+}
+
+.side button {
+  white-space: nowrap;
+}
+
+.search {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-10);
+  min-height: var(--target);
+  padding: 0 var(--space-12);
+  border-radius: var(--corner);
+  background: var(--soft);
+  color: var(--hint);
+}
+
+.search span {
+  flex: 1;
+}
+
+.search kbd {
+  font: 400 13px/1 var(--font);
+}
+
+.home,
+.head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-12);
+  width: 100%;
+  min-height: var(--target);
+  padding: 0 var(--space-12);
+  border-radius: var(--corner);
+  font-weight: 600;
+}
+
+.home[aria-current] {
+  background: var(--card-ground);
+  box-shadow: var(--card-edge);
+  backdrop-filter: var(--card-blur);
+}
+
+.line {
+  position: relative;
+  flex: none;
+  margin-top: var(--space-8);
+}
+
+.head {
+  gap: var(--space-10);
+  min-height: 48px;
+  padding: 0 var(--space-12) 0 0;
+  font-size: var(--size-title);
+  font-weight: 700;
+}
+
+.head span:nth-child(2) {
+  flex: 1;
+}
+
+/* The line runs from the mark through its five stations. */
+.stations {
+  position: relative;
+}
+
+.line .stations::before {
+  position: absolute;
+  top: -8px;
+  bottom: 22px;
+  left: 12px;
+  width: var(--rail);
+  background: var(--rail-color);
+  content: '';
+}
+
+.stations button {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+  width: 100%;
+  min-height: var(--target);
+  padding: 0 var(--space-12) 0 36px;
+  border-radius: var(--corner);
+}
+
+.stations svg {
+  color: var(--hint);
+}
+
+.stations button::before {
+  position: absolute;
+  left: 9px;
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--rail-color);
+  border-radius: 50%;
+  background: var(--page);
+  content: '';
+}
+
+.stations button[aria-current] {
+  font-weight: 700;
+}
+
+.stations button[aria-current]::before {
+  left: 7px;
+  width: 14px;
+  height: 14px;
+  background: var(--rail-color);
+}
+
+.stations button[aria-current] svg {
+  color: var(--line);
+}
+
+.hint {
+  padding: 0 0 var(--space-8) 38px;
+  color: var(--hint);
+  font-size: var(--size-label);
+}
+
+.foot {
+  display: flex;
+  flex: none;
+  justify-content: space-between;
+  margin-top: auto;
+  padding-top: var(--space-8);
+}
+
+.rail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-4);
+  min-height: 0;
+  padding: var(--space-8) 0;
+  overflow: auto;
+  border-right: var(--hairline);
+  scrollbar-width: none;
+}
+
+.rail button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 56px;
+  min-height: 48px;
+  padding: 0;
+  border-radius: var(--corner);
+}
+
+.rail .stations::before,
+.rail .stations button::before,
+.rail .stations span {
+  display: none;
+}
+
+.rail button[aria-current] {
+  background: var(--card-ground);
+  box-shadow: var(--card-edge);
+  backdrop-filter: var(--card-blur);
+}
+
+.last {
+  margin-top: auto;
+}
+
+@media (hover: hover) {
+  .home:hover,
+  .head:hover,
+  .stations button:hover,
+  .rail button:hover {
+    background: color-mix(in srgb, var(--text) 5%, transparent);
+  }
+
+  .search:hover {
+    background: var(--pressed);
+  }
+}

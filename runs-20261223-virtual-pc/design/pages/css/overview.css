@@ -1,0 +1,86 @@
+.over { display: grid; gap: 9px; padding: 10px 12px 12px; }
+
+/* What needs him is the headline of the page. */
+.verdict { display: grid; grid-template-columns: minmax(0, 1fr) 24px; align-items: center; padding: 4px 6px 4px 8px; color: inherit; text-decoration: none; }
+.verdict span { font-size: 23px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.15; }
+.verdict small { grid-column: 1; color: var(--hint); font-size: var(--size-label); }
+.verdict svg { grid-area: 1 / 2 / 3; color: var(--hint); }
+
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.switch { display: flex; min-width: 0; height: 52px; overflow: hidden; border-radius: var(--corner); background: var(--card); transition: background-color var(--switch); }
+.switch button { display: flex; align-items: center; gap: 10px; height: 100%; }
+.switch > button:first-child { flex: 1; min-width: 0; padding: 0 0 0 16px; }
+.switch span { display: grid; min-width: 0; font-size: 15px; font-weight: 700; line-height: 1.15; white-space: nowrap; }
+.switch small { overflow: hidden; color: var(--hint); font-size: var(--size-note); font-weight: 450; text-overflow: ellipsis; }
+.switch .into { flex: none; justify-content: center; width: var(--target); color: var(--hint); }
+.switch[data-on='true'] { background: var(--fill); color: var(--on-fill); }
+.switch[data-on='true'] small, .switch[data-on='true'] .into { color: var(--on-fill-hint); }
+.switch[data-on='true'] :focus-visible { outline-color: var(--on-fill); outline-offset: -4px; }
+.switch :focus-visible { border-radius: var(--corner); outline-offset: -3px; }
+
+/* The slider is the button itself: lit as far as it is loud. */
+.sound { position: relative; background: linear-gradient(90deg, color-mix(in srgb, var(--line) 30%, var(--card)) calc(var(--v) * 1%), var(--card) 0); }
+.sound > button:first-child { flex: 0 0 48px; z-index: 1; }
+.sound label { position: absolute; inset: 0 44px 0 48px; }
+.sound input { width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; }
+.sound:has(input:focus-visible) { outline: 2px solid var(--line); outline-offset: 2px; }
+.sound b { flex: 1; align-self: center; font-size: 15px; font-weight: 700; pointer-events: none; }
+
+.tiles { display: grid; grid-template: 'cpu ram' 'net gpu' 'disk top' / 1fr 1fr; gap: 6px; }
+.tile { display: flex; flex-direction: column; min-width: 0; min-height: 88px; padding: 10px 14px 13px; overflow: hidden; border-radius: min(var(--corner-card), 20px); background: var(--card); }
+.label { display: flex; justify-content: space-between; gap: 8px; color: var(--hint); font-size: var(--size-note); white-space: nowrap; }
+.label small { font-size: inherit; }
+.value { display: flex; align-items: baseline; gap: 5px; margin-bottom: auto; font-size: var(--size-figure); font-weight: 780; letter-spacing: -0.02em; line-height: 1.2; white-space: nowrap; }
+.value small { color: var(--hint); font-size: var(--size-label); font-weight: 400; letter-spacing: 0; }
+.value svg { align-self: center; margin-right: -4px; color: var(--line); }
+.tile .curve svg { width: 100%; }
+.value svg + small, .value svg ~ small { margin-left: 2px; }
+.top ul { display: grid; gap: 1px; margin-top: 3px; }
+.top li { display: flex; gap: 8px; font-size: 14px; white-space: nowrap; }
+.top li span { flex: 1; overflow: hidden; text-overflow: ellipsis; }
+.top li b { font-weight: 700; }
+.top li small { display: none; }
+.top li:nth-child(n + 4) { display: none; }
+
+.claude { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 0 14px 0 16px; border-radius: var(--corner); background: var(--card); color: inherit; font-size: 15px; font-weight: 650; text-decoration: none; white-space: nowrap; }
+.claude span { flex: 1; overflow: hidden; text-overflow: ellipsis; }
+.claude small { display: none; color: var(--hint); font-size: 14px; font-weight: 400; }
+.claude svg { color: var(--line); }
+.claude svg:last-child { color: var(--hint); }
+
+@media (max-height: 700px) and (max-width: 959px) {
+  .system { display: none; }
+}
+
+@media (max-width: 370px) {
+  .value { font-size: 22px; }
+}
+
+@media (min-width: 960px) {
+  .over { grid-template-rows: auto auto 1fr auto; gap: 14px; min-height: 100%; padding: 18px 24px 20px; }
+  .verdict { grid-template-columns: auto auto 24px 1fr; justify-content: start; gap: 12px; padding: 4px 0; }
+  .verdict span { font-size: 28px; }
+  .verdict small { grid-column: auto; padding-top: 6px; font-size: 15px; }
+  .verdict svg { grid-area: auto; margin-top: 6px; }
+  .grid { grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .switch button:hover { background: color-mix(in srgb, currentcolor 8%, transparent); }
+  .tiles { grid-template: 'cpu cpu net net' 1fr 'ram gpu disk top' minmax(136px, auto) / 1fr 1fr 1fr 1.25fr; gap: 14px; }
+  .tile { padding: 16px 20px 20px; border-radius: var(--corner-card); }
+  button.tile:hover { background: color-mix(in srgb, var(--line) 5%, var(--card)); }
+  .tile .label { font-size: 15px; }
+  .tile .value { font-size: 36px; }
+  .tile .value small { font-size: 15px; }
+  .wide { display: flex !important; flex: 1; flex-direction: column; justify-content: flex-end; min-height: 0; padding-top: 12px; }
+  .wide .curve { flex: 1; height: auto; min-height: 0; }
+  .wide .curve svg { position: absolute; }
+  [style*='area:cpu'] .lamps { display: none; }
+  .axis { display: flex !important; justify-content: space-between; margin-top: 6px; color: var(--hint); font-size: 13px; }
+  .cores { display: grid; grid-template-columns: repeat(16, 1fr); gap: 4px; height: 28px; margin-top: 14px; }
+  .cores i { border-radius: min(var(--corner), 6px); background: linear-gradient(0deg, var(--line) calc(var(--h) * 1%), var(--track) 0); }
+  .top li { padding: 1.5px 0; font-size: 15px; }
+  .top li b { width: 44px; text-align: right; font-variant-numeric: tabular-nums; }
+  .top li small { display: inline; width: 56px; color: var(--hint); text-align: right; font-variant-numeric: tabular-nums; }
+  .top li:nth-child(n + 4) { display: flex; }
+  .top li:nth-child(n + 6) { display: none; }
+  .claude small { display: inline; }
+}

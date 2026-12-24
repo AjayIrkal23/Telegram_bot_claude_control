@@ -1,0 +1,686 @@
+[
+  {
+    "id": "P0",
+    "title": "Shared code: protocol, registry, protected list, file operations, terminal bridge",
+    "goal": "The code that every Python part imports, exactly as in contracts 1, 10 and 18: the registry of all actions, the list of protected things, the file operations once for user and root, the terminal bridge, the masking of command lines, the list of PCs.",
+    "agent": "implementation-engineer",
+    "brief": "Where things lie: SPEC.md, contracts.md, security.md, install.md, tests.md and the ui-*.md files in /home/mercy/.claude/runs/20261223-virtual-pc/spec/; build-run/, study/ and research/ beside that folder.\n\nBuilt on 23 December; the report is /home/mercy/.claude/runs/20261223-virtual-pc/build-run/P0.md. This entry stands here for the owners of the files, the review and the final checks. What it had to do: SPEC.md, entry P0; contracts 1, 2 (`pcs.json`), 5.5, 10 (whole), 13, 15, 16 (the ids with `log: false`) and 18 (shared by both, terminal bridge); ui-terminal-files.md 2 and 3 (shared code); security.md 4. What the last round of readers added, and what the packages of the second wave need: `vpc/requirements.txt` names all four libraries and `vpc/.venv` holds them, because nobody else may install anything (third command); of the unit `dbus` only the bus daemon itself is protected against a signal, programs that it started may be ended (contracts 10.2); `vpc/common/mask.py` is the one place that masks command lines and the arguments in the audit log (security.md 4, rule 7). `vpc/tests/test_common_registry_doc.py` compares the registry with contracts.md in the run folder, so a change of the contracts shows there first. `vpc/common/actions/push.py` (four entries, contracts 10.3 \"Notifications on this device\") joined on 23 December with the order for the installed app; its verbs are P13's. The same day `vpc/common/actions/{claude,transfer}.py`, three topics and one page were added for P14 to P16 (contracts 10.3, 10.4, 17); the verbs and handlers are theirs. And at about 09:20 `code.py`, `files.places`, two topics, `system` in `pcs.json`, `limit` in `change.write` and `mask.holds_secret` for P20 and P8 (contracts 23 and 24).",
+    "owned_paths": [
+      "vpc/__init__.py",
+      "vpc/pcs.json",
+      "vpc/pytest.ini",
+      "vpc/requirements.txt",
+      "vpc/common/**",
+      "vpc/tests/conftest.py",
+      "vpc/tests/test_common_*.py"
+    ],
+    "depends_on": [],
+    "acceptance": [
+      "vpc/.venv/bin/python -m pytest vpc/tests/test_common_*.py -q -rs",
+      "uv run --no-project --python 3.10 --with-requirements vpc/requirements.txt --with pytest==9.2.0 --with cryptography==3.4.8 pytest vpc/tests/test_common_*.py -q -p no:cacheprovider",
+      "vpc/.venv/bin/python -c \"import aiohttp, dbus_fast, httpx, pulsectl\""
+    ],
+    "risk": "medium"
+  },
+  {
+    "id": "P1",
+    "title": "Front and door (Go)",
+    "goal": "Build the encrypted way from a browser to a PC through a server that cannot read it: the front passes bytes on by name and lets only a PC with its key keep links, the door ends TLS on the PC and checks origins and headers (contracts 3 and 4; the image as install.md 2 describes it).",
+    "agent": "implementation-engineer",
+    "brief": "Where things lie: SPEC.md, contracts.md, security.md, install.md, tests.md and the ui-*.md files in /home/mercy/.claude/runs/20261223-virtual-pc/spec/; build-run/, study/ and research/ beside that folder.\n\nRead in SPEC.md the rules for every package and entry P1, then contracts 3 and 4 (whole) and 2 (`agent.json`, front environment, test mode `door_bin`, `door_args`), install.md 2 (\"Image\"), security.md 4 (rules 5 and 6), 5 and 8 (the lines about headers, `Origin` and unknown names). Background: study/a9-relay-coolify.md and study/a9-relay-trial/. Passing TCP on by name works on the real server (trial of 23 December, 01-STATE.md), so nothing about that has to be tried again. `front/check-image.sh` leaves no container and no port behind, also when it fails half way. P4 starts the door as a child: it reads its `{\"links\": n}` lines and stops it by closing stdin, and `vpc/tests/e2e/stack.py` starts front and door with the test flags of contracts 4, so your report names every flag and environment name as it came out. The binaries `front/vpc-front` and `vpc/door/vpc-door` do not stay in the tree (`.gitignore` comes with P12).",
+    "owned_paths": [
+      "front/**",
+      "vpc/door/**"
+    ],
+    "depends_on": [],
+    "acceptance": [
+      "(cd front && go vet ./... && go test -p 2 ./... && ./check-image.sh)",
+      "(cd vpc/door && go vet ./... && go test -p 2 ./...)"
+    ],
+    "risk": "high"
+  },
+  {
+    "id": "P2",
+    "title": "Root service: access, secrets, audit, notices, vpc command",
+    "goal": "Build the root-owned service that decides who may do what: access control with device keys, PIN, fingerprint and passkey, levels and unlocking, signed root actions, pairing, audit log, messages in the chat, the guard with its way back, jobs, the command `vpc` (contracts 5.2, 5.3, 6, 7, 8, 11, 12, 16; security.md).",
+    "agent": "implementation-engineer",
+    "brief": "Where things lie: SPEC.md, contracts.md, security.md, install.md, tests.md and the ui-*.md files in /home/mercy/.claude/runs/20261223-virtual-pc/spec/; build-run/, study/ and research/ beside that folder.\n\nRead in SPEC.md the rules for every package and entry P2, then contracts 2 (`root.json`, test mode), 5 to 8, 10.2, 10.3 (Core), 11, 12, 16 and 18 (`rctx`, root verbs), and security.md whole. Reports: build-run/P0.md (protocol, registry, `protect`, masking). Background: study/a10-security.md, study/a11-browser-door.md, research/r10-attacks.md. The last round of readers changed: no `chat_buttons` any more, messages always carry their buttons (16); `phone` is true exactly for a device paired with `android` or `ios` (5.1); broken input in every field of the five messages of a stranger is a test; a browser door that he closed keeps every browser out; `sys.auto_updates` on is refused while `updates` is `list_only`. P3 builds the verbs on your core right after you, so your report says where `rctx`, `guard`, `job`, `STREAMS` and `READS` stand, how a test runs one verb with `exec: \"record\"`, and that areas are found by themselves (P3 adds six modules to `vpc/root/areas/` and changes none of yours). In a job a line that `parse` turns into no row is progress text and the last one says why it failed; cancel ends the whole unit with SIGTERM. Only Ubuntu's python3-cryptography (3.4.8 on girni) and the standard library may be imported.\n\nAdded on 23 December, 08:15, for P13 (contracts 8, 16, 18, 19): an area of vpc-root may define `setup(core)`; `core.push` is `None` until P13's area sets it, and every message of contracts 16 is offered to it first with kind, page and tag (table in 19.5), so that the chat stays silent when a phone took it; `lock_all` calls `core.push.lapse()`; the op `notice`; `chat` in the op `forward`; the test key `push_api`. Also `core.on_lock`, a list of functions that `lock_all` calls (contracts 18), for P16. The app is called \"Docketrun Assist\" in every text that he sees (contracts 1).",
+    "owned_paths": [
+      "vpc/root/*.py",
+      "vpc/root/auth/**",
+      "vpc/root/areas/__init__.py",
+      "vpc/root/areas/core.py",
+      "vpc/tests/test_root_core_*.py",
+      "vpc/tests/fixtures/**"
+    ],
+    "depends_on": [
+      "P0"
+    ],
+    "acceptance": [
+      "vpc/.venv/bin/python -m pytest vpc/tests/test_root_core_*.py -q -rs",
+      "/usr/bin/python3 -I -B -c \"import sys; sys.path.insert(0,'.'); import vpc.root.main\""
+    ],
+    "risk": "high"
+  },
+  {
+    "id": "P3",
+    "title": "Root actions",
+    "goal": "Run every root action with root privileges and with exactly the command that contracts 10.3 names: system, packages, users, power, network with its way back, drives, root terminals and root files on the shared file code, and the reads smart, bmc and terms (contracts 8, 11, 12, 13, 15, 18).",
+    "agent": "implementation-engineer",
+    "brief": "Where things lie: SPEC.md, contracts.md, security.md, install.md, tests.md and the ui-*.md files in /home/mercy/.claude/runs/20261223-virtual-pc/spec/; build-run/, study/ and research/ beside that folder.\n\nRead in SPEC.md the rules for every package and entry P3 (its check lists what the tests have to show). Then contracts 8 (`read` with its sources, `term_attach`, `stream`), 10.1 to 10.3 (every row with `by` R, the package commands), 11, 12, 13, 15 and 18 (root verbs, shared by both); security.md 4 (rules 2, 3, 6, 7, 8, 10) and 8; ui-terminal-files.md 1 (PC side, root terminals) and 2 (shared code); ui-settings.md 1 (PC side); install.md 1, step 7 (why `/run/vpc` stays). Reports of the finished parts: build-run/P0.md and P2.md, with their requests to P3. Machine and report rules: build-run/BRIEF.md (its paragraph about spec-0725 is not for you). Background: study/a4-network.md 2, 3, 5, 9; study/a7-system.md 2, 4, 6 to 9, 11; study/a3-terminal.md (Root) with a3-trials/t23_root.py.\n\nWhat the plan does not say:\n- The verbs of `actions/core.py` are P2's. Yours are all other ids with `by: R`. One test of yours goes through the registry and fails when one of them does not have exactly one verb in your six modules.\n- Write each id out in your tests, also `rfiles.*` and `term.root.*`, which the registry derives: P12's test over the whole registry looks for the text of every id in the tests of the package that implements it.\n- `vpc/root/verbs/packages.py` offers `apt_argv(op: str, names: list[str]) -> list[str]` (`op` is `upgrade`, `install` or `remove`; the list begins with `apt-get`, without environment). P9 writes the simulation, P12 compares both: what the sheet shows has to be what then runs.\n- A simulation that fails refuses. On mercy `remove python3` ends with exit code 100 and no `Remv` line; that must never count as \"nothing is removed\".\n- `sys.ntp`, `sys.time`, `sys.timezone` and `sys.ssh` refuse on a shared PC in the verb itself (`protect_rules.SSH` has the sentence). `protect.check(..., also=None)` means that nobody knows what stops along with the unit; pass `also=stop_map(text).get(unit)`.\n- Programs come from `/usr/bin` and `/usr/sbin` by their full path; mercy's `fd` lies in the home folder and never runs as root.\n- Your tests never use sudo and run nothing as root: commands are recorded, root files and terminals work as the own user in a scratch folder. Name in the report what only real root can show (chown, scopes, the NVMe page, ipmitool); P12 puts it into `vpc/tests/real/root_run.py`.\n- Recorded outputs and helper modules of your tests lie in `vpc/tests/data/root_verbs/`.",
+    "owned_paths": [
+      "vpc/root/areas/system.py",
+      "vpc/root/areas/network.py",
+      "vpc/root/areas/files.py",
+      "vpc/root/areas/terminal.py",
+      "vpc/root/areas/devices.py",
+      "vpc/root/areas/desktop.py",
+      "vpc/root/verbs/**",
+      "vpc/tests/test_root_verbs_*.py",
+      "vpc/tests/data/root_verbs/**"
+    ],
+    "depends_on": [
+      "P0",
+      "P2"
+    ],
+    "acceptance": [
+      "vpc/.venv/bin/python -m pytest vpc/tests/test_root_verbs_*.py -q -rs",
+      "uv run --no-project --python 3.10 --with-requirements vpc/requirements.txt --with pytest==9.2.0 --with cryptography==3.4.8 pytest vpc/tests/test_root_verbs_*.py -q -p no:cacheprovider",
+      "/usr/bin/python3 -I -B -c \"import sys; sys.path.insert(0,'.'); import vpc.root.areas.system, vpc.root.areas.network, vpc.root.areas.files, vpc.root.areas.terminal, vpc.root.areas.devices, vpc.root.areas.desktop\""
+    ],
+    "risk": "high"
+  },
+  {
+    "id": "P4",
+    "title": "Agent core: channel, sessions, jobs, changes, chat socket",
+    "goal": "Build the user service that speaks the browser channel and enforces access checks before each action: sessions, topics, jobs, changes with a way back, transfers, the chat's socket, the door as its child, and the locking again of what the app unlocked (contracts 4, 5, 7, 8, 9, 11, 12, 15, 18).",
+    "agent": "implementation-engineer",
+    "brief": "Where things lie: SPEC.md, contracts.md, security.md, install.md, tests.md and the ui-*.md files in /home/mercy/.claude/runs/20261223-virtual-pc/spec/; build-run/, study/ and research/ beside that folder.\n\nRead in SPEC.md the rules for every package and entry P4, then contracts 2 (settings, test mode with `fixtures`), 4 (the door as a child), 5, 7 (locking again), 8, 9, 10.1, 10.4 (`devices`, `jobs`), 11 (`rev-a`), 12, 15, 16 (lines of the agent core) and 18; security.md 4 and 6; tests.md 2 (what `stack.py` has to start; P12 goes on with it). Report: build-run/P0.md. The last round of readers added: ctl `page`, `ready.pc.caa` from the PC's own `config.json`, and a fake screen child in `stack.py` that reports `pause` and `resume` as type 3 (contracts 14.4).\n\nWhat the plan does not say: `vpc/agent/areas/settings_rows.py` (from P11) lies among the areas and holds only data, so the loader takes a module without `HANDLERS`, `TOPICS` and `SOCKETS`. A ticket of a root terminal is served by the core itself (through `term_attach`), one of a user terminal by the area of P8. Five packages build areas on your core at the same time afterwards: your report says where `ctx`, `local_ctx`, `Topic`, `Stream` and `VpcError` stand, how a test calls one handler without the loader, and what `screen_cmd` expects. `test_skeleton.py` needs the finished P1 and P2 too; the lead runs it when P1, P2 and P4 are done and before the second wave starts, so it is not among the commands here.\n\nAdded on 23 December, 08:15, for P13 and P11 (contracts 18): `ctx.root.notice(kind, text, view=\"\", tag=\"\", silent=False)`, `ctx.root.forward(app, title, body, chat=True)`, and what an area may use in `setup(app)` stays as it is there. The app is called \"Docketrun Assist\" in every text that he sees (contracts 1). P15 and P16 put a few lines into `transfer.py` and `ctl.py` later. At about 09:20: `pc.system` and `pages` in `ready` (contracts 5.1 and 24).",
+    "owned_paths": [
+      "vpc/agent/*.py",
+      "vpc/agent/areas/__init__.py",
+      "vpc/agent/areas/core.py",
+      "vpc/tests/test_agent_core_*.py",
+      "vpc/tests/e2e/stack.py",
+      "vpc/tests/e2e/test_skeleton.py"
+    ],
+    "depends_on": [
+      "P0"
+    ],
+    "acceptance": [
+      "vpc/.venv/bin/python -m pytest vpc/tests/test_agent_core_*.py -q -rs",
+      "uv run --no-project --python 3.10 --with-requirements vpc/requirements.txt --with pytest==9.2.0 --with cryptography==3.4.8 pytest vpc/tests/test_agent_core_*.py -q -p no:cacheprovider"
+    ],
+    "risk": "high"
+  },
+  {
+    "id": "P5",
+    "title": "Screen on the PC",
+    "goal": "Build the live picture of every monitor and the control by mouse and keyboard on both PCs, and enforce the same access rules for input on the socket and on the direct path: view only, held by Face Guard, held keys released (ui-screen.md 5, contracts 14).",
+    "agent": "implementation-engineer",
+    "brief": "Where things lie: SPEC.md, contracts.md, security.md, install.md, tests.md and the ui-*.md files in /home/mercy/.claude/runs/20261223-virtual-pc/spec/; build-run/, study/ and research/ beside that folder.\n\nRead in SPEC.md the rules for every package and entry P5, then ui-screen.md 5 and 6 (whole), contracts 14 (whole), 7 (what is locked again), 10.3 (Screen), 10.4 (`monitors`), 16 (`listen`, `screen_open`, `screen_close`) and 18 (agent areas, `ctx.paused`, `ctx.on_lock`); security.md 4 (rules 3, 6, 11). Reports: build-run/P0.md and P4.md. Machine and report rules: build-run/BRIEF.md (its paragraph about spec-0725 is not for you). Background with the exact calls: study/a1-screen-mercy.md 2, 5, 6, 7; study/a2-screen-girni.md 2 to 5, 8 with a2-trials/; research/r4-remote-screen-web.md 4, 6; research/r5-gnome-remote.md.\n\nWhat the plan does not say:\n- Xvfb without installing it (tried on 23 December, it starts and misses no library): `mkdir -p ~/.cache/vpc-xvfb && cd ~/.cache/vpc-xvfb && apt-get download xvfb && dpkg-deb -x xvfb_*.deb . && rm xvfb_*.deb`. This folder is the one thing you put outside the repository. It stays, because P12 and the final checks use the same path. Start Xvfb with `-nolisten tcp` and a display number that is free.\n- Your area answers these `caps`: `mutter`, `x11`, `rtc` (true only when the parts for the direct path are there). `desktop` and `own` come from the core.\n- No test opens a session on the real desktop: Mutter runs headless in a `dbus-run-session` with an own `XDG_RUNTIME_DIR` and own `XDG_*_HOME` (recipe: study/a8-files-apps.md 7). The real monitors come later, through your area and its child, in `vpc/tests/real` of P12. So the child also runs from the source tree, and your report says how to start it there.\n- After the tests no headless gnome-shell, Xvfb or screen child is left; end them also when a test fails.\n- The area imports the bot's `face_guard` (it needs `httpx`, which is in `vpc/.venv`). `gi` is imported in the child only.\n- P7 builds the app side at the same time from contracts 14. What is unclear there goes into your report under \"Contract\" with the reading you took, not quietly into the code.\n- Write the ids `screen.open` and `monitors` out in your tests (P12 looks for them). Recorded data and helper modules of your tests, such as the test windows, lie in `vpc/tests/data/screen/`.\n- The first command fails on a skipped test on purpose. The third one looks for anything that Python 3.10 (girni) does not have, because the child runs only under `/usr/bin/python3`, which is 3.14 here.\n- Four versions of Ubuntu and both kinds of session (test-machines.md 1): the session decides, not the PC; an encoder counts only after a first picture came out of it; on 22.04 there is no `vah264enc`. Say in the report what you could not try on GNOME 42, 46 and 51; P18 has the machines for it.",
+    "owned_paths": [
+      "vpc/screen/**",
+      "vpc/agent/areas/screen.py",
+      "vpc/tests/test_screen_*.py",
+      "vpc/tests/data/screen/**"
+    ],
+    "depends_on": [
+      "P0",
+      "P4"
+    ],
+    "acceptance": [
+      "bash -o pipefail -c 'VPC_XVFB=$HOME/.cache/vpc-xvfb/usr/bin/Xvfb vpc/.venv/bin/python -m pytest vpc/tests/test_screen_*.py -q -rs | tee -a /dev/stderr | { ! grep SKIPPED; }'",
+      "/usr/bin/python3 -I -B -c \"import sys; sys.path.insert(0,'.'); import vpc.screen.main\"",
+      "uvx vermin -q -t=3.10- --violations vpc/screen vpc/agent/areas/screen.py"
+    ],
+    "risk": "high"
+  },
+  {
+    "id": "P6",
+    "title": "App core: channel client, connecting and unlocking, shell, design, search",
+    "goal": "Build the shell that each area plugs into, with its cryptography (device key, pairing, sealed PIN, signed actions): channel client, both doors, connecting and unlocking, Home, Paired devices, Activity, This app, search, confirming, change bar, design system (ui-shell.md 1 to 9, 11; contracts 5 to 7, 10.5, 11, 17).",
+    "agent": "frontend-implementor-specialist",
+    "brief": "Where things lie: SPEC.md, contracts.md, security.md, install.md, tests.md and the ui-*.md files in /home/mercy/.claude/runs/20261223-virtual-pc/spec/; build-run/, study/ and research/ beside that folder.\n\nRead in SPEC.md the rules for every package and entry P6, then ui-shell.md (without 10), contracts 4 (`config.json`, CSP), 5, 6, 7, 10.1, 10.5, 11, 12, 16 (what Activity shows) and 17; ui-overview.md 1 (places of the quick switches); security.md 4 and 8. Report: build-run/P0.md. Background: research/r1-mini-apps.md, research/r9-design.md. Load the skills that the rules name for web packages. The last round of readers changed: the sentence about the certificate per PC from `pc.caa`; `platform` of a phone's browser; \"Set up\" only when the topic `devices` could be read; \"Not set up yet, or off\" for a PC that this device never knew and that does not answer; `{note}` of `vpc.off`; no `view=devices`.\n\nWhat the plan does not say: P7 to P11 build five sets of areas against your exports at the same time. So `check.sh` works while several of them run side by side (temporary files of its own for every call), ends with an error code on a type error and on a red test, and does not look at areas that were not named. The app builds and its tests pass with no area at all. Your report says how an area looks at its screens rendered without a server that keeps running (for example Playwright with the installed Chrome, which answers `page.route` from a built folder and ends), because the areas have to do that too. The builder's scripts lie in `vpc/web/scripts/`.\n\nAdded on 23 December, 08:15: what makes the page an app of its own (ui-shell.md 10: `sw.js`, `offline.html`, the manifests, installing, the dialog about a new version, notifications) is P13's, which also takes over the few files of yours that its entry names, after your report. From you come `holdPage` (contracts 17; `ticketSocket` and a waiting change hold by themselves) and `check.sh` without an area, which checks the core alone. The app is called \"Docketrun Assist\" (contracts 1; `APP_NAME`, `APP_SHORT`). `scripts/fit.mjs` (ui-shell.md 2.1) goes on from `look.mjs`, and \"⋯\" on a PC's card opens the page `claude`.\n\nAdded on 23 December, about 09:20 (elephant.md, \"The editor, the terminal, and the system of a PC\"): the npm packages of the editor, a page inside a tab (contracts 17), `system.ts` with `useSystem` and `pages` of `ready` (contracts 24), and the drafts of a removed device (23.4).",
+    "owned_paths": [
+      "vpc/web/package.json",
+      "vpc/web/package-lock.json",
+      "vpc/web/vite.config.ts",
+      "vpc/web/vitest.config.ts",
+      "vpc/web/tsconfig.json",
+      "vpc/web/index.html",
+      "vpc/web/tg/index.html",
+      "vpc/web/check.sh",
+      "vpc/web/scripts/**",
+      "vpc/web/public/**",
+      "vpc/web/src/main.tsx",
+      "vpc/web/src/styles/**",
+      "vpc/web/src/core/**"
+    ],
+    "depends_on": [
+      "P0"
+    ],
+    "acceptance": [
+      "(cd vpc/web && npm ci && npx tsc --noEmit && npx vitest run --maxWorkers=2 && npm run build)"
+    ],
+    "risk": "high"
+  },
+  {
+    "id": "P7",
+    "title": "Screen view in the app",
+    "goal": "Build the live screen in the app with touch, mouse, keyboard, clipboard and sound, with an edge between picture and mouse area that he can drag, and guard against race conditions between the socket and the direct path, so that input arrives once and held keys are released (ui-screen.md 1 to 4, contracts 14).",
+    "agent": "frontend-implementor-specialist",
+    "brief": "Where things lie: SPEC.md, contracts.md, security.md, install.md, tests.md and the ui-*.md files in /home/mercy/.claude/runs/20261223-virtual-pc/spec/; build-run/, study/ and research/ beside that folder.\n\nRead in SPEC.md the rules for every package and entry P7, then ui-screen.md 1 to 4 and 6 (\"App\"), contracts 14 (whole), 5.4 (`locked`), 7 (what is locked again), 10.3 (Screen, `power.unlock`, `guard.unlock`), 10.4 (`monitors`) and 17; ui-shell.md 1 to 3, 8, 9 and 11; security.md 4 (rules 4, 6, 11). Report: build-run/P6.md (exports, `check.sh`, how to look at a screen). Machine and report rules: build-run/BRIEF.md (its paragraph about spec-0725 is not for you). Load the skills that the rules name for web packages. Background: research/r4-remote-screen-web.md 2 to 6, research/r1-mini-apps.md, study/a1-screen-mercy.md 11, study/a2-screen-girni.md 6.\n\nWhat the plan does not say:\n- The area is one: id `screen`, tab `screen`, `export default` in `vpc/web/src/areas/screen/index.tsx`. Nothing outside this folder changes; what the core lacks is a request in your report.\n- `VideoDecoder`, `AudioDecoder`, `RTCPeerConnection`, pointer lock and `navigator.keyboard` do not exist in jsdom. Put each behind a small module of its own, test the rules with fakes, and let the gesture recogniser, the mapping of coordinates and the key latch be plain functions without React.\n- P5 builds the PC side at the same time from contracts 14, and `vpc/tests/e2e/stack.py` (P4) has a fake child that sends JPEG and VP8. What is unclear in 14 goes into your report under \"Contract\" with the reading you took.\n- Look at the finished screen at 390×844 and 1440×900, light and dark, for both PCs and in every state of the table in ui-screen.md 1, with a drawn test picture in place of a frame. Start no dev or preview server.\n- How it feels on a real phone and in Telegram's web views cannot be checked here; say so in the report.\n- The phone layout of ui-shell.md 2.1 is a condition: bring `scenes.mjs` in each of your areas (every page, and its states loading, empty, error, offline, longest texts); `scripts/fit.mjs` is among your commands. Colours, type and sizes come from the CSS variables and the kit of the core, so that the designer's result reaches your pages by itself.\n- **The edge of the mouse area** is his own order (ui-screen.md 2, \"Mouse area with an edge he can drag\"): every line of that part, and its line \"Tests\" whole. What decides where the edge goes is a plain function without React (place, direction, free height, keyboard open, in; new place, closed, snapped, out); the handle takes the pointer (`setPointerCapture`), so nothing of a drag reaches the PC. Bring scenes with the mouse area at 15, 50 and 80 % and closed.\n- Words, keys and paths that depend on the system of a PC come from `useSystem` of the core (contracts 24), with one test for `system: 'windows'`; a button whose action the PC does not have is absent. Here it is the name of the Super key.",
+    "owned_paths": [
+      "vpc/web/src/areas/screen/**"
+    ],
+    "depends_on": [
+      "P6"
+    ],
+    "acceptance": [
+      "vpc/web/check.sh screen",
+      "(cd vpc/web && node scripts/fit.mjs screen)"
+    ],
+    "risk": "high"
+  },
+  {
+    "id": "P8",
+    "title": "Terminal and files",
+    "goal": "Build a real terminal in any folder, as the user and as root, that goes on running when the app closes, guarded against race conditions between several viewers of one terminal; a place to work with tabs, two side by side, find, jumps between prompts, his key row and saved commands. And the files of the PC with search, preview, upload and download, on the PC side and in the app (ui-terminal-files.md).",
+    "agent": "implementation-engineer",
+    "brief": "Where things lie: SPEC.md, contracts.md, security.md, install.md, tests.md and the ui-*.md files in /home/mercy/.claude/runs/20261223-virtual-pc/spec/; build-run/, study/ and research/ beside that folder.\n\nRead in SPEC.md the rules for every package and entry P8, then ui-terminal-files.md (whole), contracts 10.3 (Files, Terminals), 10.4 (`terms`, `jobs`), 12, 13, 15, 17, 18 and 24; security.md 4 (rules 3, 4, 6, 8, 9); ui-shell.md 1, 2, 8 and 9. Reports: build-run/P0.md, P4.md and P6.md. Machine and report rules: build-run/BRIEF.md (its paragraph about spec-0725 is not for you). For the app load the skills that the rules name for web packages. Background: study/a3-terminal.md with a3-trials/, study/a8-files-apps.md 3, 4, 8, research/r3-web-terminal.md.\n\nWhat the plan does not say:\n- `sessions.py` belongs to the running bot. First compare it with `~/CODE_FILES/Telegram_bot_claude_control/sessions.py`, only reading there; if that one is newer, take over what is newer before you change anything, and say so. `login_env()` returns the dict that `in_login_shell` puts behind `env -i`; the list that `in_login_shell` returns stays the same, item by item, and a test proves it. `account.py`, `agent.py` and `github.py` call it, therefore all tests of the bot run (91 passed on 23 December, about a minute). The file has more than 250 lines already; do not split it here.\n- P3 builds the root side (`rfiles.*`, `term.root.*`) at the same time. The pages \"As root\" are the same pages against the contract, tested with fakes. The socket of a root terminal is served by the agent core; your `SOCKETS['term']` serves the user's.\n- From P0: `files.write` refuses a file of another user (\"change it as root\"); errors of files carry `extra.reason`, from which the page takes its sentence (\"Open as root\" for `permission`); a `Viewer` is made inside the running loop. Upload and download go through `ctx.transfer` of the core.\n- The place Drives reads the topic `drives` (P10), Print runs `print.file` (P10), Open on PC runs `apps.open` (P11): use the ids, with fixtures in your tests.\n- tmux only on sockets of the test (fixture `tmux` in `vpc/tests/conftest.py`), never `claude-rc` and never the real `vpc-term`. Scopes that a test starts are ended by it.\n- While an upload runs, call `holdPage()` of the core (contracts 17), so that no new version is offered in the middle; an open terminal is held by `ticketSocket` itself.\n- All xterm packages are installed by P6; add no dependency. No search addon: inside tmux the scrollback of xterm.js stays empty, so find works on the text of `term.history`. Look at the pages at 390×844 and 1440×900 the way P6's report describes; start no server.\n- Write each id out in your tests (P12 looks for them). Recorded data and helper modules lie in `vpc/tests/data/term_files/`. The first command fails on a skipped test on purpose.\n- The phone layout of ui-shell.md 2.1 is a condition: bring `scenes.mjs` in each of your areas (every page, and its states loading, empty, error, offline, longest texts); `scripts/fit.mjs` is among your commands. Colours, type and sizes come from the CSS variables and the kit of the core, so that the designer's result reaches your pages by itself.\n- A session of Claude is a terminal too: ids `c<key>` (contracts 21, \"As a terminal\"), a second target of the same viewer; `sessions.SOCKET` reads `CLAUDE_RC_SOCKET`. Keep `upload.ts` and `download.ts` in the Files tab as the only two places where files go in and out: P15 puts its queue there.\n- **The owner on 23 December: \"very weak for coding, not professional.\"** The terminal is half of the answer (ui-terminal-files.md 1, from \"A place to work\" to \"Claude Code has to look and feel right\"); the editor is the other half and belongs to P20, which starts when you are done. Do not build a text field for editing: text files are shown, [Edit] goes to `[pc, 'files', 'code', path]` and is absent while no area `code` is loaded. `files.write` still gets its handler and its test here, because the editor uses it as root (`rfiles.write` is P3's).\n- Export `TerminalPane({ pc, id, onPath })` from `areas/terminal/pane.tsx`: the whole terminal view without the page around it, able to live in a box of any size and to stand twice on one page (two WebGL contexts, two keyboards of which one has the focus). P20 puts it beside the editor.\n- Tried on 23 December with tmux 3.6 and the config of P0: `ESC CR` and `ESC [ Z` reach the program unchanged; Shift+Enter as `ESC [13;2u` arrives as a plain Enter, so the page has to send `ESC CR` for it; `load-buffer` and `paste-buffer -p` bring many lines as one paste, with CR between them. The rule for prompts was run over the real output of his zsh and of bash and over samples of oh-my-zsh and root: a pure function of about eight lines.\n- `files.places` is new and yours (contracts 10.3): the page draws what it answers and knows no folder by itself.\n- Bring a recorded screen of Claude Code (bytes with colours and box lines, without anything private in it) in `vpc/tests/data/term_files/` and a small fake that asks a question with arrows and takes several lines; P12 uses both.\n- Words, keys and paths that depend on the system of a PC come from `useSystem` of the core (contracts 24), with one test for `system: 'windows'`; a button whose action the PC does not have is absent.",
+    "owned_paths": [
+      "sessions.py",
+      "vpc/agent/areas/terminal.py",
+      "vpc/agent/areas/files.py",
+      "vpc/agent/term/**",
+      "vpc/agent/files/**",
+      "vpc/web/src/areas/terminal/**",
+      "vpc/web/src/areas/files/**",
+      "vpc/tests/test_term_*.py",
+      "vpc/tests/test_files_*.py",
+      "vpc/tests/data/term_files/**"
+    ],
+    "depends_on": [
+      "P0",
+      "P4",
+      "P6"
+    ],
+    "acceptance": [
+      "bash -o pipefail -c 'vpc/.venv/bin/python -m pytest vpc/tests/test_term_*.py vpc/tests/test_files_*.py -q -rs | tee -a /dev/stderr | { ! grep SKIPPED; }'",
+      "uv run --no-project --python 3.10 --with-requirements vpc/requirements.txt --with pytest==9.2.0 --with cryptography==3.4.8 pytest vpc/tests/test_term_*.py vpc/tests/test_files_*.py -q -p no:cacheprovider",
+      ".venv/bin/python -m pytest -q test_*.py",
+      "vpc/web/check.sh terminal files",
+      "(cd vpc/web && node scripts/fit.mjs terminal files)"
+    ],
+    "risk": "high"
+  },
+  {
+    "id": "P13",
+    "title": "The app of its own: installing, new versions, notifications",
+    "goal": "Build the encrypted notifications that the root service sends straight to the push services of the browsers. One signing key per PC, subscriptions that die with the device, four known addresses and no other, access rules as they are. And make the page an installed app with an offline page and a dialog for new versions (ui-shell.md 10, contracts 19 and 20).",
+    "agent": "implementation-engineer",
+    "brief": "Where things lie: SPEC.md, contracts.md, security.md, install.md, tests.md and the ui-*.md files in /home/mercy/.claude/runs/20261223-virtual-pc/spec/; build-run/, study/ and research/ beside that folder.\n\nRead in SPEC.md the rules for every package and entry P13 (its check lists what the tests have to show), then contracts 19 and 20 (whole), 2 (test mode), 4 (`config.json`, paths and CSP of the door), 5.1, 6.1 (`secret` in a seal), 7, 8 (`forward`, `notice`, `read`), 10.3 (\"Notifications on this device\"), 12, 16, 17 and 18; ui-shell.md 1, 2, 3, 4, 7, 9 and 10 (whole); security.md 1, 3, 4 (rules 4, 5, 6, 13 to 15) and 8; tests.md 1 and 2 (the parts about notifications and scenarios 16 and 17, which P12 builds with your fake service). Reports: build-run/P0.md, P2.md, P4.md and P6.md. Machine and report rules: build-run/BRIEF.md (its paragraph about spec-0725 is not for you). For the page load the skills that the rules name for web packages. His words: the last section of /home/mercy/.claude/runs/20261223-virtual-pc/00-USER-PROMPT.md.\n\nWhat the plan does not say:\n- Tried on 23 December on mercy, so nobody has to find it out again: `cryptography` 3.4.8 on Python 3.10 and 46.0.5 on 3.14 give the bytes of RFC 8291 appendix A; Google's service took a message over HTTP/1.1 with `http.client` and Chrome 159 showed it; two registrations of one `/sw.js` (scopes `/` and `/push/girni/`) hold two subscriptions with two keys, a second key on one registration is an `InvalidStateError`; two notifications with the same tag replace each other also across the two registrations; behind a test certificate Chrome registers a service worker only with `--ignore-certificate-errors-spki-list`; `ServiceWorker.deliverPushMessage`, `Page.getInstallabilityErrors` and a `NotificationEvent` dispatched inside the worker work without a window; `display-mode` cannot be emulated, so put it behind a function that a test replaces.\n- What browsers can do (MDN's data, December 2026): buttons on notifications in Chrome and in Firefox from 152, not in Safari; `silent` in all; `tag` has no effect in Safari; `beforeinstallprompt` in Chrome and its relatives only; `launch_handler` on computers only. Look up what you are not sure of.\n- The hooks in vpc-root and in the agent (`setup(core)`, `core.push`, the op `notice`, `chat` in `forward`, `push_api`, `ctx.root.notice`) come from P2 and P4, `holdPage` and `check.sh` without an area from P6. When their report does not have one of them, add exactly these lines in their file yourself, with a test, and name the file in your report.\n- P6 leaves a first `sw.js`, `offline.html` and a fixed `manifest.webmanifest`. Go on from them: the offline page without a script, filled by the worker, stays as it is made there. What changes: the worker takes over at once instead of waiting (it holds no script of the app), the page that loads itself anew keeps its address, and the manifest is made from `pcs.json`. `sw.js` is a plain file, not built by Vite: small, without imports. No page may hold a script inside itself (CSP); a style may stand there.\n- The registry has your four actions already (P0). The app finds them through `useAct`, with the subscription in `secret`.\n- P7 to P11 build areas on the core at the same time. Work in `src/core/pwa/` first and put the lines into P6's files at the end, one by one, `check.sh` green after each. Do not change what `core/index.ts` exports.\n- The pictures for the manifest come from the built page with made-up figures (P6's report says how to render without a server that stays); no picture shows his desktop, a real name of a file or an address.\n- No test and no script calls a real push service, subscribes in his Chrome profile, or leaves a process or a port behind. Chrome runs without a window in a profile of its own that is deleted.\n- `vpc/changes.json` begins with one entry for the first release, in his words' terms, not in ours. It is public.\n- Look at the dialog, the section Notifications, the iPhone steps and the offline page at 390×844 and 1440×900, light and dark. In the report: what only his phone can show, and how P12 uses `service.py`.\n- The manifest also carries `share_target`, and `sw.js` receives what is shared (contracts 20.1, 20.2); the page `view=share` that asks where to is P15's, which builds after you. `firstPath` also knows `transfers`, `share` and `chat-files`. The name is \"Docketrun Assist\", short \"Assist\".\n- The phone layout of ui-shell.md 2.1 holds for your parts too: scenes for the dialog, the section Notifications, the steps for the iPhone and the offers.",
+    "owned_paths": [
+      "vpc/root/push/**",
+      "vpc/root/areas/push.py",
+      "vpc/agent/areas/push.py",
+      "vpc/agent/push/**",
+      "vpc/changes.json",
+      "vpc/web/src/core/pwa/**",
+      "vpc/web/public/sw.js",
+      "vpc/web/public/offline.html",
+      "vpc/web/public/manifest.webmanifest",
+      "vpc/web/public/icons/**",
+      "vpc/web/scripts/manifests.mjs",
+      "vpc/web/scripts/pwa-check.mjs",
+      "vpc/web/scripts/shots.mjs",
+      "vpc/web/index.html",
+      "vpc/web/tg/index.html",
+      "vpc/web/package.json",
+      "vpc/web/src/core/start.tsx",
+      "vpc/web/src/core/types/pc.ts",
+      "vpc/web/src/core/state/nav.ts",
+      "vpc/web/src/core/net/handshake.ts",
+      "vpc/web/src/core/net/link.ts",
+      "vpc/web/src/core/shell/install.ts",
+      "vpc/web/src/core/shell/newBuild.ts",
+      "vpc/web/src/core/shell/Banners.tsx",
+      "vpc/web/src/core/pages/ThisApp.tsx",
+      "vpc/web/src/core/pages/CardStates.tsx",
+      "vpc/tests/test_push_*.py",
+      "vpc/tests/data/push/**"
+    ],
+    "depends_on": [
+      "P0",
+      "P2",
+      "P4",
+      "P6"
+    ],
+    "acceptance": [
+      "vpc/.venv/bin/python -m pytest vpc/tests/test_push_*.py -q -rs",
+      "uv run --no-project --python 3.10 --with-requirements vpc/requirements.txt --with pytest==9.2.0 --with cryptography==3.4.8 pytest vpc/tests/test_push_*.py -q -p no:cacheprovider",
+      "/usr/bin/python3 -I -B -c \"import sys; sys.path.insert(0,'.'); import vpc.root.areas.push\"",
+      "vpc/web/check.sh",
+      "(cd vpc/web && node scripts/pwa-check.mjs)",
+      "(cd vpc/web && node scripts/fit.mjs)"
+    ],
+    "risk": "high"
+  },
+  {
+    "id": "P16",
+    "title": "Files in the chat",
+    "goal": "Build the way of files into a PC and out of it through the Telegram chat, with access rules that hold against somebody who has only his Telegram session: into one folder until he has allowed another in the app, out only with his yes there for a short time (ui-transfer.md 2 and 3, contracts 22.3 to 22.5).",
+    "agent": "implementation-engineer",
+    "brief": "Where things lie: SPEC.md, contracts.md, security.md, install.md, tests.md and the ui-*.md files in /home/mercy/.claude/runs/20261223-virtual-pc/spec/; build-run/, study/ and research/ beside that folder.\n\nRead in SPEC.md the rules for every package and entry P16, then ui-transfer.md (2 to 4), contracts 22 (whole), 8 (`read`), 9 (`chat_files`), 10.3 (Files, the last rows), 15, 16, 18 (`setup(core)`, `core.on_lock`) and 21 (how the agent runs a program of the bot); ui-chat.md; security.md 1 and 4 (rules 6, 13, 16, 17); in the repository `CLAUDE.md`, `DESIGN.md`, `panel.py`, `bot.py`, `agent.py`, `fakechat.py`. Reports: build-run/P0.md, P2.md and P4.md. Machine and report rules: build-run/BRIEF.md (its paragraph about spec-0725 is not for you). \n\nWhat the plan does not say:\n- First compare the bot's files that you change with the running folder `~/CODE_FILES/Telegram_bot_claude_control`, only reading there; what is newer there comes over first.\n- Without the virtual PC on a PC the way in works all the same, with \"From Telegram\" as the only target; the page Files is then absent.\n- `chatfiles.py` uses the standard library and `vpc.common.files` only, because girni runs it through ssh. The token comes from the environment or the `.env` beside it, and no exception may carry an address with it.\n- Telegram's limits today (Bot API 10.5): 20 MB to fetch, 50 MB to send, ten in an album, documents only with documents.\n- No test reaches Telegram: `fakechat.py` for the bot, a small server in the test for `getFile` and `sendMediaGroup`. No message goes to his real chat.\n- The buttons in the app are P15's.\n- Write each id out in your tests (P12 looks for them).",
+    "owned_paths": [
+      "chatfiles.py",
+      "files_ui.py",
+      "files_views.py",
+      "test_send_ui.py",
+      "test_chatfiles.py",
+      "bot.py",
+      "agent.py",
+      "fakechat.py",
+      "panel.py",
+      "vpc/common/files/names.py",
+      "vpc/root/areas/chat.py",
+      "vpc/agent/areas/chatfiles.py",
+      "vpc/agent/ctl.py",
+      "vpc/tests/test_chatfiles_*.py"
+    ],
+    "depends_on": [
+      "P0",
+      "P2",
+      "P4"
+    ],
+    "acceptance": [
+      ".venv/bin/python -m pytest -q test_*.py",
+      "vpc/.venv/bin/python -m pytest vpc/tests/test_chatfiles_*.py vpc/tests/test_agent_core_chat.py -q -rs",
+      "uv run --no-project --python 3.10 --with-requirements vpc/requirements.txt --with pytest==9.2.0 --with cryptography==3.4.8 pytest vpc/tests/test_chatfiles_*.py -q -p no:cacheprovider",
+      "/usr/bin/python3 -I -B -c \"import sys; sys.path.insert(0,'.'); import vpc.root.areas.chat\""
+    ],
+    "risk": "high"
+  },
+  {
+    "id": "P9",
+    "title": "Overview and system",
+    "goal": "What the PC does now and what runs on it: live CPU, memory, GPU, disks and network, processes, services, timers, pm2, containers, logs, updates, users and power, on the PC side and in the app (ui-overview.md).",
+    "agent": "implementation-engineer",
+    "brief": "Where things lie: SPEC.md, contracts.md, security.md, install.md, tests.md and the ui-*.md files in /home/mercy/.claude/runs/20261223-virtual-pc/spec/; build-run/, study/ and research/ beside that folder.\n\nRead in SPEC.md the rules for every package and entry P9, then ui-overview.md (whole), contracts 5.1 (`caps`), 10.2, 10.3 (System with the package commands), 10.4 (`live` to `users`), 11 (`count`), 12, 17 and 18 (\"One reading without a subscriber\"); security.md 4 (rules 3, 4, 7, 12); ui-shell.md 1, 2, 8 and 9. Reports: build-run/P0.md (above all its \"Additions that others may use\"), P4.md and P6.md. Machine and report rules: build-run/BRIEF.md (its paragraph about spec-0725 is not for you). For the app load the skills that the rules name for web packages, and `dataviz` before the charts. Background with exact calls and figures: study/a7-system.md, research/r8-speed-and-usage.md 8 and 9.\n\nWhat the plan does not say:\n- Your area answers these `caps`: `docker`, `pm2`, `wake` (the names from `agent.json`, or false).\n- Your pages: the tab `overview`, and under System `power`, `processes`, `services`, `containers`, `logs`, `updates`, `users`. Your quick switches: Power mode (order 60, not on Home), Screens off (70, `shared`), Lock (80, `all`).\n- From P0 use `protect.check_pids` for the topic `procs` (one look at the process table), `protect.stop_map` for `services`, `protect.GIRNI_DEPENDS` for `power.impact` and `vpc/common/mask.py` for every command line that leaves the PC.\n- `vpc/agent/system/packages.py` offers `simulate_argv(op: str, names: list[str]) -> list[str]` (`op` is `upgrade`, `install` or `remove`; begins with `apt-get`, without environment): the line of contracts 10.3 with `-s -o Debug::NoLocking=1` in place of `-y`. P3 writes the real one, and P12 compares both.\n- The agent core calls `power.lock` by itself after `power.unlock` answered `{changed: true}`; so `power.lock` works without a browser and also when the desktop is locked already.\n- Root does the rest: ids with `by` R are P3's, and the page only calls them. The rows of the panels `power` and `users` come from P11 through `SettingRows`; use fixtures.\n- No test locks, logs out, switches a screen, a service, a container or pm2: `ctx.run` and D-Bus are faked. Reading the real `/proc` and `/sys` is fine. A `journalctl` child of a follow ends with its subscription, and a test looks for that.\n- Look at the pages at 390×844 and 1440×900 the way P6's report describes; start no server. Write each id out in your tests (P12 looks for them). Recorded outputs and helper modules lie in `vpc/tests/data/system/`.\n- The phone layout of ui-shell.md 2.1 is a condition: bring `scenes.mjs` in each of your areas (every page, and its states loading, empty, error, offline, longest texts); `scripts/fit.mjs` is among your commands. Colours, type and sizes come from the CSS variables and the kit of the core, so that the designer's result reaches your pages by itself.\n- Overview has the tile \"Claude · 2 running\" (from `slow.claude_sessions`), which opens `[pc, 'settings', 'claude']` (P14).",
+    "owned_paths": [
+      "vpc/agent/areas/system.py",
+      "vpc/agent/system/**",
+      "vpc/web/src/areas/overview/**",
+      "vpc/web/src/areas/system/**",
+      "vpc/tests/test_system_*.py",
+      "vpc/tests/data/system/**"
+    ],
+    "depends_on": [
+      "P0",
+      "P4",
+      "P6"
+    ],
+    "acceptance": [
+      "vpc/.venv/bin/python -m pytest vpc/tests/test_system_*.py -q -rs",
+      "uv run --no-project --python 3.10 --with-requirements vpc/requirements.txt --with pytest==9.2.0 --with cryptography==3.4.8 pytest vpc/tests/test_system_*.py -q -p no:cacheprovider",
+      "vpc/web/check.sh overview system",
+      "(cd vpc/web && node scripts/fit.mjs overview system)"
+    ],
+    "risk": "medium"
+  },
+  {
+    "id": "P10",
+    "title": "Network and devices",
+    "goal": "Wi-Fi, cable, addresses, VPN, hotspot, proxy, firewall, ports, usage per program and container, speed test; Bluetooth, sound, media, printers, camera and drives, on the PC side and in the app (ui-settings.md 1 and 2).",
+    "agent": "implementation-engineer",
+    "brief": "Where things lie: SPEC.md, contracts.md, security.md, install.md, tests.md and the ui-*.md files in /home/mercy/.claude/runs/20261223-virtual-pc/spec/; build-run/, study/ and research/ beside that folder.\n\nRead in SPEC.md the rules for every package and entry P10, then ui-settings.md (introduction, 1, 2, and in 4 the parts Network and Devices), ui-overview.md 1 (table of the quick switches), contracts 5.1 (`caps`), 5.4 (`ask`), 10.3 (Network and speed; Bluetooth, sound, media, printers, cameras, drives), 10.4 (`net` to `speed`, `bt` to `drives`), 11, 17 and 18; security.md 4 (rules 3, 4, 7); ui-shell.md 1, 2, 8 and 9. Reports: build-run/P0.md, P4.md and P6.md. Machine and report rules: build-run/BRIEF.md (its paragraph about spec-0725 is not for you). For the app load the skills that the rules name for web packages. Background with exact calls and trial results: study/a4-network.md, study/a5-sound-bluetooth.md, research/r8-speed-and-usage.md.\n\nWhat the plan does not say:\n- Your areas answer these `caps`: `wifi`, `warp` (network), `bluetooth`, `sound_out`, `camera` (devices).\n- Your pages: under Network `wifi`, `cable`, `addresses`, `vpn`, `hotspot`, `proxy`, `firewall`, `ports`, `usage`, `speed`; under Devices `bluetooth`, `sound`, `media`, `printers`, `cameras`, `drives`. Displays, mouse and keyboard also stand under Devices, but are P11's. Your quick switches: Wi-Fi (order 10, `own`), Bluetooth (20, `own`), Sound (30, `all`, on Home only Mute).\n- Changes with `by` R are P3's; the page only calls them and fills in `vars`, such as `{note}` of `net.ip.set` for automatic and manual addresses. The page Ports also reads the topic `containers` (P9): use a fixture.\n- For the traffic per container write your own small `GET /containers/json` (only `Id`, `Names`, `HostConfig.NetworkMode`); P9's Docker code is not there yet.\n- No test reaches the internet, a radio, a sound device or a printer. The speed test runs against a small server inside the test process on 127.0.0.1 that ends with it; `nmcli`, `ss`, PulseAudio, BlueZ, MPRIS and udisks are faked or recorded. The record of the traffic is tested with a clock and a state folder of the test.\n- A picture of the camera leaves the audit line `camera` (`ctx.root.log`) and is stored nowhere, also not in a log or a temporary file.\n- Look at the pages at 390×844 and 1440×900 the way P6's report describes; start no server. Write each id out in your tests (P12 looks for them). Recorded outputs and helper modules lie in `vpc/tests/data/net_dev/`.\n- The phone layout of ui-shell.md 2.1 is a condition: bring `scenes.mjs` in each of your areas (every page, and its states loading, empty, error, offline, longest texts); `scripts/fit.mjs` is among your commands. Colours, type and sizes come from the CSS variables and the kit of the core, so that the designer's result reaches your pages by itself.",
+    "owned_paths": [
+      "vpc/agent/areas/network.py",
+      "vpc/agent/areas/devices.py",
+      "vpc/agent/network/**",
+      "vpc/agent/devices/**",
+      "vpc/web/src/areas/network/**",
+      "vpc/web/src/areas/devices/**",
+      "vpc/tests/test_net_*.py",
+      "vpc/tests/test_dev_*.py",
+      "vpc/tests/data/net_dev/**"
+    ],
+    "depends_on": [
+      "P0",
+      "P4",
+      "P6"
+    ],
+    "acceptance": [
+      "vpc/.venv/bin/python -m pytest vpc/tests/test_net_*.py vpc/tests/test_dev_*.py -q -rs",
+      "uv run --no-project --python 3.10 --with-requirements vpc/requirements.txt --with pytest==9.2.0 --with cryptography==3.4.8 pytest vpc/tests/test_net_*.py vpc/tests/test_dev_*.py -q -p no:cacheprovider",
+      "vpc/web/check.sh network devices",
+      "(cd vpc/web && node scripts/fit.mjs network devices)"
+    ],
+    "risk": "medium"
+  },
+  {
+    "id": "P11",
+    "title": "Settings and desktop",
+    "goal": "The desktop of the PC in the app: all settings rows of contracts 10.5, displays that hold after the next login, programs, windows, clipboard, notifications, Face Guard and sharing, and the GNOME extension for mercy (ui-settings.md 3).",
+    "agent": "implementation-engineer",
+    "brief": "Where things lie: SPEC.md, contracts.md, security.md, install.md, tests.md and the ui-*.md files in /home/mercy/.claude/runs/20261223-virtual-pc/spec/; build-run/, study/ and research/ beside that folder.\n\nRead in SPEC.md the rules for every package and entry P11, then ui-settings.md (introduction, 3, and in 4 the parts Settings and Desktop), ui-overview.md 1 (table of the quick switches), contracts 5.1 (`caps`), 7 (Face Guard is locked again), 10.3 (Desktop), 10.4 (`displays`, `apps`, `windows`, `guard`), 10.5 (whole), 11 (`rev-a`), 17 and 18 (`ctx.guard` with `keep`); security.md 4 (rules 3, 4, 6); ui-shell.md 1, 2, 8 and 9. Reports: build-run/P0.md, P4.md and P6.md. Machine and report rules: build-run/BRIEF.md (its paragraph about spec-0725 is not for you). For the app load the skills that the rules name for web packages. Background: study/a6-settings-inventory.md (every key with its values), study/a8-files-apps.md 5 to 8.\n\nWhat the plan does not say:\n- Your areas answer these `caps`: `face_guard`, `extension`.\n- Your pages: under Devices `displays`, `mouse`, `keyboard`; under System `datetime`, `region`, `about`; and the whole group Desktop of contracts 17. Your quick switches: Night light (order 40) and Do not disturb (50), neither on Home.\n- `vpc/agent/areas/settings_rows.py` lies among the areas, so the loader imports it: it does nothing at import and has an empty `HANDLERS`. The rows are too many for one file of 250 lines; cut the data by panel into `vpc/agent/desktop/` and let `settings_rows.py` join it.\n- None of his settings changes, not for a moment: writing goes into a private keyfile (`GSETTINGS_BACKEND=keyfile` with an own `XDG_CONFIG_HOME`), `monitors.xml` follows the same variable, DisplayConfig, colour service, portal store, AccountsService and `systemctl` are faked. The headless GNOME Shell runs in a `dbus-run-session` with an own `XDG_RUNTIME_DIR` and own `XDG_*_HOME` (recipe: study/a8-files-apps.md 7) and is ended also when a test fails.\n- The extension is only built and tried in that shell. It is not copied to `~/.local/share/gnome-shell` and not enabled on his desktop; the installer of P12 does that.\n- The monitor of the desktop's notifications also serves the phones (contracts 19.6): it runs while `notify.forward` is on or `ctx.root.read(\"push\")` names `forward` (asked every 30 s; an error means no), and calls `ctx.root.forward(app, title, body, chat=<notify.forward is on>)`. Everything else about notifications on a phone is P13's, which builds at the same time; import nothing from it.\n- The agent core calls `guard.lock` and `guard.unlock` by itself (contracts 7), so both work without a browser. `gi` runs only in helpers under `/usr/bin/python3`, girni's `Wnck` and GTK helper too.\n- `apps.snap_connect` and the rows whose `act` has `by` R are run by P3; you deliver the row or the switch.\n- Look at the pages at 390×844 and 1440×900 the way P6's report describes; start no server. Write each id out in your tests (P12 looks for them). Recorded data and helper modules lie in `vpc/tests/data/desktop/`. The first command fails on a skipped test on purpose, because mercy has everything these tests need.\n- The phone layout of ui-shell.md 2.1 is a condition: bring `scenes.mjs` in each of your areas (every page, and its states loading, empty, error, offline, longest texts); `scripts/fit.mjs` is among your commands. Colours, type and sizes come from the CSS variables and the kit of the core, so that the designer's result reaches your pages by itself.\n- Face Guard is yours whole, for P14 builds nothing for it: the topic `guard` also carries `camera` and `faces`, as the chat shows them.\n- The extension comes in two builds, for GNOME 42 (`imports.gi`) and for 46 to 51 (ES modules); only GNOME 50 can be tried here, P18 tries the others.\n- Words, keys and paths that depend on the system of a PC come from `useSystem` of the core (contracts 24), with one test for `system: 'windows'`; a button whose action the PC does not have is absent. Here it is the name of the Super key in the shortcuts. The list of pages follows `pages` of `ready` by itself.",
+    "owned_paths": [
+      "vpc/agent/areas/settings.py",
+      "vpc/agent/areas/desktop.py",
+      "vpc/agent/areas/settings_rows.py",
+      "vpc/agent/desktop/**",
+      "vpc/agent/helpers/**",
+      "vpc/extension/**",
+      "vpc/web/src/areas/desktop/**",
+      "vpc/tests/test_settings_*.py",
+      "vpc/tests/test_desktop_*.py",
+      "vpc/tests/data/desktop/**"
+    ],
+    "depends_on": [
+      "P0",
+      "P4",
+      "P6"
+    ],
+    "acceptance": [
+      "bash -o pipefail -c 'vpc/.venv/bin/python -m pytest vpc/tests/test_settings_*.py vpc/tests/test_desktop_*.py -q -rs | tee -a /dev/stderr | { ! grep SKIPPED; }'",
+      "uv run --no-project --python 3.10 --with-requirements vpc/requirements.txt --with pytest==9.2.0 --with cryptography==3.4.8 pytest vpc/tests/test_settings_*.py vpc/tests/test_desktop_*.py -q -p no:cacheprovider",
+      "vpc/web/check.sh desktop",
+      "(cd vpc/web && node scripts/fit.mjs desktop)"
+    ],
+    "risk": "medium"
+  },
+  {
+    "id": "P14",
+    "title": "Claude in the app: projects, sessions, logins",
+    "goal": "Run the bot's own functions for Claude and GitHub from the app, with access checks as strict as those of a user terminal. Projects with search, new and resumed sessions with link, output and stop, the Claude login and the GitHub login, for each PC (ui-claude.md, contracts 21).",
+    "agent": "implementation-engineer",
+    "brief": "Where things lie: SPEC.md, contracts.md, security.md, install.md, tests.md and the ui-*.md files in /home/mercy/.claude/runs/20261223-virtual-pc/spec/; build-run/, study/ and research/ beside that folder.\n\nRead in SPEC.md the rules for every package and entry P14, then ui-claude.md and contracts 21 (whole), 1 (the name), 2 (`agent.json`, `bot`), 5.1 (`caps`), 10.3 (Claude and GitHub), 10.4 (`claude`, `claude_session`), 12, 16, 17 and 18; ui-shell.md 1, 2 with 2.1, 8 and 9; security.md 4 (rules 3, 4, 6, 7). In the repository, to use and not to change: `agent.py`, `sessions.py`, `account.py`, `github.py`, `history.py`, `projects.py`, the bot's `CLAUDE.md` (its \"Gotchas\" hold every trap of Claude's sessions), and `project_views.py`, `session_views.py`, `login_views.py` for the wording. Reports: build-run/P0.md, P4.md, P6.md and P8.md. Machine and report rules: build-run/BRIEF.md (its paragraph about spec-0725 is not for you). For the page load the skills that the rules name for web packages.\n\nWhat the plan does not say:\n- Your area answers the cap `claude`: `tmux`, `claude` in the login shell's PATH and `/opt/vpc/agent.py` are there, and `agent.json` has `bot`.\n- `python agent.py` as a program takes 0.05 s here, so there is no reason to import the bot's modules into the agent; only `agent.mark` is a hash worth importing.\n- No test touches the tmux server `claude-rc`, a real `claude` or `gh`, or his `~/.claude.json`: a private socket through `CLAUDE_RC_SOCKET`, a `HOME` in a scratch folder, the fake programs that `test_core.py`, `test_logins.py` and `test_github_ui.py` of the bot build. Scopes that a test starts are ended by it.\n- Two things are easy to get wrong: tmux must not start inside the agent's own cgroup (contracts 21), and the code of a login must not reach a log (its argument is called `text`).\n- Face Guard belongs to P11.\n- Write each id out in your tests (P12 looks for them).\n- The phone layout of ui-shell.md 2.1 is a condition: bring `scenes.mjs` in each of your areas (every page, and its states loading, empty, error, offline, longest texts); `scripts/fit.mjs` is among your commands. Colours, type and sizes come from the CSS variables and the kit of the core, so that the designer's result reaches your pages by itself.\n- A project page has [Code], which goes to `[pc, 'files', 'code', folder]` (P20 builds that page at the same time; the button is absent while no area `code` is loaded).",
+    "owned_paths": [
+      "vpc/agent/areas/claude.py",
+      "vpc/agent/claude/**",
+      "vpc/web/src/areas/claude/**",
+      "vpc/tests/test_claude_*.py",
+      "vpc/tests/data/claude/**"
+    ],
+    "depends_on": [
+      "P0",
+      "P4",
+      "P6",
+      "P8"
+    ],
+    "acceptance": [
+      "vpc/.venv/bin/python -m pytest vpc/tests/test_claude_*.py -q -rs",
+      "uv run --no-project --python 3.10 --with-requirements vpc/requirements.txt --with pytest==9.2.0 --with cryptography==3.4.8 pytest vpc/tests/test_claude_*.py -q -p no:cacheprovider",
+      "vpc/web/check.sh claude",
+      "(cd vpc/web && node scripts/fit.mjs claude)"
+    ],
+    "risk": "high"
+  },
+  {
+    "id": "P15",
+    "title": "Files in both directions, in the app",
+    "goal": "Build the queue for several files and whole folders in both directions, which guards against race conditions between pause, a lost connection and going on at the right byte; the page Transfers; sharing from other apps and out of the app; and the app's side of the files in the chat (ui-transfer.md 1, contracts 22.1 and 22.2).",
+    "agent": "implementation-engineer",
+    "brief": "Where things lie: SPEC.md, contracts.md, security.md, install.md, tests.md and the ui-*.md files in /home/mercy/.claude/runs/20261223-virtual-pc/spec/; build-run/, study/ and research/ beside that folder.\n\nRead in SPEC.md the rules for every package and entry P15, then ui-transfer.md (1, 3, 4) and contracts 22 (whole), 15, 10.3 (Files), 10.4 (`transfers`), 17 (`holdPage`, addresses), 20.1 and 20.2 (`share_target`); ui-terminal-files.md 2; ui-shell.md 1, 2 with 2.1, 8 and 9; security.md 4 (rules 4, 6, 16). Reports: build-run/P0.md, P4.md, P6.md, P8.md and P13.md. Machine and report rules: build-run/BRIEF.md (its paragraph about spec-0725 is not for you). For the page load the skills that the rules name for web packages.\n\nWhat the plan does not say:\n- P8 left `upload.ts` and `download.ts` as the only places where files go in and out of the Files tab; your queue takes their place. P13 receives what is shared and puts it into the database `vpc-share`; you build the page that asks where to.\n- P4's `transfer.py` knows every token and every byte: the topic `transfers` hangs on a few lines there. Its tests stay green.\n- You own the handlers of `files.room`, `transfers.*`; `files.to_chat`, `chat.folder` and `vpc.chat.files` are answered by P16, you build only their buttons and the page `view=chat-files`.\n- `XMLHttpRequest` for sending (progress), at most two at once for each PC, nothing kept in memory that a file of 5 GB would not fit into.\n- `navigator.share`, `wakeLock`, `webkitGetAsEntry` do not exist in jsdom: each behind a small module that a test replaces.\n- Write each id out in your tests (P12 looks for them).\n- The phone layout of ui-shell.md 2.1 is a condition: bring `scenes.mjs` in each of your areas (every page, and its states loading, empty, error, offline, longest texts); `scripts/fit.mjs` is among your commands. Colours, type and sizes come from the CSS variables and the kit of the core, so that the designer's result reaches your pages by itself.",
+    "owned_paths": [
+      "vpc/agent/areas/transfers.py",
+      "vpc/agent/transfer.py",
+      "vpc/agent/areas/files.py",
+      "vpc/web/src/areas/files/transfers/**",
+      "vpc/web/src/areas/files/index.tsx",
+      "vpc/web/src/areas/files/upload.ts",
+      "vpc/web/src/areas/files/download.ts",
+      "vpc/web/src/areas/files/scenes.mjs",
+      "vpc/tests/test_transfer_*.py",
+      "vpc/tests/data/transfer/**"
+    ],
+    "depends_on": [
+      "P0",
+      "P4",
+      "P6",
+      "P8",
+      "P13"
+    ],
+    "acceptance": [
+      "vpc/.venv/bin/python -m pytest vpc/tests/test_transfer_*.py vpc/tests/test_agent_core_transfer.py vpc/tests/test_files_*.py -q -rs",
+      "uv run --no-project --python 3.10 --with-requirements vpc/requirements.txt --with pytest==9.2.0 --with cryptography==3.4.8 pytest vpc/tests/test_transfer_*.py -q -p no:cacheprovider",
+      "vpc/web/check.sh files",
+      "(cd vpc/web && node scripts/fit.mjs files)"
+    ],
+    "risk": "medium"
+  },
+  {
+    "id": "P20",
+    "title": "The editor, with the terminal of the project beside it",
+    "goal": "Build a real code editor for phone and computer, guarded against race conditions between Claude and him writing the same file. It has tabs, the project tree, project search, what git says, and the terminal of the same project beside it (ui-code.md, contracts 23).",
+    "agent": "implementation-engineer",
+    "brief": "Where things lie: SPEC.md, contracts.md, security.md, install.md, tests.md and the ui-*.md files in /home/mercy/.claude/runs/20261223-virtual-pc/spec/; build-run/, study/ and research/ beside that folder.\n\nRead in SPEC.md the rules for every package and entry P20, then ui-code.md (whole), contracts 23 and 24, 10.3 (Code, Files), 10.4 (`code_files`, `git`, `terms`), 5 (sizes of a message), 12, 17 and 18; ui-terminal-files.md 1; ui-shell.md 1, 2 with 2.1, 8 and 9; security.md 4 (rules 3, 4, 6, 18, 19). Reports: build-run/P0.md, P4.md, P6.md and P8.md. Machine and report rules: build-run/BRIEF.md (its paragraph about spec-0725 is not for you). For the page load the skills that the rules name for web packages.\n\nWhat the plan does not say:\n- The owner's word on 23 December was \"very weak for coding, not professional or not good looking at all\". Judge every screen beside VS Code and a good editor on a phone. What the design files say about editor and terminal wins; until they are there, your variables carry values of your own.\n- CodeMirror's packages are installed by P6 with exact versions; add none. Look up its documentation (context7, `/websites/codemirror_net`) instead of remembering it. Tried on 23 December under our content policy in Chrome 159: all thirteen languages through `import()`, find, go to line, comment, `unifiedMergeView`, 8 MB of text; the trial lies in /tmp/claude-1000/s/913393529009/scratchpad/cm/ (`src/main.js`, `run.mjs`) as long as nobody clears it.\n- jsdom has no layout: test what decides (line ends, language of a file, what happens with a changed file, drafts, tabs, keys of the row) as plain functions and on `EditorState`, and what needs a real window in `check.mjs`.\n- Your area is `vpc/web/src/areas/code/` with `id: 'code'`, `tab: 'files'`; the core opens it at `[pc, 'files', 'code', …]`. Take `TerminalPane` from `../terminal/pane.tsx`; what it lacks is a request to P8, not a change by you. P15 works in `areas/files/` at the same time.\n- Load the editor lazily: `index.tsx` holds only the `AreaDef`, or the first page of the app grows by 155 KB.\n- git: read contracts 23.3 twice. Without `core.fsmonitor=false` even reading a file out of the index starts a program that the repository names (seen on 23 December). Your tests make such repositories in a scratch folder; they never touch his. Never `git diff`, `git log -p` or anything that writes.\n- The search is one process of Python's `re`; a wrong or endless expression must not hold up the agent.\n- Write each id out in your tests (P12 looks for them).\n- The phone layout of ui-shell.md 2.1 is a condition: bring `scenes.mjs` (tree, a file, unsaved, changed on the PC, difference, search with results and without, no git, a secret file, too large, beside the terminal, offline, the longest names); `scripts/fit.mjs` is among your commands. The editor's box is wide by nature: `data-sideways`.\n- Words, keys and paths that depend on the system of a PC come from `useSystem` of the core (contracts 24), with one test for `system: 'windows'`; a button whose action the PC does not have is absent.",
+    "owned_paths": [
+      "vpc/agent/areas/code.py",
+      "vpc/agent/code/**",
+      "vpc/web/src/areas/code/**",
+      "vpc/tests/test_code_*.py",
+      "vpc/tests/data/code/**"
+    ],
+    "depends_on": [
+      "P0",
+      "P4",
+      "P6",
+      "P8"
+    ],
+    "acceptance": [
+      "vpc/.venv/bin/python -m pytest vpc/tests/test_code_*.py -q -rs",
+      "uv run --no-project --python 3.10 --with-requirements vpc/requirements.txt --with pytest==9.2.0 --with cryptography==3.4.8 pytest vpc/tests/test_code_*.py -q -p no:cacheprovider",
+      "vpc/web/check.sh code",
+      "(cd vpc/web && node scripts/fit.mjs code)",
+      "(cd vpc/web && node src/areas/code/check.mjs)"
+    ],
+    "risk": "high"
+  },
+  {
+    "id": "P21",
+    "title": "Web login with name and password",
+    "goal": "Build the password storage and the access checks of a login with name and password for the browser door, through vpc-root, agent and app. A browser that signed in may look at every PC that takes part, and gets control after the phone has confirmed it. The owner gets in while strangers guess from many addresses, and mercy alone holds the account (contracts 25, ui-shell.md 4.4).",
+    "agent": "implementation-engineer",
+    "brief": "Where things lie: SPEC.md, contracts.md, security.md, install.md, tests.md and the ui-*.md files in /home/mercy/.claude/runs/20261223-virtual-pc/spec/; build-run/, study/ and research/ beside that folder.\n\nRead in SPEC.md the rules for every package and entry P21, then contracts 25 (whole, twice), 5, 6, 7, 8, 9, 16, 10.3 (`vpc.login.*`, `vpc.devices.*`, `vpc.web.*`); ui-shell.md 1, 2 with 2.1, 4 and 9; security.md whole; `review/security-1.md` beside the spec folder. Reports: build-run/P0.md, P2.md, P4.md, P6.md, P13.md. Machine and report rules: build-run/BRIEF.md (its paragraph about spec-0725 is not for you). For the page load the skills that the rules name for web packages.\n\nWhat the plan does not say:\n- P2, P4 and P6 have handed in; their files are yours for the lines that plug the login in, and their tests stay green. A test of theirs is changed only where it says the old rule (\"a browser sees nothing before the unlock\"), and each such change stands in your report.\n- `RootKey.open` (vpc/root/auth/keys.py) opens seals of a session. Give it the salt, the info and the additional data as arguments, do not copy it. `Pins` shows how a try is counted before it is checked; the login does the same with a lock of its own, so that strangers who guess never make him wait for his PIN.\n- `houses.lately` says from which addresses his devices came; `web._share` shows how a share is kept for them.\n- `Session.needs_unlock(\"L\")` in the agent and `withReady` in the page's `net/state.ts` are the two places that decide who may look; both follow `look_until`. When it ends the topics of level `L` end too; test it with an open Home.\n- The number (5.3) is done by `net/numberDoor.ts` with the stored device key; `web.approve` makes the entry anew today and has to keep `login` from now on. \"Only for today\" has its key in memory: the same key for the login and for the number.\n- The password must not outlive the login in the page: read the field when it is sent, put the bytes into the seal, empty the field; never into state, `localStorage`, a log or an error. It is text in JavaScript, so it cannot be wiped from memory; say so in the report.\n- The list of known passwords comes from the address in contracts 25.1 with that commit and SHA-256; keep only entries of 12 characters or more, in small letters, sorted, packed. The programs load nothing at run time.\n- Attack your own work before you hand in: replay, another key, another nonce, the pass of the other PC, a clock that is an hour off, 50 addresses that guess, `max_browsers` full, a login during `off`, a second login while the first is checked, vpc-root killed between counting and checking.\n- The page shows nothing about a PC before the login; a test searches the whole page and its title for the names of both PCs, their places and hosts.\n- P12 builds the button \"Not me\" in the chat afterwards; ctl `not_me` is yours.\n- The phone layout of ui-shell.md 2.1 is a condition: scenes for the form (empty, filled, wrong, too many, thrown out, checking), the section \"Web login\" in every state, the first control, girni not taking part, the longest names.\n- Words, keys and paths that depend on the system of a PC come from `useSystem` of the core (contracts 24), with one test for `system: 'windows'`; a button whose action the PC does not have is absent.\n- Write each id out in your tests (P12 looks for them).",
+    "owned_paths": [
+      "vpc/root/auth/**",
+      "vpc/root/areas/login.py",
+      "vpc/root/ops.py",
+      "vpc/root/notices.py",
+      "vpc/root/cli.py",
+      "vpc/root/config.py",
+      "vpc/root/store.py",
+      "vpc/common/passwords.gz",
+      "vpc/agent/handshake.py",
+      "vpc/agent/session.py",
+      "vpc/agent/ctl.py",
+      "vpc/web/src/core/**",
+      "vpc/web/scripts/scenes.mjs",
+      "vpc/tests/test_login_*.py",
+      "vpc/tests/data/login/**",
+      "vpc/tests/test_root_core_*.py",
+      "vpc/tests/test_agent_core_*.py"
+    ],
+    "depends_on": [
+      "P0",
+      "P2",
+      "P4",
+      "P6",
+      "P13"
+    ],
+    "acceptance": [
+      "vpc/.venv/bin/python -m pytest vpc/tests/test_login_*.py vpc/tests/test_root_core_*.py vpc/tests/test_agent_core_*.py -q -rs",
+      "uv run --no-project --python 3.10 --with-requirements vpc/requirements.txt --with pytest==9.2.0 --with cryptography==3.4.8 pytest vpc/tests/test_login_*.py -q -p no:cacheprovider",
+      "vpc/.venv/bin/python -m pytest vpc/tests/e2e/test_skeleton.py -q",
+      "vpc/web/check.sh",
+      "(cd vpc/web && node scripts/fit.mjs)"
+    ],
+    "risk": "high"
+  },
+  {
+    "id": "P17",
+    "title": "Design pass over every page",
+    "goal": "Make one app from one hand: go over every finished page with the design files, for hierarchy, spacing, wording, states and motion, on the phone first. Looks and texts change, behaviour does not (ui-shell.md 1, 2.1).",
+    "agent": "frontend-uiux-designer",
+    "brief": "Where things lie: SPEC.md, contracts.md, security.md, install.md, tests.md and the ui-*.md files in /home/mercy/.claude/runs/20261223-virtual-pc/spec/; build-run/, study/ and research/ beside that folder.\n\nRead in SPEC.md the rules for every package and entry P17, the design files in /home/mercy/.claude/runs/20261223-virtual-pc/design2/ (they win over ui-shell.md 1; of the older `design/` only `logo/final/` counts, because he rejected its theme), ui-shell.md 1, 2 with 2.1, 9 and 11, and for each area its ui-*.md. Reports: build-run/P6.md to P11.md, P13.md to P15.md and P20.md. Machine and report rules: build-run/BRIEF.md (its paragraph about spec-0725 is not for you). Load `frontend-design:frontend-design`, `app-screens` and `ui-floor-check`.\n\nWhat the plan does not say:\n- His words: \"very, very neat, professional, and mind-blowing\". The measure is one page beside the other: the same thing looks, reads and moves the same everywhere, and the first glance shows which PC it is.\n- First look at every page (`scripts/look.mjs`, every area's `scenes.mjs`) and write down what is wrong, then change shared parts (variables, kit) before single pages.\n- Texts of the registry, names of the contract, roles and labels that tests ask for stay; what should change there is a request. A test is changed only when it checked a look.\n- Give the pictures the longest names, German and Kannada texts, an empty and a full state.\n- No new library, no picture from the net.\n- His words of 23 December, 09:04 and 09:05, are the measure too: \"very non-professional … more professional, proper, and very neat\", \"very weak for coding\". Editor and terminal are looked at beside a real editor and a real terminal, also with Claude Code running in it.\n- The login page (ui-shell.md 4.4) is the first thing that he sees in a browser: one form in the middle, nothing else, and it says nothing about a PC.",
+    "owned_paths": [
+      "vpc/web/src/**",
+      "vpc/web/public/offline.html",
+      "vpc/web/public/icons/**"
+    ],
+    "depends_on": [
+      "P6",
+      "P7",
+      "P8",
+      "P9",
+      "P10",
+      "P11",
+      "P13",
+      "P14",
+      "P15",
+      "P20",
+      "P21"
+    ],
+    "acceptance": [
+      "(cd vpc/web && npx tsc --noEmit && npx vitest run --maxWorkers=2 && npm run build)",
+      "(cd vpc/web && node scripts/fit.mjs all)"
+    ],
+    "risk": "medium"
+  },
+  {
+    "id": "P12",
+    "title": "Chat, installation, end-to-end",
+    "goal": "Build the installer that sets up a PC with root privileges and the way back. Then the buttons of the virtual PC in the chat, the test over the whole registry, the end-to-end run and the run on a real PC; and repair the faults between packages that show there (ui-chat.md, install.md, tests.md).",
+    "agent": "implementation-engineer",
+    "brief": "Where things lie: SPEC.md, contracts.md, security.md, install.md, tests.md and the ui-*.md files in /home/mercy/.claude/runs/20261223-virtual-pc/spec/; build-run/, study/ and research/ beside that folder.\n\nYou work alone in the tree, after all others. Read in SPEC.md 7, 10, 11, the rules for every package and entry P12 (it also says what you may repair outside your files, and how), then ui-chat.md, install.md and tests.md (whole), contracts 2, 9, 14.4 and 16, security.md 6, 7 and 8, and in the repository `CLAUDE.md` and `DESIGN.md`. Then all reports build-run/P0.md to P11.md and P13.md to P17.md: go through every request, doubt and \"Contract\" note in them and settle or name each. Machine and report rules: build-run/BRIEF.md (its paragraph about spec-0725 is not for you).\n\nWhat the plan does not say:\n- Before you change a file of the bot, compare the working copy with the running folder `~/CODE_FILES/Telegram_bot_claude_control` (`diff -rq` with the exceptions of install.md 3, only reading there). The lead carries repairs over before you start; if something is still newer there, take it over in your files and report it for the others.\n- Nothing is installed, started or deployed by you: `install.sh` runs only with `--dry-run`, `uninstall.sh` not at all, no unit, no menu button, no message to the real chat. `~/.config/vpc-front` does not exist before the release. So the dry run names that as a step to do first and still goes through to its end with exit code 0, asks for no password, and changes nothing. `front-keys` is tested with `HOME` in a scratch folder.\n- `/opt/vpc` needs `vpc/pcs.json` (without it every PC counts as shared), `common/term.tmux.conf` and `common/files/worker.py`, all owned by root. Both scripts pass `shellcheck`.\n- The installer takes the build number from `vpc/changes.json`, puts a version together beside the present one, looks whether the page really starts, and goes back by itself when it does not; `--back` does it by hand (install.md 1, steps 1, 3 and 9; contracts 20). Write these steps so that a test runs them against scratch folders. For scenarios 16 and 17 of tests.md 2 use `vpc/tests/data/push/service.py` of P13 and what P13's report says about Chrome; the stack writes `push_api` into both settings of vpc-root and `changes` into both `config.json`.\n- `test_whole.py` also compares `simulate_argv` of `vpc/agent/system/packages.py` (P9) with `apt_argv` of `vpc/root/verbs/packages.py` (P3) for all three operations: the same line, with `-s -o Debug::NoLocking=1` in place of `-y`.\n- `VPC_XVFB` is `~/.cache/vpc-xvfb/usr/bin/Xvfb`, unpacked by P5; when it is missing, P5's entry has the commands.\n- Of `vpc/tests/real` you run only `test_reading.py`, and only on mercy. `test_put_back.py` and `root_run.py` are written completely and run by the lead after the last review round; put into them what the reports of P3 and P5 name as visible only on a real PC.\n- Look at the output of `ss -ltnp` before and after the end-to-end run; nothing of ours may be left. The eighth command looks for processes that stayed. Look at every screenshot of scenario 15 yourself (`ui-floor-check`), and repair what is cut off, overlaps or reads badly.\n- `vpc/CLAUDE.md` holds what the code does not show: traps, decisions with their reasons, the sentence about what the PIN protects against, and how to test. Short, without history.\n- In the report: for each line of the checklist in security.md 8 the test that covers it, or that it is left to the lead; every file outside your list that you repaired; the ids that have never run on a real PC.\n- The app is called \"Docketrun Assist\" in every text that he sees, \"Assist\" on the menu button (contracts 1, ui-chat.md). P16 has put files into the chat before you: go on from its lines in `bot.py`, `agent.py`, `fakechat.py` and `panel.py`.\n- The installer has to know every supported Ubuntu (install.md 1, step 2; test-machines.md 1), also one without a desktop, and carries the bot's modules for contracts 21 and 22, `bot` in `agent.json` and the drop-in `vpc.conf`. P18 runs it in machines right after you, so keep addresses, names and folders in variables at its top, never in the middle.\n- Scenarios 22 to 24 of tests.md 2 are the editor, the terminal as a place to work and the edge of the mouse area. `config.json` carries `system` from `pcs.json` like every other field; the chat page takes the word on its button [Terminal] from the same field (\"PowerShell\" for `windows`), one line and one test.\n- The web login (contracts 25): the button \"Not me\" under the message `signed_in` (`vpc:notme:<tag>:<device>` → ctl `not_me`, the message becomes \"Signed out. This password lets nobody in any more.\" with [Set a new one], `web_app`, `view=app`), the login key and `login.json` in what `uninstall.sh --purge` removes, scenarios 25 and 26 of tests.md. `install.sh` sets no password: he does it in the app.\n- `.gitignore` also gets `vpc/web/qa/out/` (P22, the visual check right after you).",
+    "owned_paths": [
+      "bot.py",
+      "lead.py",
+      "views.py",
+      "home_ui.py",
+      "agent.py",
+      "fakechat.py",
+      "conftest.py",
+      "vpc_ui.py",
+      "vpc_views.py",
+      "test_vpc_ui.py",
+      "pytest.ini",
+      ".gitignore",
+      "CLAUDE.md",
+      "DESIGN.md",
+      "vpc/CLAUDE.md",
+      "vpc/install.sh",
+      "vpc/uninstall.sh",
+      "vpc/systemd/**",
+      "vpc/tests/test_whole.py",
+      "vpc/tests/e2e/**",
+      "vpc/tests/real/**",
+      "vpc/web/e2e/**",
+      "vpc/web/playwright.config.ts"
+    ],
+    "depends_on": [
+      "P0",
+      "P1",
+      "P2",
+      "P3",
+      "P4",
+      "P5",
+      "P6",
+      "P7",
+      "P8",
+      "P9",
+      "P10",
+      "P11",
+      "P13",
+      "P14",
+      "P15",
+      "P16",
+      "P17",
+      "P20",
+      "P21"
+    ],
+    "acceptance": [
+      ".venv/bin/python -m pytest -q",
+      "bash -o pipefail -c 'VPC_XVFB=$HOME/.cache/vpc-xvfb/usr/bin/Xvfb vpc/.venv/bin/python -m pytest vpc/tests -q -rs | tee -a /dev/stderr | { ! grep SKIPPED | grep -v tests/real; }'",
+      "uv run --no-project --python 3.10 --with-requirements vpc/requirements.txt --with pytest==9.2.0 --with cryptography==3.4.8 pytest vpc/tests -q -p no:cacheprovider",
+      "/usr/bin/python3 -I -B -c \"import sys; sys.path.insert(0,'.'); import vpc.root.main, vpc.screen.main\"",
+      "(cd front && go vet ./... && go test -p 2 ./... && ./check-image.sh) && (cd vpc/door && go vet ./... && go test -p 2 ./...)",
+      "(cd vpc/web && npm ci && npx tsc --noEmit && npx vitest run --maxWorkers=2 && npm run build)",
+      "(cd vpc/web && node scripts/pwa-check.mjs)",
+      "(cd vpc/web && node scripts/fit.mjs all)",
+      "(cd vpc/web && node src/areas/code/check.mjs)",
+      "(cd vpc/web && npx playwright test)",
+      "! pgrep -fa '[v]pc-door|[v]pc-front|[e]2e/stack.py|[v]pc/screen/main.py|[g]nome-shell --headless|[X]vfb '",
+      "VPC_REAL=1 vpc/.venv/bin/python -m pytest vpc/tests/real/test_reading.py -q -rs",
+      "shellcheck vpc/install.sh vpc/uninstall.sh && vpc/install.sh --dry-run"
+    ],
+    "risk": "high"
+  },
+  {
+    "id": "P22",
+    "title": "Visual check: every control pressed, every picture judged",
+    "goal": "Make a list of every control, page, state and component out of the code of app and bot, press or fill each one for real, and take pictures before and after in light and dark at every size. Put them on sheets for agents that look at them, collect their verdicts and repair what they find (visual-check.md).",
+    "agent": "implementation-engineer",
+    "brief": "Where things lie: SPEC.md, contracts.md, security.md, install.md, tests.md and the ui-*.md files in /home/mercy/.claude/runs/20261223-virtual-pc/spec/; build-run/, study/ and research/ beside that folder.\n\nRead visual-check.md whole, then in SPEC.md the rules, 11 and entry P22; ui-shell.md 1, 2 with 2.1; /home/mercy/.claude/runs/20261223-virtual-pc/design2/DESIGN-APP.md; tests.md 2; the repository's `DESIGN.md` for the bot; `vpc/web/src/core/KIT.md`. Reports: all of build-run/. Machine and report rules: build-run/BRIEF.md (its paragraph about spec-0725 is not for you).\n\nWhat the plan does not say:\n- `vpc/web/scripts/{stage,built,scenes,fit,look,misfits}.mjs` and the `scenes.mjs` of the areas are your beginning. Extend them; do not write a second stage.\n- The trial of the JSX runtime lies in /tmp/claude-1000/s/913393529009/scratchpad/qa/ (`rt/`, `vite.config.mjs`, `run.mjs`) as long as nobody clears it: `react({ jsxImportSource })` with an alias, `--mode development`, a wrapper kept in a WeakMap so that a function keeps its identity between two drawings. It was tried on a page of three controls, not on this app: do that first.\n- A press needs a fresh page only when the one before has changed something. Count what the whole costs in time and memory with one area before you run everything; one window while others build.\n- `chat-ui/render.py` and `states.py` in the run folder draw the bot's pages in Telegram's look; `fakechat.py` presses. Join the two, so that the pictures come from presses and not from written states.\n- You cannot start other agents. You hand over packs and the brief for them; the lead starts them and brings you the verdicts. Look at two packs yourself first and correct the brief where it does not lead to good verdicts.\n- A repair goes into the shared part first (variable, kit), then into the page. What would need another design or another contract is a request with a picture.\n- The step in Telegram's test environment waits for the owner's yes (SPEC.md decision 18), which the lead brings. Build nothing that signs up an account by itself.",
+    "owned_paths": [
+      "vpc/web/qa/**",
+      "vpc/tests/chatlook/**",
+      "vpc/web/scripts/**",
+      "vpc/web/src/**"
+    ],
+    "depends_on": [
+      "P12"
+    ],
+    "acceptance": [
+      "(cd vpc/web && node qa/run.mjs --list)",
+      "(cd vpc/web && VPC_AT_ONCE=1 node qa/run.mjs --press)",
+      "(cd vpc/web && npx tsc --noEmit && npx vitest run --maxWorkers=2 && npm run build && ! grep -rl __qa dist)",
+      "(cd vpc/web && node scripts/fit.mjs all)",
+      ".venv/bin/python -m pytest -q"
+    ],
+    "risk": "medium"
+  },
+  {
+    "id": "P18",
+    "title": "Test machines, the table and its cases",
+    "goal": "Build virtual machines of every supported Ubuntu in which the installed app runs with real root privileges. Around them a world of stand-ins, and a table that has a proven result for every function of the app (test-machines.md).",
+    "agent": "implementation-engineer",
+    "brief": "Where things lie: SPEC.md, contracts.md, security.md, install.md, tests.md and the ui-*.md files in /home/mercy/.claude/runs/20261223-virtual-pc/spec/; build-run/, study/ and research/ beside that folder.\n\nRead test-machines.md whole, then in SPEC.md the rules, 11 and entry P18; install.md, tests.md, security.md 8; contracts 2, 10 (whole), 11, 16 and 19.4. Reports: all of build-run/. Machine and report rules: build-run/BRIEF.md (its paragraph about spec-0725 is not for you). \n\nWhat the plan does not say:\n- Tried on 23 December: QEMU with KVM works for his user without libvirt; Ubuntu's cloud image of 24.04 with a `cidata` disk made by `xorriso` answers over ssh 15 s after its start; it lies in `~/.cache/vpc-machines/base/`. The rest of that trial was ended by the kernel, because the machine shared the 10 GB of Claude's commands with builders: read test-machines.md 2, first point, before you start anything.\n- Not tried: a second monitor, the simulated radio and Bluetooth, GNOME 42, 46 and 51. Begin there.\n- No part of the app gets a switch for the machines. If something can only be tested with one, it is a request, with the reason.\n- A case proves with the system's own words, not with the app's answer alone.\n- `vpc/tests/machines/out/` is not committed (`.gitignore`).\n- The rows of what only the page does (test-machines.md 3, the small table) are typed in `cases/page.py`; every one of them is an order of the owner.\n- The pictures of pages that your table takes go into the packs of the visual check (`vpc/web/qa/batches.mjs`, P22), so that somebody looks at each: PNG at 390×844 and 1440×900 with page, state and column in the name.",
+    "owned_paths": [
+      "vpc/tests/machines/**"
+    ],
+    "depends_on": [
+      "P12",
+      "P22"
+    ],
+    "acceptance": [
+      "vpc/.venv/bin/python -m pytest vpc/tests/machines -q -k \"not machine\"",
+      "vpc/.venv/bin/python vpc/tests/machines/run.py 26.04-wayland",
+      "! pgrep -fa '[q]emu-system'"
+    ],
+    "risk": "high"
+  },
+  {
+    "id": "P19",
+    "title": "The runs on every Ubuntu, and the repairs",
+    "goal": "Run every function and every disaster on every Ubuntu, with real root privileges inside the machines, and fix each fault at its cause. The end is reached when every column passes twice in a row and nothing was changed in between (test-machines.md 5 and 7).",
+    "agent": "implementation-engineer",
+    "brief": "Where things lie: SPEC.md, contracts.md, security.md, install.md, tests.md and the ui-*.md files in /home/mercy/.claude/runs/20261223-virtual-pc/spec/; build-run/, study/ and research/ beside that folder.\n\nRead test-machines.md whole, SPEC.md 11 and entry P19, and build-run/P18.md. Machine and report rules: build-run/BRIEF.md (its paragraph about spec-0725 is not for you). \n\nWhat the plan does not say:\n- One machine at a time, no builder beside you, infra-ai first (test-machines.md 2).\n- A fault is reproduced, then repaired at its cause in the file where it lies, with a test beside that package's own tests, and the row runs again in every column where it can matter.\n- `not here` is never a way out of a fault: it needs a reason that holds for the system, not for the test.\n- The report is what he reads: how many rows work in each column, what does not and why, what only his PCs and his phone can show, how long a column takes.\n- Your repairs change the app after its visual check. So your last step, when no machine runs any more, is `node qa/run.mjs --press` in `vpc/web` without a finding; the packs of `node qa/run.mjs --changed` are then looked at through the lead (visual-check.md 6).",
+    "owned_paths": [
+      "vpc/tests/machines/cases/**",
+      "vpc/tests/machines/out/**"
+    ],
+    "depends_on": [
+      "P18"
+    ],
+    "acceptance": [
+      "vpc/.venv/bin/python vpc/tests/machines/run.py all --twice",
+      "vpc/.venv/bin/python -m pytest vpc/tests -q -rs",
+      "! pgrep -fa '[q]emu-system'",
+      "(cd vpc/web && VPC_AT_ONCE=1 node qa/run.mjs --press)"
+    ],
+    "risk": "high"
+  }
+]

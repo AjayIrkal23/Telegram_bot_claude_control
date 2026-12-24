@@ -1,0 +1,139 @@
+began 13:51:45, load 18.73
+!! home-phone-light
+   overImage: ["span._name_1suwm_47 \"caf�\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"CODE_FILES\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"Documents\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"Downloads\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"photos\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"Pictures\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"Videos\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"backup\""]
+!! home-desk-light
+   overImage: ["span._name_1suwm_47 \"caf�\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"CODE_FILES\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"Documents\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"Downloads\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"photos\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"Pictures\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"Videos\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"backup\""]
+   targets: ["div._edge_5igue_37 \"Width of the lists\": 1 x 823 px"]
+!! home-phone-dark
+   overImage: ["span._name_1suwm_47 \"caf�\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"CODE_FILES\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"Documents\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"Downloads\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"photos\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"Pictures\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"Videos\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"backup\""]
+!! home-desk-dark
+   overImage: ["span._name_1suwm_47 \"caf�\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"CODE_FILES\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"Documents\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"Downloads\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"photos\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"Pictures\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"Videos\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"backup\""]
+   targets: ["div._edge_5igue_37 \"Width of the lists\": 1 x 823 px"]
+!! empty-phone-light
+   overImage: ["button \"Overview\"","button \"Screen\"","button \"Terminal\"","button \"Files\"","button \"Settings\""]
+!! empty-desk-light
+   targets: ["button \"~\": 15 x 32 px","div._edge_5igue_37 \"Width of the lists\": 1 x 823 px"]
+!! empty-phone-dark
+   overImage: ["button \"Overview\"","button \"Screen\"","button \"Terminal\"","button \"Files\"","button \"Settings\""]
+!! empty-desk-dark
+   targets: ["button \"~\": 15 x 32 px","div._edge_5igue_37 \"Width of the lists\": 1 x 823 px"]
+!! loading-phone-light
+   overImage: ["button \"Overview\"","button \"Screen\"","button \"Terminal\"","button \"Files\"","button \"Settings\""]
+!! loading-desk-light
+   targets: ["div._edge_5igue_37 \"Width of the lists\": 1 x 823 px"]
+!! loading-phone-dark
+   overImage: ["button \"Overview\"","button \"Screen\"","button \"Terminal\"","button \"Files\"","button \"Settings\""]
+!! loading-desk-dark
+   targets: ["div._edge_5igue_37 \"Width of the lists\": 1 x 823 px"]
+!! denied-phone-light
+   overImage: ["button \"Overview\"","button \"Screen\"","button \"Terminal\"","button \"Files\"","button \"Settings\""]
+!! denied-desk-light
+   targets: ["button \"/\": 15 x 32 px","div._edge_5igue_37 \"Width of the lists\": 1 x 823 px"]
+!! denied-phone-dark
+   overImage: ["button \"Overview\"","button \"Screen\"","button \"Terminal\"","button \"Files\"","button \"Settings\""]
+!! denied-desk-dark
+   targets: ["button \"/\": 15 x 32 px","div._edge_5igue_37 \"Width of the lists\": 1 x 823 px"]
+!! root-phone-light
+   overImage: ["span._name_1suwm_47 \"nginx\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"ssh\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"fstab.txt\"","span._size_1suwm_97 \"902 B\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"hosts.conf\"","span._size_1suwm_97 \"312 B\"","span._when_1suwm_98 \"2025\"","button \"Overview\"","button \"Screen\"","button \"Terminal\"","button \"Files\"","button \"Settings\""]
+!! root-desk-light
+   overImage: ["span._name_1suwm_47 \"nginx\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"ssh\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"fstab.txt\"","span._size_1suwm_97 \"902 B\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"hosts.conf\"","span._size_1suwm_97 \"312 B\"","span._when_1suwm_98 \"2025\""]
+   targets: ["button \"/\": 15 x 32 px","div._edge_5igue_37 \"Width of the lists\": 1 x 823 px"]
+!! root-phone-dark
+   overImage: ["span._name_1suwm_47 \"nginx\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"ssh\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"fstab.txt\"","span._size_1suwm_97 \"902 B\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"hosts.conf\"","span._size_1suwm_97 \"312 B\"","span._when_1suwm_98 \"2025\"","button \"Overview\"","button \"Screen\"","button \"Terminal\"","button \"Files\"","button \"Settings\""]
+!! root-desk-dark
+   overImage: ["span._name_1suwm_47 \"nginx\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"ssh\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"fstab.txt\"","span._size_1suwm_97 \"902 B\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"hosts.conf\"","span._size_1suwm_97 \"312 B\"","span._when_1suwm_98 \"2025\""]
+   targets: ["button \"/\": 15 x 32 px","div._edge_5igue_37 \"Width of the lists\": 1 x 823 px"]
+!! marked-phone-light
+   overImage: ["span._name_1suwm_47 \"caf�\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"CODE_FILES\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"Documents\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"Downloads\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"photos\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"Pictures\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"Videos\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"backup\""]
+!! marked-desk-light
+   overImage: ["span._name_1suwm_47 \"caf�\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"CODE_FILES\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"Documents\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"Downloads\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"photos\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"Pictures\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"Videos\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"backup\""]
+   targets: ["div._edge_5igue_37 \"Width of the lists\": 1 x 823 px"]
+!! marked-phone-dark
+   overImage: ["span._name_1suwm_47 \"caf�\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"CODE_FILES\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"Documents\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"Downloads\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"photos\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"Pictures\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"Videos\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"backup\""]
+!! marked-desk-dark
+   overImage: ["span._name_1suwm_47 \"caf�\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"CODE_FILES\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"Documents\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"Downloads\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"photos\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"Pictures\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"Videos\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"backup\""]
+   targets: ["div._edge_5igue_37 \"Width of the lists\": 1 x 823 px"]
+!! clips-phone-light
+   overImage: ["span._name_1suwm_47 \"Cam_1\"","span._when_1suwm_98 \"12:51\"","span._name_1suwm_47 \"Cam_2\"","span._when_1suwm_98 \"12:51\"","span._name_1suwm_47 \"10AM - 11AM.mp4\"","span._size_1suwm_97 \"1.5 GB\"","span._when_1suwm_98 \"10:51\"","span._name_1suwm_47 \"11AM - 12PM.mp4\"","span._size_1suwm_97 \"1.3 GB\"","span._when_1suwm_98 \"09:51\"","span._name_1suwm_47 \"9AM - 10AM.mp4\"","span._size_1suwm_97 \"1.4 GB\"","span._when_1suwm_98 \"11:51\"","span._name_1suwm_47 \"august.zip\"","span._size_1suwm_97 \"17 GB\""]
+!! clips-desk-light
+   overImage: ["span._name_1suwm_47 \"Cam_1\"","span._when_1suwm_98 \"12:51\"","span._name_1suwm_47 \"Cam_2\"","span._when_1suwm_98 \"12:51\"","span._name_1suwm_47 \"10AM - 11AM.mp4\"","span._size_1suwm_97 \"1.5 GB\"","span._when_1suwm_98 \"10:51\"","span._name_1suwm_47 \"11AM - 12PM.mp4\"","span._size_1suwm_97 \"1.3 GB\"","span._when_1suwm_98 \"09:51\"","span._name_1suwm_47 \"9AM - 10AM.mp4\"","span._size_1suwm_97 \"1.4 GB\"","span._when_1suwm_98 \"11:51\"","span._name_1suwm_47 \"august.zip\"","span._size_1suwm_97 \"17 GB\""]
+   targets: ["div._edge_5igue_37 \"Width of the lists\": 1 x 823 px","button \"~\": 15 x 32 px"]
+!! clips-phone-dark
+   overImage: ["span._name_1suwm_47 \"Cam_1\"","span._when_1suwm_98 \"12:51\"","span._name_1suwm_47 \"Cam_2\"","span._when_1suwm_98 \"12:51\"","span._name_1suwm_47 \"10AM - 11AM.mp4\"","span._size_1suwm_97 \"1.5 GB\"","span._when_1suwm_98 \"10:51\"","span._name_1suwm_47 \"11AM - 12PM.mp4\"","span._size_1suwm_97 \"1.3 GB\"","span._when_1suwm_98 \"09:51\"","span._name_1suwm_47 \"9AM - 10AM.mp4\"","span._size_1suwm_97 \"1.4 GB\"","span._when_1suwm_98 \"11:51\"","span._name_1suwm_47 \"august.zip\"","span._size_1suwm_97 \"17 GB\""]
+!! clips-desk-dark
+   overImage: ["span._name_1suwm_47 \"Cam_1\"","span._when_1suwm_98 \"12:51\"","span._name_1suwm_47 \"Cam_2\"","span._when_1suwm_98 \"12:51\"","span._name_1suwm_47 \"10AM - 11AM.mp4\"","span._size_1suwm_97 \"1.5 GB\"","span._when_1suwm_98 \"10:51\"","span._name_1suwm_47 \"11AM - 12PM.mp4\"","span._size_1suwm_97 \"1.3 GB\"","span._when_1suwm_98 \"09:51\"","span._name_1suwm_47 \"9AM - 10AM.mp4\"","span._size_1suwm_97 \"1.4 GB\"","span._when_1suwm_98 \"11:51\"","span._name_1suwm_47 \"august.zip\"","span._size_1suwm_97 \"17 GB\""]
+   targets: ["div._edge_5igue_37 \"Width of the lists\": 1 x 823 px","button \"~\": 15 x 32 px"]
+!! sizes-phone-light
+   overImage: ["button \"Overview\"","button \"Screen\"","button \"Terminal\"","button \"Files\"","button \"Settings\""]
+!! sizes-desk-light
+   targets: ["div._edge_5igue_37 \"Width of the lists\": 1 x 823 px"]
+!! sizes-phone-dark
+   overImage: ["button \"Overview\"","button \"Screen\"","button \"Terminal\"","button \"Files\"","button \"Settings\""]
+!! sizes-desk-dark
+   targets: ["div._edge_5igue_37 \"Width of the lists\": 1 x 823 px"]
+!! drives-phone-light
+   overImage: ["button \"Overview\"","button \"Screen\"","button \"Terminal\"","button \"Files\"","button \"Settings\""]
+ok drives-desk-light
+!! drives-phone-dark
+   overImage: ["button \"Overview\"","button \"Screen\"","button \"Terminal\"","button \"Files\"","button \"Settings\""]
+ok drives-desk-dark
+!! strip-phone-light
+   overImage: ["span._name_1suwm_47 \"caf�\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"CODE_FILES\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"Documents\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"Downloads\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"photos\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"Pictures\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"Videos\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"backup\""]
+   targets: ["button._open_ntxy6_11 \"0 of 3 files on mercy\": 282 x 20 px"]
+   focus: ["button._open_ntxy6_11 \"0 of 3 files on mercy\""]
+!! strip-desk-light
+   overImage: ["span._name_1suwm_47 \"caf�\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"CODE_FILES\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"Documents\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"Downloads\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"photos\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"Pictures\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"Videos\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"backup\""]
+   targets: ["div._edge_5igue_37 \"Width of the lists\": 1 x 779 px","button._open_ntxy6_11 \"0 of 3 files on mercy\": 137 x 20 px"]
+   focus: ["button._open_ntxy6_11 \"0 of 3 files on mercy\""]
+!! strip-phone-dark
+   overImage: ["span._name_1suwm_47 \"caf�\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"CODE_FILES\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"Documents\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"Downloads\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"photos\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"Pictures\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"Videos\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"backup\""]
+   targets: ["button._open_ntxy6_11 \"0 of 3 files on mercy\": 282 x 20 px"]
+   focus: ["button._open_ntxy6_11 \"0 of 3 files on mercy\""]
+!! strip-desk-dark
+   overImage: ["span._name_1suwm_47 \"caf�\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"CODE_FILES\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"Documents\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"Downloads\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"photos\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"Pictures\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"Videos\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"backup\""]
+   targets: ["div._edge_5igue_37 \"Width of the lists\": 1 x 779 px","button._open_ntxy6_11 \"0 of 3 files on mercy\": 137 x 20 px"]
+   focus: ["button._open_ntxy6_11 \"0 of 3 files on mercy\""]
+!! strip-with-all-phone-light
+   FAILED TimeoutError: locator.waitFor: Timeout 6000ms exceeded.
+Call log:
+[2m  - waiting for getByText('Update Ubuntu') to be visible[22m
+
+!! strip-with-all-desk-light
+   FAILED TimeoutError: locator.waitFor: Timeout 6000ms exceeded.
+Call log:
+[2m  - waiting for getByText('Update Ubuntu') to be visible[22m
+
+!! strip-with-all-phone-dark
+   FAILED TimeoutError: locator.waitFor: Timeout 6000ms exceeded.
+Call log:
+[2m  - waiting for getByText('Update Ubuntu') to be visible[22m
+
+!! strip-with-all-desk-dark
+   FAILED TimeoutError: locator.waitFor: Timeout 6000ms exceeded.
+Call log:
+[2m  - waiting for getByText('Update Ubuntu') to be visible[22m
+
+!! transfers-phone-light
+   overImage: ["button \"Overview\"","button \"Screen\"","button \"Terminal\"","button \"Files\"","button \"Settings\""]
+   clipped: ["span._name_z6qdf_99 \"A report about the migration of the reco\"","span._name_z6qdf_99 \"A report about the migration of the reco\""]
+ok transfers-desk-light
+!! transfers-phone-dark
+   overImage: ["button \"Overview\"","button \"Screen\"","button \"Terminal\"","button \"Files\"","button \"Settings\""]
+   clipped: ["span._name_z6qdf_99 \"A report about the migration of the reco\"","span._name_z6qdf_99 \"A report about the migration of the reco\""]
+ok transfers-desk-dark
+!! marked-all-phone-light
+   overImage: ["span._name_1suwm_47 \"caf�\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"CODE_FILES\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"Documents\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"Downloads\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"photos\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"Pictures\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"Videos\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"backup\""]
+!! marked-all-desk-light
+   overImage: ["span._name_1suwm_47 \"caf�\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"CODE_FILES\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"Documents\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"Downloads\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"photos\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"Pictures\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"Videos\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"backup\""]
+   targets: ["div._edge_5igue_37 \"Width of the lists\": 1 x 823 px"]
+!! marked-all-phone-dark
+   overImage: ["span._name_1suwm_47 \"caf�\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"CODE_FILES\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"Documents\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"Downloads\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"photos\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"Pictures\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"Videos\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"backup\""]
+!! marked-all-desk-dark
+   overImage: ["span._name_1suwm_47 \"caf�\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"CODE_FILES\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"Documents\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"Downloads\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"photos\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"Pictures\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"Videos\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"backup\""]
+   targets: ["div._edge_5igue_37 \"Width of the lists\": 1 x 823 px"]
+!! both-desk-light
+   overImage: ["span._name_1suwm_47 \"caf�\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"CODE_FILES\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"Documents\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"Downloads\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"photos\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"Pictures\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"Videos\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"backup\""]
+   targets: ["div._edge_5igue_37 \"Width of the lists\": 1 x 823 px"]
+!! both-desk-dark
+   overImage: ["span._name_1suwm_47 \"caf�\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"CODE_FILES\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"Documents\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"Downloads\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"photos\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"Pictures\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"Videos\"","span._when_1suwm_98 \"2025\"","span._name_1suwm_47 \"backup\""]
+   targets: ["div._edge_5igue_37 \"Width of the lists\": 1 x 823 px"]

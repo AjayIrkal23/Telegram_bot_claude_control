@@ -1,0 +1,36 @@
+== core 13:42
+      Tests  231 passed (231)
+fit core exit 0 nothing cut off, covered or too small in 770 looks
+== claude 13:47
+      Tests  44 passed (44)
+fit claude exit 0 nothing cut off, covered or too small in 576 looks
+== code 13:51
+src/areas/code/work/orders.test.ts(2,28): error TS2307: Cannot find module 'node:crypto' or its corresponding type declarations.
+fit code exit 0 nothing cut off, covered or too small in 529 looks
+== desktop 13:54
+      Tests  30 passed (30)
+fit desktop exit 1 1 findings in 559 looks
+== devices 13:57
+      Tests  23 passed (23)
+fit devices exit 0 nothing cut off, covered or too small in 353 looks
+== files 13:59
+      Tests  122 passed (122)
+fit files exit 1 1237 findings in 885 looks
+== network 14:05
+      Tests  42 passed (42)
+fit network exit 0 nothing cut off, covered or too small in 492 looks
+== overview 14:08
+      Tests  19 passed (19)
+fit overview exit 0 nothing cut off, covered or too small in 169 looks
+== screen 14:09
+      Tests  152 passed (152)
+fit screen exit 1 2 findings in 591 looks
+== system 14:13
+      Tests  61 passed (61)
+fit system exit 0 nothing cut off, covered or too small in 453 looks
+== terminal 14:16
+src/core/net/link.ts(11,39): error TS6133: 'withoutPrefs' is declared but its value is never read.
+src/core/net/link.ts(11,53): error TS6133: 'withPrefs' is declared but its value is never read.
+src/core/net/prefs.test.ts(4,10): error TS2305: Module '"../state/prefs.ts"' has no exported member 'followPrefs'.
+fit terminal exit 0 nothing cut off, covered or too small in 426 looks
+END 14:19

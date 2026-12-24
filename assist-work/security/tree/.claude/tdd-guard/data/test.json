@@ -1,0 +1,29 @@
+{
+  "testModules": [
+    {
+      "moduleId": "test_core.py",
+      "tests": [
+        {
+          "name": "test_guard_learning_buttons_approve_or_forget_the_view_then_drop_the_buttons",
+          "fullName": "test_core.py::test_guard_learning_buttons_approve_or_forget_the_view_then_drop_the_buttons",
+          "state": "failed",
+          "errors": [
+            {
+              "message": "monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x74598422e9e0>\n\n    def test_guard_learning_buttons_approve_or_forget_the_view_then_drop_the_buttons(monkeypatch):\n        \"\"\"The daemon's 'Is this you?' photo carries fg:ok:<id> / fg:no:<id>.\"\"\"\n>       import bot\n\ntest_core.py:686: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\n    \"\"\"Telegram bot: list ~/CODE_FILES projects, tap one -> new Claude Code Remote Control session there,\n    or resume one of its past chats (picked by title) with Remote Control on.\n    \n    Env (see .env.example): TELEGRAM_BOT_TOKEN, ALLOWED_USER_IDS, DENY_TEXT, PROJECTS_ROOT, CLAUDE_CMD,\n    FACE_GUARD_URL (the face-guard daemon behind the \ud83d\udee1 Face Guard button, /guard and the daemon's fg:* alert buttons).\n    Only ALLOWED_USER_IDS may use it; anyone else gets DENY_TEXT and their id is logged (that is how\n    you find your own id the first time).\n    \"\"\"\n    from __future__ import annotations\n    \n    import asyncio\n    import html\n    import itertools\n    import logging\n    import os\n    import shlex\n    import time\n    from collections import defaultdict\n    from pathlib import Path\n    \n>   from telegram import InlineKeyboardButton as Btn, InlineKeyboardMarkup, KeyboardButton, ReplyKeyboardMarkup, Update\nE   ModuleNotFoundError: No module named 'telegram'\n\nbot.py:21: ModuleNotFoundError"
+            }
+          ]
+        },
+        {
+          "name": "test_guard_learning_button_reports_the_daemon_refusal",
+          "fullName": "test_core.py::test_guard_learning_button_reports_the_daemon_refusal",
+          "state": "failed",
+          "errors": [
+            {
+              "message": "monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x74598422df30>\n\n    def test_guard_learning_button_reports_the_daemon_refusal(monkeypatch):\n>       import bot\n\ntest_core.py:708: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\n    \"\"\"Telegram bot: list ~/CODE_FILES projects, tap one -> new Claude Code Remote Control session there,\n    or resume one of its past chats (picked by title) with Remote Control on.\n    \n    Env (see .env.example): TELEGRAM_BOT_TOKEN, ALLOWED_USER_IDS, DENY_TEXT, PROJECTS_ROOT, CLAUDE_CMD,\n    FACE_GUARD_URL (the face-guard daemon behind the \ud83d\udee1 Face Guard button, /guard and the daemon's fg:* alert buttons).\n    Only ALLOWED_USER_IDS may use it; anyone else gets DENY_TEXT and their id is logged (that is how\n    you find your own id the first time).\n    \"\"\"\n    from __future__ import annotations\n    \n    import asyncio\n    import html\n    import itertools\n    import logging\n    import os\n    import shlex\n    import time\n    from collections import defaultdict\n    from pathlib import Path\n    \n>   from telegram import InlineKeyboardButton as Btn, InlineKeyboardMarkup, KeyboardButton, ReplyKeyboardMarkup, Update\nE   ModuleNotFoundError: No module named 'telegram'\n\nbot.py:21: ModuleNotFoundError"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

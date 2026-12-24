@@ -1,0 +1,137 @@
+.path {
+  font-family: var(--mono);
+  overflow-wrap: anywhere;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.note,
+.wrong {
+  margin-top: var(--space-8);
+  color: var(--hint);
+  font-size: var(--size-note);
+}
+
+.wrong {
+  color: var(--danger);
+}
+
+.form {
+  display: grid;
+  gap: var(--space-12);
+  margin-bottom: var(--space-8);
+}
+
+.form label {
+  display: grid;
+  gap: var(--space-4);
+  font-size: var(--size-label);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.form input {
+  width: 100%;
+  min-height: var(--target);
+  padding: 0 var(--space-12);
+  border: var(--field-border);
+  border-radius: var(--corner);
+  background: var(--field-ground);
+  font-size: max(16px, var(--size-row));
+  font-weight: 400;
+}
+
+.switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-12);
+  min-height: var(--row);
+}
+
+.names {
+  margin: 0;
+  padding: 0;
+  font-family: var(--mono);
+  font-size: var(--size-label);
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+
+/* What can be done with it: as many in a row as have room for their words */
+.actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+  gap: var(--space-8);
+  margin: var(--space-12) 0 var(--space-8);
+}
+
+.actions > button {
+  justify-content: flex-start;
+  padding: 0 var(--space-12);
+  white-space: normal;
+  text-align: left;
+}
+
+@media (min-width: 600px) {
+  .actions {
+    grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+  }
+}
+
+.rights {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--size-label);
+}
+
+.rights th {
+  font-weight: 600;
+  text-align: left;
+}
+
+.rights td,
+.rights thead th {
+  text-align: center;
+}
+
+.facts {
+  margin: 0;
+}
+
+.facts div {
+  display: grid;
+  grid-template-columns: minmax(6rem, 30%) minmax(0, 1fr);
+  gap: var(--space-12);
+  padding: var(--space-8) 0;
+}
+
+/* The path has the whole width */
+.facts div:first-child {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+}
+
+.facts div + div {
+  border-top: var(--hairline);
+}
+
+.facts dt {
+  color: var(--hint);
+  font-size: var(--size-note);
+}
+
+.facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.dest {
+  position: relative;
+  height: min(45vh, 26rem);
+  overflow: auto;
+  border: var(--hairline);
+  border-radius: var(--corner);
+}

@@ -1,0 +1,257 @@
+
+ RUN  v5.1.2 /home/mercy/.cache/assist-work/P6/ws/vpc/web
+
+ ❯ src/areas/devices/devices.test.tsx (14 tests | 1 failed) 1521ms
+   ❯ the quick switches (4)
+     × on a PC without Bluetooth there is none, and Sound says that the output is a dummy 1011ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/areas/devices/devices.test.tsx > the quick switches > on a PC without Bluetooth there is none, and Sound says that the output is a dummy
+TestingLibraryElementError: Found multiple elements with the text: Sound
+
+Here are the matching elements:
+
+Ignored nodes: comments, script, style
+[36m<span[39m
+  [33mclass[39m=[32m"label"[39m
+  [33mdata-cut[39m=[32m"true"[39m
+[36m>[39m
+  [0mSound[0m
+[36m</span>[39m
+
+Ignored nodes: comments, script, style
+[36m<span>[39m
+  [0mSound[0m
+[36m</span>[39m
+
+(If this is intentional, then use the `*AllBy*` variant of the query (like `queryAllByText`, `getAllByText`, or `findAllByText`)).
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mdata-pc[39m=[32m"girni"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33maria-label[39m=[32m"Quick switches"[39m
+        [33mclass[39m=[32m"grid"[39m
+        [33mrole[39m=[32m"group"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"wide"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"quick"[39m
+          [36m>[39m
+            [36m<button[39m
+              [33maria-label[39m=[32m"Open Sound"[39m
+              [33mclass[39m=[32m"name"[39m
+              [33mtitle[39m=[32m"Dummy device"[39m
+              [33mtype[39m=[32m"button"[39m
+            [36m>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"label"[39m
+                [33mdata-cut[39m=[32m"true"[39m
+              [36m>[39m
+                [0mSound[0m
+              [36m</span>[39m
+            [36m</button>[39m
+            [36m<button[39m
+              [33maria-pressed[39m=[32m"true"[39m
+              [33mclass[39m=[32m"switch"[39m
+              [33mtype[39m=[32m"button"[39m
+            [36m>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"vh"[39m
+              [36m>[39m
+                [36m<span>[39m
+                  [0mSound[0m
+                [36m</span>[39m
+                [36m<span>[39m
+                  [0mDummy device[0m
+                [36m</span>[39m
+              [36m</span>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"track"[39m
+              [36m>[39m
+                [36m<i />[39m
+              [36m</span>[39m
+            [36m</button>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"under"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"field"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"level"[39m
+              [36m>[39m
+                [36m<label[39m
+                  [33mfor[39m=[32m"_r_2j_"[39m
+                [36m>[39m
+                  [0mVolume[0m
+                [36m</label>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"slider"[39m
+                  [33mstyle[39m=[32m"--at: 60%; --mark: 1;"[39m
+                [36m>[39m
+                  [36m<input[39m
+                    [33maria-valuetext[39m=[32m"60 %"[39m
+                    [33mid[39m=[32m"_r_2j_"[39m
+                    [33mmax[39m=[32m"100"[39m
+                    [33mmin[39m=[32m"0"[39m
+                    [33mstep[39m=[32m"1"[39m
+                    [33mtype[39m=[32m"range"[39m
+                    [33mvalue[39m=[32m"60"[39m
+                  [36m/>[39m
+                  [36m<span[39m
+                    [33maria-hidden[39m=[32m"true"[39m
+                    [33mclass[39m=[32m"mark"[39m
+                  [36m/>[39m
+                [36m</div>[39m
+                [36m<span[39m
+                  [33mclass[39m=[32m"number"[39m
+                [36m>[39m
+                  [0m60 %[0m
+                [36m</span>[39m
+              [36m</div>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+    [36m<div[39m
+      [33maria-live[39m=[32m"polite"[39m
+      [33mclass[39m=[32m"toasts"[39m
+      [33mpopover[39m=[32m"manual"[39m
+      [33mrole[39m=[32m"status"[39m
+    [36m/>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mdata-pc[39m=[32m"girni"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33maria-label[39m=[32m"Quick switches"[39m
+        [33mclass[39m=[32m"grid"[39m
+        [33mrole[39m=[32m"group"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"wide"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"quick"[39m
+          [36m>[39m
+            [36m<button[39m
+              [33maria-label[39m=[32m"Open Sound"[39m
+              [33mclass[39m=[32m"name"[39m
+              [33mtitle[39m=[32m"Dummy device"[39m
+              [33mtype[39m=[32m"button"[39m
+            [36m>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"label"[39m
+                [33mdata-cut[39m=[32m"true"[39m
+              [36m>[39m
+                [0mSound[0m
+              [36m</span>[39m
+            [36m</button>[39m
+            [36m<button[39m
+              [33maria-pressed[39m=[32m"true"[39m
+              [33mclass[39m=[32m"switch"[39m
+              [33mtype[39m=[32m"button"[39m
+            [36m>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"vh"[39m
+              [36m>[39m
+                [36m<span>[39m
+                  [0mSound[0m
+                [36m</span>[39m
+                [36m<span>[39m
+                  [0mDummy device[0m
+                [36m</span>[39m
+              [36m</span>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"track"[39m
+              [36m>[39m
+                [36m<i />[39m
+              [36m</span>[39m
+            [36m</button>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"under"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"field"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"level"[39m
+              [36m>[39m
+                [36m<label[39m
+                  [33mfor[39m=[32m"_r_2j_"[39m
+                [36m>[39m
+                  [0mVolume[0m
+                [36m</label>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"slider"[39m
+                  [33mstyle[39m=[32m"--at: 60%; --mark: 1;"[39m
+                [36m>[39m
+                  [36m<input[39m
+                    [33maria-valuetext[39m=[32m"60 %"[39m
+                    [33mid[39m=[32m"_r_2j_"[39m
+                    [33mmax[39m=[32m"100"[39m
+                    [33mmin[39m=[32m"0"[39m
+                    [33mstep[39m=[32m"1"[39m
+                    [33mtype[39m=[32m"range"[39m
+                    [33mvalue[39m=[32m"60"[39m
+                  [36m/>[39m
+                  [36m<span[39m
+                    [33maria-hidden[39m=[32m"true"[39m
+                    [33mclass[39m=[32m"mark"[39m
+                  [36m/>[39m
+                [36m</div>[39m
+                [36m<span[39m
+                  [33mclass[39m=[32m"number"[39m
+                [36m>[39m
+                  [0m60 %[0m
+                [36m</span>[39m
+              [36m</div>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+    [36m<div[39m
+      [33maria-live[39m=[32m"polite"[39m
+      [33mclass[39m=[32m"toasts"[39m
+      [33mpopover[39m=[32m"manual"[39m
+      [33mrole[39m=[32m"status"[39m
+    [36m/>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ waitForWrapper ../../../../../bot-next/vpc/web/node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ ../../../../../bot-next/vpc/web/node_modules/@testing-library/dom/dist/query-helpers.js:86:33
+ ❯ src/areas/devices/devices.test.tsx:172:25
+    170|     show('overview', 'girni', { sound: sound({ sinks: [endpoint({ hard…
+    171|     expect(screen.queryByText('Bluetooth')).toBeNull();
+    172|     expect(await screen.findByText('Sound')).toBeTruthy();
+       |                         ^
+    173|   });
+    174| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 87 passed (88)
+      Tests  1 failed | 896 passed (897)
+   Start at  13:19:26
+   Duration  58.95s (tests 68%, environment 18%, import 10%, setup 3%, transform 2%)
+
+    Isolate  88 workers spawned · ~549ms startup each (spawn + environment, per file)
+             at least ~11.54s faster with isolate: false — reuses workers across files instead of one per file
+

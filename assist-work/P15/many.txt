@@ -1,0 +1,47 @@
+F
+=================================== FAILURES ===================================
+_________________ test_lock_everything_on_either_side_ends_it __________________
+
+tmp_path = PosixPath('/tmp/pytest-of-mercy/pytest-24/test_lock_everything_on_either0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7676ce6a1d80>
+
+    @functools.wraps(work)
+    def test(tmp_path, monkeypatch):
+        monkeypatch.setattr(chatfiles, "BOOK", tmp_path / "went.json")
+        monkeypatch.setenv("VPC_TEST", "1")
+    
+        async def run():
+            async with Both(tmp_path) as both:
+                await work(both)
+    
+>       asyncio.run(run())
+
+vpc/tests/data/transfer/both.py:91: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+../../.local/share/uv/python/cpython-3.10-linux-x86_64-gnu/lib/python3.10/asyncio/runners.py:44: in run
+    return loop.run_until_complete(main)
+../../.local/share/uv/python/cpython-3.10-linux-x86_64-gnu/lib/python3.10/asyncio/base_events.py:649: in run_until_complete
+    return future.result()
+vpc/tests/data/transfer/both.py:89: in run
+    await work(both)
+vpc/tests/test_transfer_copy_refused.py:106: in test_lock_everything_on_either_side_ends_it
+    row = await p.over("cancelled" if side == "here" else "failed")
+vpc/tests/data/transfer/both.py:71: in over
+    await eventually(lambda: self.row()["state"] != "running", seconds)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+fits = <function Both.over.<locals>.<lambda> at 0x7676ce405a20>, seconds = 15
+
+    async def eventually(fits, seconds: float = WAIT):
+        """Waits until fits() is true, and says which it was that never came."""
+        end = asyncio.get_running_loop().time() + seconds
+        while not (value := fits()):
+            if asyncio.get_running_loop().time() > end:
+>               raise AssertionError("it never came true")
+E               AssertionError: it never came true
+
+vpc/tests/test_agent_core_world.py:173: AssertionError
+=========================== short test summary info ============================
+FAILED vpc/tests/test_transfer_copy_refused.py::test_lock_everything_on_either_side_ends_it
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed in 17.27s

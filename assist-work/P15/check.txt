@@ -1,0 +1,19 @@
+began 14:07:02, load 19.28
+ok   a file whose line broke twice arrives whole (bodies of 1300007, 900001, 3042872 bytes)
+ok   a file of 40 MB whose line broke arrives whole (bodies of 17825797, 24117243 bytes)
+ok   a file that was damaged on the way arrives whole (bodies of 3145728, 3145728 bytes)
+ok   a dropped folder arrives with its structure and its names (6 files, 4 folders)
+ok   what a link in it leads to stays out (nothing more than its own files came)
+ok   the same folder, chosen in the browser's own window (6 files, 3 folders)
+ok   a shared file with a target goes on after a reload, one without waits (1 sent, 1 kept)
+ok   a download from mercy while a file is on its way (report.pdf)
+ok      and closing the page still asks
+ok   a download from girni while a file is on its way (report.pdf)
+FAIL download (Error: page.waitForTimeout: Target page, context or browser has been closed)
+ok   twenty films of 300 MB do not fill the memory (at most 133 MB more than before, 20 compared)
+ok   and the page stays smooth on a processor that is 4 times slower (median 16.3 ms a frame, 95 of 100 below 38.7 ms, longest 102 ms)
+ok   3,000 files go on after the PC has locked itself (226 s)
+ok   and the page stays smooth on a processor that is 4 times slower (median 29.1 ms a frame, 95 of 100 below 101.6 ms)
+ok   20,000 files on a computer (median 16.6 ms a frame, 95 of 100 below 20.0 ms)
+ok   20,000 files on a phone, 4 times slower (median 17.3 ms a frame, 95 of 100 below 26.4 ms)
+1 failed

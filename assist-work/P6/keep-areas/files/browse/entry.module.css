@@ -1,0 +1,164 @@
+/* The heads of a wide window, over the same three columns that `.open` has there */
+.columns {
+  display: grid;
+  flex: none;
+  grid-template-columns: minmax(0, 1fr) 7rem 11rem;
+  align-items: center;
+  padding-left: calc(var(--target) + var(--space-8));
+}
+
+.columns button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-height: var(--target);
+  padding: 0 var(--space-12) 0 0;
+  color: var(--hint);
+  font-size: var(--size-note);
+  font-weight: 600;
+}
+
+.columns button:nth-child(2) {
+  justify-content: flex-end;
+}
+
+.columns button[aria-pressed='true'] {
+  color: var(--text);
+}
+
+.entry {
+  display: flex;
+  align-items: stretch;
+  height: 100%;
+  border-bottom: var(--hairline);
+}
+
+.entry[data-chosen] {
+  background: var(--soft);
+}
+
+/* Files that he holds over it would go into this folder */
+.entry[data-aimed] {
+  outline: 2px dashed var(--line);
+  outline-offset: -2px;
+}
+
+.entry[data-hidden] .name,
+.entry[data-hidden] .mark {
+  opacity: 0.75;
+}
+
+.mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--target);
+  margin-left: var(--space-4);
+  color: var(--hint);
+}
+
+.mark[data-type='dir'],
+.mark[aria-checked='true'] {
+  color: var(--line);
+}
+
+.mark[aria-checked='true'] svg {
+  border-radius: var(--space-4);
+  background: var(--fill);
+  color: var(--on-fill);
+}
+
+.open {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: center;
+  min-width: 0;
+  padding: 0 var(--space-16) 0 var(--space-4);
+  text-align: left;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+}
+
+.open:has(.cell) {
+  grid-template-columns: minmax(0, 1fr) 7rem 11rem;
+  align-items: center;
+  padding: 0 0 0 var(--space-4);
+}
+
+.open:focus-visible,
+.mark:focus-visible,
+.columns button:focus-visible {
+  outline-offset: -2px;
+}
+
+.name,
+.note,
+.cell {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.name {
+  font-size: var(--size-row);
+  line-height: 1.3;
+}
+
+.note,
+.cell {
+  color: var(--hint);
+  font-size: var(--size-note);
+  font-variant-numeric: tabular-nums;
+}
+
+.cell {
+  padding-right: var(--space-12);
+}
+
+.cell[data-end] {
+  text-align: right;
+}
+
+@media (hover: hover) {
+  .entry:hover {
+    background: var(--softer);
+  }
+
+  .entry[data-chosen]:hover {
+    background: var(--soft);
+  }
+}
+
+.pending {
+  display: flex;
+  align-items: center;
+  gap: var(--space-24);
+  height: 100%;
+  padding: 0 var(--space-16);
+  border-bottom: var(--hairline);
+}
+
+.pending i {
+  width: 40%;
+  height: var(--space-12);
+  border-radius: var(--space-4);
+  background: var(--soft);
+}
+
+.pending i:last-child {
+  width: 15%;
+}
+
+/* What was found in it, in one line */
+.hit {
+  display: flex;
+  gap: var(--space-8);
+  align-items: baseline;
+  font-size: var(--size-note);
+}
+
+.hit .note {
+  font-family: var(--mono);
+}

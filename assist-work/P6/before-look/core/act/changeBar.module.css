@@ -1,0 +1,34 @@
+.bars {
+  display: grid;
+  gap: 1px;
+}
+
+.bar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+  min-height: 48px;
+  padding: var(--space-8) var(--space-16) var(--space-8) var(--space-20);
+  box-shadow: var(--line-above);
+  font-weight: 600;
+}
+
+.bar::before {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--rail);
+  background: var(--rail-color);
+  content: '';
+}
+
+.bar p {
+  flex: 1;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.bar > svg {
+  color: var(--line);
+}

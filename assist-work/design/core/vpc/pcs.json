@@ -1,0 +1,5 @@
+[{"name": "mercy", "host": "pc.docketrun.in", "system": "linux", "shared": false, "letter": "M", "shape": "circle", "place": "home desktop",
+  "line": {"fill": "#5B4BD6", "on_fill": "#FFFFFF", "light": "#5141C4", "rail": "#5141C4", "dark": "#A99BFF"}},
+ {"name": "girni", "host": "pc-girni.docketrun.in", "system": "linux", "shared": true, "letter": "G", "shape": "square", "place": "office server, shared",
+  "wake": "04:42:1a:1b:a6:0c",
+  "line": {"fill": "#F29A1F", "on_fill": "#1F1400", "light": "#9A5300", "rail": "#B36200", "dark": "#FFB454"}}]

@@ -1,0 +1,39 @@
+@font-face { font-family: C; src: url('../fonts/cascadia-mono-latin-400-normal.woff2'); }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { position: relative; width: 1920px; height: 1080px; overflow: hidden; background: #1b2440; color: #e9ecf5; font: 400 17px/1.4 'Ubuntu Sans', Ubuntu, 'Noto Sans', sans-serif; }
+ul, ol { list-style: none; }
+i, em { font-style: normal; }
+.wall { position: absolute; inset: 0; }
+.a { background: conic-gradient(from 210deg at 30% 110%, #0b1a3f, #183870 14%, #2e50a0 24%, #5d7fd0 32%, #f0a35a 38%, #c95f4c 43%, #3a2a66 52%, #0b1a3f 70%); }
+.b { background: conic-gradient(from 230deg at 90% 120%, #0b1a3f, #21408a 20%, #4668b8 30%, #183870 44%, #0b1a3f); }
+.c { background: conic-gradient(from 160deg at 10% -10%, #0b1a3f, #2e50a0 16%, #c95f4c 24%, #3a2a66 32%, #0b1a3f 50%); }
+.bar { position: absolute; z-index: 5; inset: 0 0 auto; display: flex; justify-content: space-between; align-items: center; height: 36px; padding: 0 18px; background: #0c0f18; font-size: 17px; }
+.bar span { display: flex; gap: 12px; }
+.dock { position: absolute; z-index: 5; inset: 36px auto 0 0; display: flex; flex-direction: column; gap: 12px; width: 84px; padding: 16px 14px; background: rgb(12 15 24 / 0.72); }
+.dock i { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 13px; color: #fff; }
+.win { position: absolute; display: flex; flex-direction: column; overflow: hidden; border-radius: 13px; box-shadow: 0 24px 60px rgb(0 0 0 / 0.5), 0 0 0 1px rgb(0 0 0 / 0.4); }
+.win > header { display: flex; flex: none; align-items: center; justify-content: center; position: relative; height: 42px; font-weight: 600; font-size: 16px; }
+.win nav { position: absolute; right: 14px; display: flex; align-items: center; gap: 16px; }
+.win.dark { background: #1c1e26; } .win.dark > header { background: #2b2d37; }
+.win.light { background: #fff; color: #1d2433; } .win.light > header { background: #e8eaf0; }
+.ide { display: grid; grid-template-columns: 262px 1fr; flex: 1; min-height: 0; }
+.tree { padding: 14px 0; background: #23252f; color: #b6bccb; font-size: 17px; }
+.tree li { padding: 3px 16px; }
+.tree .on { background: #37405e; color: #fff; }
+.tabs { display: flex; background: #23252f; font-size: 16px; }
+.tabs > * { padding: 9px 20px; color: #9aa2b5; font-weight: 400; }
+.tabs b { background: #1c1e26; color: #fff; box-shadow: inset 0 2px #5b8cff; }
+.code { counter-reset: n; padding: 12px 0; font: 16.5px/1.6 C, monospace; white-space: pre; }
+.code li { counter-increment: n; }
+.code li::before { display: inline-block; width: 62px; padding-right: 22px; color: #5a6178; text-align: right; content: counter(n); }
+.code b { color: #c792ea; font-weight: 400; } .code i { color: #f2a97a; } .code em { color: #7ed3e6; } .code q { color: #6f7b96; quotes: none; }
+.term { flex: 1; padding: 14px 18px; background: #12141b; font: 17px/1.5 C, monospace; }
+.term b { color: #7fd8a4; font-weight: 400; } .term i { color: #8fb4ff; } .term em { color: #7fd8a4; } .term u { display: inline-block; width: 10px; background: #e9ecf5; text-decoration: none; }
+.site { display: grid; grid-template-columns: 260px 1fr; flex: 1; }
+.site aside { display: flex; flex-direction: column; gap: 6px; padding: 30px 20px; background: #0b1a3f; color: #c8d3ee; font-size: 21px; }
+.site aside b { padding: 0 14px 22px; color: #fff; font-size: 26px; } .site aside span { padding: 10px 14px; border-radius: 8px; } .site .on { background: #2e50a0; color: #fff; }
+.site main { display: flex; flex-direction: column; padding: 34px 44px; } .site h1 { font-size: 40px; }
+.nums { display: flex; gap: 90px; margin: 22px 0 30px; } .nums p { font-size: 60px; font-weight: 700; line-height: 1.1; } .nums small { display: block; color: #5b6680; font-size: 21px; font-weight: 400; }
+.bars { display: grid; flex: 1; grid-template-columns: repeat(15, 1fr); gap: 18px; } .bars li { display: flex; flex-direction: column; justify-content: flex-end; text-align: center; font-size: 19px; }
+.bars i { height: var(--h); margin: 6px 0 8px; border-radius: 5px 5px 0 0; background: #2e50a0; } .bars span { color: #5b6680; } .bars b { font-weight: 500; }
+.mon { padding: 26px 36px; } .mon svg { width: 100%; border-bottom: 1px solid #3b3f4d; } .mon table { width: 100%; margin-top: 24px; border-spacing: 0; font-size: 23px; } .mon td { padding: 11px 6px; border-bottom: 1px solid #2c2f3a; } .mon tr:first-child { color: #9aa2b5; }

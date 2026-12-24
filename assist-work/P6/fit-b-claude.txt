@@ -1,0 +1,22 @@
+claude/list-locked
+   div.app "M mercy G Overview Screen Terminal F" is cut off by 21 px   [640x360]
+   button.search "Search everything" stands outside the window   [640x360]
+   div.app "Home M mercy G girni Overview Screen" is cut off by 24 px   [820x1180]
+   button.button "Lock everything" stands outside the window   [820x1180]
+claude/claude-steps-wrong
+   could not be looked at: TimeoutError: locator.click: Timeout 6000ms exceeded.   [phone]
+claude/claude-steps-wrong
+   could not be looked at: TimeoutError: locator.click: Timeout 6000ms exceeded.   [computer]
+claude/claude-ok
+   could not be looked at: TimeoutError: locator.click: Timeout 6000ms exceeded.   [phone]
+claude/claude-ok
+   could not be looked at: TimeoutError: locator.click: Timeout 6000ms exceeded.   [computer]
+claude/claude-failed
+   could not be looked at: TimeoutError: locator.click: Timeout 6000ms exceeded.   [phone]
+claude/claude-failed
+   could not be looked at: TimeoutError: locator.click: Timeout 6000ms exceeded.   [computer]
+claude/claude-pending
+   could not be looked at: TimeoutError: locator.click: Timeout 6000ms exceeded.   [phone]
+claude/claude-pending
+   could not be looked at: TimeoutError: locator.click: Timeout 6000ms exceeded.   [computer]
+12 findings in 520 looks

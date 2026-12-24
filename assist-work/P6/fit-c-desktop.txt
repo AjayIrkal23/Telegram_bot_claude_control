@@ -1,0 +1,3 @@
+desktop/shortcut-sheet
+   div.panel "M A very long name of a program that" is cut off below by 25 px   [360x640 keyboard]
+1 findings in 559 looks

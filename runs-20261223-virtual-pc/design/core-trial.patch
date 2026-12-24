@@ -1,0 +1,849 @@
+diff --git a/web/src/core/act/changeBar.module.css b/web/src/core/act/changeBar.module.css
+index ff09153..c70a78a 100644
+--- a/web/src/core/act/changeBar.module.css
++++ b/web/src/core/act/changeBar.module.css
+@@ -15,14 +15,6 @@
+   font-weight: 600;
+ }
+ 
+-.bar::before {
+-  position: absolute;
+-  inset: 0 auto 0 0;
+-  width: var(--rail);
+-  background: var(--rail-color);
+-  content: '';
+-}
+-
+ .bar p {
+   flex: 1;
+   min-width: 0;
+diff --git a/web/src/core/kit/Figures.tsx b/web/src/core/kit/Figures.tsx
+index 1b64c06..cbff420 100644
+--- a/web/src/core/kit/Figures.tsx
++++ b/web/src/core/kit/Figures.tsx
+@@ -1,20 +1,13 @@
+-import type { ReactNode } from 'react';
++import type { CSSProperties, ReactNode } from 'react';
+ import type { IconType } from '../types/area.ts';
+ import css from './figures.module.css';
+ 
+-const TICKS = 20;
+-const DANGER_FROM = 18;      // the ticks above 90 %
+-
+-/** 20 ticks in the line colour, those above 90 % in the danger colour. The number always stands beside it: pass it as `text`. */
++/** A row of lamps in the shape of the PC, those above 90 % in the danger colour. The number always stands beside it: pass it as `text`. */
+ export function Meter({ value, label, text }: { value: number | null; label: string; text?: string }) {
+-  const filled = value === null ? 0 : Math.max(value > 0 ? 1 : 0, Math.round((Math.min(100, value) / 100) * TICKS));
+   return (
+     <span className={css.meter} role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(value ?? 0)}
+-      aria-valuetext={text ?? (value === null ? 'not known' : `${Math.round(value)} %`)}>
+-      {Array.from({ length: TICKS }, (_, i) => (
+-        <i key={i} data-on={i < filled || undefined} data-high={i >= DANGER_FROM || undefined} />
+-      ))}
+-    </span>
++      aria-valuetext={text ?? (value === null ? 'not known' : `${Math.round(value)} %`)}
++      style={{ '--v': Math.max(0, Math.min(100, value ?? 0)) } as CSSProperties} />
+   );
+ }
+ 
+diff --git a/web/src/core/kit/PcBadge.tsx b/web/src/core/kit/PcBadge.tsx
+index ef784af..5d05a42 100644
+--- a/web/src/core/kit/PcBadge.tsx
++++ b/web/src/core/kit/PcBadge.tsx
+@@ -12,18 +12,27 @@ export const pcColors = ({ line }: Pc) => ({
+ export function PcScope({ pc, children, className, style }: { pc: Pc; children: ReactNode; className?: string; style?: CSSProperties }) {
+   return (
+     <PcContext value={pc.name}>
+-      <div data-pc={pc.name} className={className} style={{ ...pcColors(pc), ...style }}>{children}</div>
++      <div data-pc={pc.name} data-shape={pc.shape} className={className} style={{ ...pcColors(pc), ...style }}>{children}</div>
+     </PcContext>
+   );
+ }
+ 
+ /** The mark of a PC: shape, letter and colour together, never the colour alone. */
+-export function PcBadge({ pc, size = 32 }: { pc?: Pc; size?: number }) {
++export function PcBadge({ pc, size = 32, tone = 'fill' }: {
++  pc?: Pc; size?: number;
++  /** `head`: on a head in the colour of the PC, colours turned round. `outline`: this PC does not answer. */
++  tone?: 'fill' | 'head' | 'outline';
++}) {
+   const own = usePc();
+   const shown = pc ?? own;
++  const colors = {
++    fill: { background: shown.line.fill, color: shown.line.on_fill },
++    head: { background: shown.line.on_fill, color: shown.line.fill },
++    outline: { boxShadow: 'inset 0 0 0 3px currentcolor' },
++  }[tone];
+   return (
+     <span className={css.badge} data-shape={shown.shape} aria-hidden="true"
+-      style={{ '--size': `${size}px`, background: shown.line.fill, color: shown.line.on_fill } as CSSProperties}>
++      style={{ '--size': `${size}px`, ...colors } as CSSProperties}>
+       {shown.letter}
+     </span>
+   );
+diff --git a/web/src/core/kit/Sheet.tsx b/web/src/core/kit/Sheet.tsx
+index 0e274ad..da916e1 100644
+--- a/web/src/core/kit/Sheet.tsx
++++ b/web/src/core/kit/Sheet.tsx
+@@ -49,15 +49,15 @@ function Open({ open, onClose, title, children, pc, actions, danger, wide }: She
+   }, []);
+   const body = (
+     <>
+-      {danger && <span className={css.stripes} aria-hidden="true" />}
+       <header className={css.head}>
+-        {owner && <PcBadge pc={owner} size={32} />}
++        {owner && <PcBadge pc={owner} size={42} tone="head" />}
+         <div className={css.heads}>
+           {owner && <p className={css.owner}>{owner.name}</p>}
+           <h2 id={heading}>{title}</h2>
+         </div>
+         <Button kind="plain" icon={IconX} label="Close" onClick={onClose} />
+       </header>
++      {danger && <span className={css.stripes} aria-hidden="true" />}
+       <div className={css.body}>{children}</div>
+       {actions && <footer className={css.actions}>{actions}</footer>}
+     </>
+diff --git a/web/src/core/kit/figures.module.css b/web/src/core/kit/figures.module.css
+index 3ac1358..4be3500 100644
+--- a/web/src/core/kit/figures.module.css
++++ b/web/src/core/kit/figures.module.css
+@@ -1,22 +1,10 @@
++/* A row of lamps, lit from the left, in the shape of the PC. Above 90 % they take the danger colour. */
+ .meter {
+-  display: flex;
+-  gap: var(--space-2);
++  display: block;
+   width: 100%;
+-  height: 8px;
+-}
+-
+-.meter i {
+-  flex: 1;
+-  border-radius: 1px;
+-  background: color-mix(in srgb, var(--text) 16%, var(--card));
+-}
+-
+-.meter i[data-on] {
+-  background: var(--line, var(--text));
+-}
+-
+-.meter i[data-on][data-high] {
+-  background: var(--danger);
++  height: 9px;
++  background: linear-gradient(90deg, var(--line, var(--text)) calc(min(var(--v), 90) * 1%), var(--danger) 0 calc(var(--v) * 1%), var(--track, var(--soft)) 0);
++  mask: var(--lamp-mask) 0 0 / 11px 9px round;
+ }
+ 
+ .spark {
+diff --git a/web/src/core/kit/pc.module.css b/web/src/core/kit/pc.module.css
+index 68546bf..7cde97f 100644
+--- a/web/src/core/kit/pc.module.css
++++ b/web/src/core/kit/pc.module.css
+@@ -7,14 +7,7 @@
+   font-size: calc(var(--size) * 0.56);
+   font-weight: 800;
+   line-height: 1;
+-}
+-
+-.badge[data-shape='circle'] {
+-  border-radius: 50%;
+-}
+-
+-.badge[data-shape='square'] {
+-  border-radius: 22%;
++  border-radius: var(--corner-mark);
+ }
+ 
+ .lamp {
+diff --git a/web/src/core/kit/quick.module.css b/web/src/core/kit/quick.module.css
+index 9f5bd04..dab2803 100644
+--- a/web/src/core/kit/quick.module.css
++++ b/web/src/core/kit/quick.module.css
+@@ -30,7 +30,11 @@
+ }
+ 
+ .quick[data-on] {
+-  background: color-mix(in srgb, var(--line) 16%, var(--card));
++  --line: var(--on-fill);
++  --hint: var(--on-fill-hint);
++
++  background: var(--fill);
++  color: var(--on-fill);
+ }
+ 
+ .body {
+diff --git a/web/src/core/kit/rows.module.css b/web/src/core/kit/rows.module.css
+index 1d9ceba..904b1c5 100644
+--- a/web/src/core/kit/rows.module.css
++++ b/web/src/core/kit/rows.module.css
+@@ -167,7 +167,7 @@ button.main:focus-visible,
+   width: 50px;
+   height: 30px;
+   padding: 3px;
+-  border-radius: 15px;
++  border-radius: min(var(--corner), 15px);
+   background: color-mix(in srgb, var(--text) 38%, var(--card));
+   transition: background-color var(--switch);
+ }
+@@ -176,17 +176,17 @@ button.main:focus-visible,
+   display: block;
+   width: 24px;
+   height: 24px;
+-  border-radius: 50%;
++  border-radius: var(--corner-mark);
+   background: var(--knob);
+   transition: transform var(--switch) var(--ease);
+ }
+ 
+ .switch[aria-checked='true'] .track {
+-  background: var(--line, var(--text));
++  background: var(--fill, var(--text));
+ }
+ 
+ .switch[aria-checked='true'] .knob {
+-  background: var(--card);
++  background: var(--on-fill, var(--card));
+   transform: translateX(20px);
+ }
+ 
+diff --git a/web/src/core/kit/sheet.module.css b/web/src/core/kit/sheet.module.css
+index 7755a46..c373e3e 100644
+--- a/web/src/core/kit/sheet.module.css
++++ b/web/src/core/kit/sheet.module.css
+@@ -41,15 +41,6 @@
+   animation: rise var(--move) var(--ease) both;
+ }
+ 
+-.dialog[data-owned] .panel::before {
+-  position: absolute;
+-  z-index: 1;
+-  inset: 0 auto 0 0;
+-  width: var(--rail);
+-  background: var(--rail-color);
+-  content: '';
+-}
+-
+ .dialog[data-closing] .panel {
+   opacity: 0;
+   transform: translateY(24px);
+@@ -66,7 +57,20 @@
+   display: flex;
+   align-items: center;
+   gap: var(--space-12);
+-  padding: var(--space-12) var(--space-8) var(--space-4) var(--space-20);
++  min-height: 4rem;
++  padding: var(--space-8) var(--space-10) var(--space-8) var(--space-20);
++}
++
++/* A sheet that acts on a PC wears its paint: what is pressed below happens there. */
++.dialog[data-owned] .head {
++  margin-bottom: var(--space-8);
++  padding-left: var(--space-14);
++  background: var(--fill);
++  color: var(--on-fill);
++}
++
++.dialog[data-owned] .head button {
++  color: inherit;
+ }
+ 
+ .heads {
+@@ -75,16 +79,17 @@
+ }
+ 
+ .owner {
+-  color: var(--line);
++  color: var(--on-fill-hint);
+   font-size: var(--size-label);
+-  font-weight: 700;
++  font-weight: 600;
+ }
+ 
+ .head h2 {
+   overflow-wrap: anywhere;
+   font-size: var(--size-title);
+-  font-weight: 700;
+-  line-height: 1.2;
++  font-weight: 800;
++  letter-spacing: -0.01em;
++  line-height: 1.15;
+ }
+ 
+ .body {
+diff --git a/web/src/core/pages/PcCard.tsx b/web/src/core/pages/PcCard.tsx
+index 9ccb815..6f7b534 100644
+--- a/web/src/core/pages/PcCard.tsx
++++ b/web/src/core/pages/PcCard.tsx
+@@ -32,10 +32,11 @@ export function PcCard({ link }: { link: Link }) {
+   const state = useLinkState(pc.name);
+   const now = useNow(state.state === 'offline' || state.unlocked, 15_000);
+   const away = state.state === 'offline';
++  const here = state.state === 'ready' || state.state === 'locked';      // only then the head is painted
+   return (
+-    <PcScope pc={pc} className={away ? `${css.card} ${css.away}` : css.card}>
++    <PcScope pc={pc} className={here ? css.card : `${css.card} ${css.away}`}>
+       <button type="button" className={css.head} onClick={() => go(state.state === 'unpaired' ? [pc.name, 'connect'] : [pc.name, 'overview'])}>
+-        <PcBadge size={40} />
++        <PcBadge size={44} tone={here ? 'head' : state.state === 'connecting' ? 'fill' : 'outline'} />
+         <span className={css.names}>
+           <span className={css.first}>
+             <span className={css.name}>{pc.name}</span>
+diff --git a/web/src/core/pages/card.module.css b/web/src/core/pages/card.module.css
+index ecb3089..5581de2 100644
+--- a/web/src/core/pages/card.module.css
++++ b/web/src/core/pages/card.module.css
+@@ -2,27 +2,31 @@
+   position: relative;
+   display: grid;
+   gap: var(--space-10);
+-  padding: var(--space-10) var(--space-12) var(--space-12) var(--space-16);
++  padding: 0 var(--space-12) var(--space-12);
+   overflow: hidden;
+   border-radius: var(--corner-card);
+   background: var(--card);
+ }
+ 
+-.card::before {
+-  position: absolute;
+-  inset: 0 auto 0 0;
+-  width: var(--rail);
+-  background: var(--rail-color);
+-  content: '';
+-}
+-
+ .head {
+   display: flex;
+   align-items: center;
+   gap: var(--space-12);
+   min-width: 0;
+-  min-height: var(--target);
+-  border-radius: min(var(--corner), 8px);
++  min-height: 4.125rem;
++  margin: 0 calc(-1 * var(--space-12));
++  padding: var(--space-8) var(--space-14);
++  background: var(--fill);
++  color: var(--on-fill);
++}
++
++.head:focus-visible {
++  outline-color: var(--on-fill);
++  outline-offset: -4px;
++}
++
++.card:not(.away) .head :is(.place, .ms) {
++  color: var(--on-fill-hint);
+ }
+ 
+ .names {
+@@ -33,7 +37,8 @@
+ 
+ .name {
+   font-size: var(--size-name);
+-  font-weight: 700;
++  font-weight: 800;
++  letter-spacing: -0.015em;
+   line-height: 1.15;
+ }
+ 
+@@ -62,8 +67,9 @@
+   background: color-mix(in srgb, var(--card) 55%, var(--page));
+ }
+ 
+-.away::before {
+-  background: var(--hint);
++.away .head {
++  background: var(--soft);
++  color: var(--text);
+ }
+ 
+ .away .name {
+@@ -222,3 +228,9 @@
+     grid-column: 1 / -1;
+   }
+ }
++
++/* The lamp on the painted head: only a PC that answers has one, so it is always lit. */
++.card:not(.away) .head :global([role='img']) {
++  border-color: currentcolor;
++  background-color: currentcolor;
++}
+diff --git a/web/src/core/pin/pin.module.css b/web/src/core/pin/pin.module.css
+index 0912f82..20f4ff1 100644
+--- a/web/src/core/pin/pin.module.css
++++ b/web/src/core/pin/pin.module.css
+@@ -34,9 +34,9 @@
+ }
+ 
+ .dots i {
+-  width: 14px;
+-  height: 14px;
+-  border-radius: 50%;
++  width: 18px;
++  height: 18px;
++  border-radius: var(--corner-mark);
+   background: var(--line, var(--text));
+   animation: dot var(--press) ease-out;
+ }
+@@ -64,7 +64,8 @@
+ }
+ 
+ .digits button {
+-  min-height: var(--bar);
++  min-height: 4.375rem;
++  background: var(--tint, var(--soft));
+   font-size: var(--size-figure);
+   font-variant-numeric: tabular-nums;
+   font-weight: 600;
+diff --git a/web/src/core/shell/PcHeader.tsx b/web/src/core/shell/PcHeader.tsx
+index 82505a5..7f4c4e0 100644
+--- a/web/src/core/shell/PcHeader.tsx
++++ b/web/src/core/shell/PcHeader.tsx
+@@ -34,8 +34,8 @@ export function PcHeader({ pc, path }: { pc: Pc; path: string[] }) {
+   const others = getLinks().filter((other) => other.pc.name !== pc.name);
+   const open = state.state === 'ready' || state.state === 'locked';
+   return (
+-    <header className={css.header}>
+-      <PcBadge pc={pc} size={36} />
++    <header className={css.header} data-away={!open || undefined}>
++      <PcBadge pc={pc} size={40} tone={open ? 'head' : state.state === 'connecting' ? 'fill' : 'outline'} />
+       <div className={css.names}>
+         <p className={css.name}>{pc.name}</p>
+         <p className={css.where} data-cut>{pc.place}{!open && ` · ${lockText(state, 0)}`}</p>
+@@ -44,7 +44,7 @@ export function PcHeader({ pc, path }: { pc: Pc; path: string[] }) {
+       {size === 'phone' && others.map((other) => (
+         <button key={other.pc.name} type="button" className={css.switch} aria-label={`Switch to ${other.pc.name}`} title={`Switch to ${other.pc.name}`}
+           onClick={() => { haptic('selection'); go([other.pc.name, ...path]); }}>
+-          <PcBadge pc={other.pc} size={30} />
++          <PcBadge pc={other.pc} size={36} />
+         </button>
+       ))}
+     </header>
+diff --git a/web/src/core/shell/TabBar.tsx b/web/src/core/shell/TabBar.tsx
+index 761c405..61a1a6a 100644
+--- a/web/src/core/shell/TabBar.tsx
++++ b/web/src/core/shell/TabBar.tsx
+@@ -25,7 +25,7 @@ export function TabBar({ pc, path }: { pc: Pc | null; path: string[] }) {
+           const here = path[1] === id;
+           return (
+             <button key={id} type="button" aria-current={here ? 'page' : undefined} onClick={() => { haptic('selection'); go([pc.name, id]); }}>
+-              {here ? <On size={24} stroke={2.2} aria-hidden="true" /> : <Icon size={24} stroke={1.7} aria-hidden="true" />}
++              {here ? <On size={22} stroke={2.2} aria-hidden="true" /> : <Icon size={22} stroke={1.8} aria-hidden="true" />}
+               {title}
+             </button>
+           );
+diff --git a/web/src/core/shell/header.module.css b/web/src/core/shell/header.module.css
+index a9a6307..5b4be3a 100644
+--- a/web/src/core/shell/header.module.css
++++ b/web/src/core/shell/header.module.css
+@@ -4,7 +4,21 @@
+   align-items: center;
+   gap: var(--space-12);
+   min-height: var(--head);
+-  padding: var(--space-6) var(--space-8) var(--space-6) var(--space-16);
++  padding: var(--space-6) var(--space-12) var(--space-8) var(--space-16);
++  background: var(--fill);
++  color: var(--on-fill);
++}
++
++/* Without an answer the head has no paint. */
++.header[data-away] {
++  --on-fill-hint: var(--hint);
++
++  background: var(--soft);
++  color: var(--text);
++}
++
++.header :focus-visible {
++  outline-color: currentcolor;
+ }
+ 
+ .names {
+@@ -15,7 +29,8 @@
+ .name {
+   overflow: hidden;
+   font-size: var(--size-name);
+-  font-weight: 700;
++  font-weight: 800;
++  letter-spacing: -0.015em;
+   line-height: 1.15;
+   text-overflow: ellipsis;
+   white-space: nowrap;
+@@ -23,8 +38,8 @@
+ 
+ .where {
+   overflow: hidden;
+-  color: var(--hint);
+-  font-size: var(--size-note);
++  color: var(--on-fill-hint);
++  font-size: var(--size-label);
+   text-overflow: ellipsis;
+   white-space: nowrap;
+ }
+@@ -38,7 +53,7 @@
+ }
+ 
+ .switch:active {
+-  background: var(--soft);
++  background: var(--on-fill-soft);
+ }
+ 
+ .chip {
+@@ -48,32 +63,22 @@
+   gap: var(--space-6);
+   min-width: var(--target);
+   min-height: var(--target);
+-  padding: 0 var(--space-10);
++  padding: 0 var(--space-14) 0 var(--space-12);
+   border-radius: var(--corner);
+-  color: var(--hint);
+-  font-size: var(--size-label);
++  background: var(--on-fill-soft);
++  font-size: 0.9375rem;
+   font-variant-numeric: tabular-nums;
+   font-weight: 600;
+   white-space: nowrap;
+ }
+ 
+-.chip svg {
+-  color: var(--line);
+-}
+-
+-.chip[data-locked] {
+-  padding: 0 var(--space-14) 0 var(--space-12);
+-  background: var(--soft);
+-  color: var(--text);
+-}
+-
+ .chip:active {
+-  background: var(--pressed);
++  background: color-mix(in srgb, var(--on-fill) 24%, transparent);
+ }
+ 
+ @media (hover: hover) {
+   .chip:hover {
+-    background: var(--soft);
++    background: color-mix(in srgb, var(--on-fill) 18%, transparent);
+   }
+ }
+ 
+@@ -84,6 +89,6 @@
+   }
+ 
+   .chip {
+-    padding: 0 var(--space-4);
++    padding: 0 var(--space-8);
+   }
+ }
+diff --git a/web/src/core/shell/shell.module.css b/web/src/core/shell/shell.module.css
+index 57f295e..4a1415a 100644
+--- a/web/src/core/shell/shell.module.css
++++ b/web/src/core/shell/shell.module.css
+@@ -71,9 +71,10 @@
+   display: flex;
+   flex: none;
+   align-items: center;
+-  gap: var(--space-8);
+-  padding: var(--space-6) var(--space-12) calc(var(--space-10) + var(--safe-bottom));
+-  background: var(--page);
++  gap: var(--space-4);
++  padding: var(--space-6) var(--space-8) calc(var(--space-8) + var(--safe-bottom));
++  background: var(--card);
++  box-shadow: var(--line-above);
+   view-transition-name: dock;
+ }
+ 
+@@ -82,9 +83,6 @@
+   flex: 1;
+   min-width: 0;
+   min-height: var(--bar);
+-  padding: 0 var(--space-4);
+-  border-radius: var(--pill);
+-  background: var(--card);
+ }
+ 
+ .tabs button {
+@@ -109,8 +107,20 @@
+   }
+ }
+ 
++.tabs svg {
++  box-sizing: content-box;
++  padding: 5px;
++  border-radius: var(--corner-mark);
++}
++
++/* The tab he is in stands on a stop in the shape of the PC. */
+ .tabs button[aria-current] {
+-  color: var(--line);
++  color: var(--text);
++}
++
++.tabs button[aria-current] svg {
++  background: var(--fill);
++  color: var(--on-fill);
+ }
+ 
+ .tabs button:active {
+@@ -127,8 +137,8 @@
+   place-items: center;
+   width: var(--bar);
+   height: var(--bar);
+-  border-radius: 50%;
+-  background: var(--card);
++  border-radius: var(--corner-mark);
++  background: var(--soft);
+ }
+ 
+ .round:active {
+@@ -142,8 +152,8 @@
+   gap: var(--space-10);
+   min-height: var(--row);
+   padding: 0 var(--space-16);
+-  border-radius: var(--pill);
+-  background: var(--card);
++  border-radius: var(--corner);
++  background: var(--soft);
+   color: var(--hint);
+ }
+ 
+@@ -151,21 +161,10 @@
+   background: var(--soft);
+ }
+ 
+-/* The line: 4 px on the left of everything that belongs to a PC, from the top to the bottom of the window */
+-.main[data-pc]::before {
+-  position: absolute;
+-  z-index: 1;
+-  inset: 0 auto 0 0;
+-  width: var(--rail);
+-  background: var(--rail-color);
+-  content: '';
+-}
+-
+ .pc {
+   display: flex;
+   flex-direction: column;
+   height: 100%;
+-  padding-left: var(--rail);
+   container: page / inline-size;
+ }
+ 
+diff --git a/web/src/core/shell/sidebar.module.css b/web/src/core/shell/sidebar.module.css
+index af17532..6973acd 100644
+--- a/web/src/core/shell/sidebar.module.css
++++ b/web/src/core/shell/sidebar.module.css
+@@ -5,6 +5,7 @@
+   min-height: 0;
+   padding: var(--space-12) var(--space-12) var(--space-8);
+   overflow: auto;
++  background: var(--card);
+   border-right: 1px solid var(--sep);
+   scrollbar-width: none;
+ }
+@@ -47,7 +48,8 @@
+ }
+ 
+ .home[aria-current] {
+-  background: var(--card);
++  background: var(--text);
++  color: var(--card);
+ }
+ 
+ .line {
+@@ -104,8 +106,8 @@
+   width: 10px;
+   height: 10px;
+   border: 2px solid var(--rail-color);
+-  border-radius: 50%;
+-  background: var(--page);
++  border-radius: var(--corner-mark);
++  background: var(--card);
+   content: '';
+ }
+ 
+@@ -113,6 +115,15 @@
+   font-weight: 700;
+ }
+ 
++.stations button[aria-current]::after {
++  position: absolute;
++  z-index: -1;
++  inset: 3px 0 3px 30px;
++  border-radius: var(--corner);
++  background: var(--fill);
++  content: '';
++}
++
+ .stations button[aria-current]::before {
+   left: 7px;
+   width: 14px;
+@@ -120,8 +131,13 @@
+   background: var(--rail-color);
+ }
+ 
++.stations button[aria-current],
+ .stations button[aria-current] svg {
+-  color: var(--line);
++  color: var(--on-fill);
++}
++
++.stations {
++  z-index: 0;
+ }
+ 
+ .hint {
+diff --git a/web/src/styles/tokens.css b/web/src/styles/tokens.css
+index 64ac568..9aedf24 100644
+--- a/web/src/styles/tokens.css
++++ b/web/src/styles/tokens.css
+@@ -1,22 +1,24 @@
+ /*
+- * Colours, type and sizes of "Signal Box". In Telegram `shell/theme.ts` sets the neutral ones from its theme; what stands here is
+- * the browser. The colours of a PC come from config.json: `<PcScope>` sets --pc-*, and the rules below pick for light or dark.
++ * Docketrun Assist: colours, shape, type and time. It takes the place of `vpc/web/src/styles/tokens.css`: every name that stood there on
++ * 23 December, 08:45, still stands here with the same meaning; the names under "New" are new. What else changes: DESIGN-APP.md, section 12.
++ *
++ * Neutrals are the company's navy, not grey. In Telegram `shell/theme.ts` goes on setting them from Telegram's theme.
++ * The colours of a PC come from config.json (`<PcScope>` sets --pc-*), its shape from `shape` in the same entry (data-shape).
+  */
+ :root {
+   color-scheme: light;
+-  --page: #efeff4;
++  --page: #e8edf6;
+   --card: #ffffff;
+-  --text: #101114;
+-  --hint: #5f6368;
+-  --sep: #d9d9de;
+-  --link: #2457c5;
++  --text: #0b1a3f;
++  --hint: #4f5b7a;
++  --sep: #d3dbea;
++  --link: #2e50a0;
+   --danger: #b3261e;
+ 
+-  /* See-through, so that a control stands out on the page and on a card alike. */
+   --soft: color-mix(in srgb, var(--text) 8%, transparent);
+   --softer: color-mix(in srgb, var(--text) 4%, transparent);
+   --pressed: color-mix(in srgb, var(--text) 15%, transparent);
+-  --scrim: rgb(0 0 0 / 0.42);
++  --scrim: rgb(11 26 63 / 0.5);
+ 
+   --font: 'Atkinson Hyperlegible Next Variable', system-ui, sans-serif;
+   --mono: 'Atkinson Hyperlegible Mono Variable', ui-monospace, monospace;
+@@ -24,19 +26,20 @@
+ 
+   /* In rem, so that they follow the font size that he has set in his browser. */
+   --size-note: 0.8125rem;
+-  --size-label: 0.9375rem;
++  --size-label: 0.875rem;
+   --size-row: 1rem;
+   --size-title: 1.25rem;
+-  --size-name: 1.375rem;
+-  --size-figure: 1.5rem;
++  --size-name: 1.5rem;
++  --size-figure: 1.625rem;
+ 
+-  --corner: 10px;                /* everything that is pressed: button, field, chip, key */
+-  --corner-card: 12px;
+-  --radius-sheet: 16px;
+-  --rail: 4px;
++  /* What belongs to no PC stands between round and square. The shape of a PC sets these anew, at the end of this file. */
++  --corner: 12px;                /* everything that is pressed: button, field, chip, key */
++  --corner-card: 20px;           /* a card, the picture of the screen */
++  --radius-sheet: 24px;
++  --rail: 4px;                   /* only the line with its stops in the sidebar of a computer */
+   --target: 44px;
+   --row: 52px;
+-  --gap: 16px;
++  --gap: 12px;
+ 
+   --press: 80ms;
+   --switch: 160ms;
+@@ -49,19 +52,46 @@
+   --safe-left: var(--tg-safe-area-inset-left, env(safe-area-inset-left, 0px));
+   --safe-right: var(--tg-safe-area-inset-right, env(safe-area-inset-right, 0px));
+   --view: var(--tg-viewport-stable-height, 100dvh);
++
++  /* New: the company, for the logo, installing and the first start. Never for a button that acts on a PC. */
++  --brand: #2e50a0;
++  --on-brand: #ffffff;
++  --navy: #0b1a3f;
++
++  /* New: the shape of a mark, a knob and a stop on the line, and of one lamp in a meter */
++  --corner-mark: 50%;
++  --lamp-mask: radial-gradient(circle closest-side at center, #000 94%, transparent);
++
++  /* New: what lies over a page (sheet, menu, toast). Cards lie flat. */
++  --lift: 0 1px 2px rgb(11 26 63 / 0.1), 0 16px 40px -12px rgb(11 26 63 / 0.35);
++
++  /* New: the terminal and the ground around a live picture. Dark in both themes: they are windows into the PC. */
++  --ink: #0a1226;
++  --ink-raised: #17223f;
++  --ink-text: #e6ebf7;
++  --ink-hint: #97a3c0;
++  --ansi-black: #3b4767;
++  --ansi-red: #ff8a80;
++  --ansi-green: #7fd8a4;
++  --ansi-yellow: #f2cc7a;
++  --ansi-blue: #8fb4ff;
++  --ansi-magenta: #d3a6ff;
++  --ansi-cyan: #7ed3e6;
++  --ansi-white: #e6ebf7;
+ }
+ 
+ @media (prefers-color-scheme: dark) {
+   :root:not([data-theme='light']) {
+     color-scheme: dark;
+-    --page: #111317;
+-    --card: #1c1f24;
+-    --text: #f2f3f5;
+-    --hint: #9aa0a8;
+-    --sep: #2c3038;
+-    --link: #8ab4ff;
++    --page: #081024;
++    --card: #141f3d;
++    --text: #eef2fb;
++    --hint: #a3aecb;
++    --sep: #26345b;
++    --link: #a4bcff;
+     --danger: #ff8a80;
+-    --scrim: rgb(0 0 0 / 0.6);
++    --scrim: rgb(2 6 18 / 0.66);
++    --lift: 0 0 0 1px rgb(255 255 255 / 0.07), 0 20px 48px -12px rgb(0 0 0 / 0.7);
+   }
+ }
+ 
+@@ -74,9 +104,33 @@
+   --on-fill: var(--pc-on-fill);
+   --line: var(--pc-light);
+   --rail-color: var(--pc-rail);
++
++  /* New: surfaces in the colour of the PC */
++  --tint: color-mix(in srgb, var(--line) 12%, var(--card));             /* a button of this PC */
++  --track: color-mix(in srgb, var(--line) 22%, var(--card));            /* the unlit lamps of a meter */
++  --on-fill-hint: color-mix(in srgb, var(--on-fill) 84%, var(--fill));  /* small text on the painted head */
++  --on-fill-soft: color-mix(in srgb, var(--on-fill) 11%, transparent);  /* a button on the painted head */
+ }
+ 
+ :root[data-theme='dark'] [data-pc] {
+   --line: var(--pc-dark);
+   --rail-color: var(--pc-dark);
++  --tint: color-mix(in srgb, var(--line) 9%, color-mix(in srgb, var(--text) 9%, var(--card)));   /* mostly navy: saffron on navy turns to mud */
++}
++
++/* New: round is the first PC, square the second. This is what a hand and the corner of an eye recognise before the colour. */
++[data-shape='circle'] {
++  --corner: 26px;
++  --corner-card: 28px;
++  --radius-sheet: 28px;
++  --corner-mark: 50%;
++  --lamp-mask: radial-gradient(circle closest-side at center, #000 94%, transparent);
++}
++
++[data-shape='square'] {
++  --corner: 5px;
++  --corner-card: 7px;
++  --radius-sheet: 7px;
++  --corner-mark: 14%;
++  --lamp-mask: linear-gradient(90deg, transparent 9%, #000 9% 91%, transparent 91%);
+ }

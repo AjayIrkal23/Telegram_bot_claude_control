@@ -1,0 +1,136 @@
+/*
+ * Docketrun Assist: colours, shape, type and time. It takes the place of `vpc/web/src/styles/tokens.css`: every name that stood there on
+ * 23 December, 08:45, still stands here with the same meaning; the names under "New" are new. What else changes: DESIGN-APP.md, section 12.
+ *
+ * Neutrals are the company's navy, not grey. In Telegram `shell/theme.ts` goes on setting them from Telegram's theme.
+ * The colours of a PC come from config.json (`<PcScope>` sets --pc-*), its shape from `shape` in the same entry (data-shape).
+ */
+:root {
+  color-scheme: light;
+  --page: #e8edf6;
+  --card: #ffffff;
+  --text: #0b1a3f;
+  --hint: #4f5b7a;
+  --sep: #d3dbea;
+  --link: #2e50a0;
+  --danger: #b3261e;
+
+  --soft: color-mix(in srgb, var(--text) 8%, transparent);
+  --softer: color-mix(in srgb, var(--text) 4%, transparent);
+  --pressed: color-mix(in srgb, var(--text) 15%, transparent);
+  --scrim: rgb(11 26 63 / 0.5);
+
+  --font: 'Atkinson Hyperlegible Next Variable', system-ui, sans-serif;
+  --mono: 'Atkinson Hyperlegible Mono Variable', ui-monospace, monospace;
+  --term: 'Cascadia Mono', ui-monospace, monospace;
+
+  /* In rem, so that they follow the font size that he has set in his browser. */
+  --size-note: 0.8125rem;
+  --size-label: 0.875rem;
+  --size-row: 1rem;
+  --size-title: 1.25rem;
+  --size-name: 1.5rem;
+  --size-figure: 1.625rem;
+
+  /* What belongs to no PC stands between round and square. The shape of a PC sets these anew, at the end of this file. */
+  --corner: 12px;                /* everything that is pressed: button, field, chip, key */
+  --corner-card: 20px;           /* a card, the picture of the screen */
+  --radius-sheet: 24px;
+  --rail: 4px;                   /* only the line with its stops in the sidebar of a computer */
+  --target: 44px;
+  --row: 52px;
+  --gap: 12px;
+
+  --press: 80ms;
+  --switch: 160ms;
+  --move: 240ms;
+  --exit: 180ms;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  --safe-top: calc(var(--tg-safe-area-inset-top, env(safe-area-inset-top, 0px)) + var(--tg-content-safe-area-inset-top, 0px));
+  --safe-bottom: calc(var(--tg-safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)) + var(--tg-content-safe-area-inset-bottom, 0px));
+  --safe-left: var(--tg-safe-area-inset-left, env(safe-area-inset-left, 0px));
+  --safe-right: var(--tg-safe-area-inset-right, env(safe-area-inset-right, 0px));
+  --view: var(--tg-viewport-stable-height, 100dvh);
+
+  /* New: the company, for the logo, installing and the first start. Never for a button that acts on a PC. */
+  --brand: #2e50a0;
+  --on-brand: #ffffff;
+  --navy: #0b1a3f;
+
+  /* New: the shape of a mark, a knob and a stop on the line, and of one lamp in a meter */
+  --corner-mark: 50%;
+  --lamp-mask: radial-gradient(circle closest-side at center, #000 94%, transparent);
+
+  /* New: what lies over a page (sheet, menu, toast). Cards lie flat. */
+  --lift: 0 1px 2px rgb(11 26 63 / 0.1), 0 16px 40px -12px rgb(11 26 63 / 0.35);
+
+  /* New: the terminal and the ground around a live picture. Dark in both themes: they are windows into the PC. */
+  --ink: #0a1226;
+  --ink-raised: #17223f;
+  --ink-text: #e6ebf7;
+  --ink-hint: #97a3c0;
+  --ansi-black: #3b4767;
+  --ansi-red: #ff8a80;
+  --ansi-green: #7fd8a4;
+  --ansi-yellow: #f2cc7a;
+  --ansi-blue: #8fb4ff;
+  --ansi-magenta: #d3a6ff;
+  --ansi-cyan: #7ed3e6;
+  --ansi-white: #e6ebf7;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    color-scheme: dark;
+    --page: #081024;
+    --card: #141f3d;
+    --text: #eef2fb;
+    --hint: #a3aecb;
+    --sep: #26345b;
+    --link: #a4bcff;
+    --danger: #ff8a80;
+    --scrim: rgb(2 6 18 / 0.66);
+    --lift: 0 0 0 1px rgb(255 255 255 / 0.07), 0 20px 48px -12px rgb(0 0 0 / 0.7);
+  }
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+}
+
+[data-pc] {
+  --fill: var(--pc-fill);
+  --on-fill: var(--pc-on-fill);
+  --line: var(--pc-light);
+  --rail-color: var(--pc-rail);
+
+  /* New: surfaces in the colour of the PC */
+  --tint: color-mix(in srgb, var(--line) 12%, var(--card));             /* a button of this PC */
+  --track: color-mix(in srgb, var(--line) 22%, var(--card));            /* the unlit lamps of a meter */
+  --on-fill-hint: color-mix(in srgb, var(--on-fill) 84%, var(--fill));  /* small text on the painted head */
+  --on-fill-soft: color-mix(in srgb, var(--on-fill) 11%, transparent);  /* a button on the painted head */
+}
+
+:root[data-theme='dark'] [data-pc] {
+  --line: var(--pc-dark);
+  --rail-color: var(--pc-dark);
+  --tint: color-mix(in srgb, var(--line) 9%, color-mix(in srgb, var(--text) 9%, var(--card)));   /* mostly navy: saffron on navy turns to mud */
+}
+
+/* New: round is the first PC, square the second. This is what a hand and the corner of an eye recognise before the colour. */
+[data-shape='circle'] {
+  --corner: 26px;
+  --corner-card: 28px;
+  --radius-sheet: 28px;
+  --corner-mark: 50%;
+  --lamp-mask: radial-gradient(circle closest-side at center, #000 94%, transparent);
+}
+
+[data-shape='square'] {
+  --corner: 5px;
+  --corner-card: 7px;
+  --radius-sheet: 7px;
+  --corner-mark: 14%;
+  --lamp-mask: linear-gradient(90deg, transparent 9%, #000 9% 91%, transparent 91%);
+}

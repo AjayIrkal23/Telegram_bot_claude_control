@@ -1,0 +1,67 @@
+import { IconFolder, IconFolderCode, IconHome } from '@tabler/icons-react';
+import { useEffect, useMemo, useState } from 'react';
+import { Button, Row, Section, Segmented, Sheet, useAct, usePc, useSession, useSystem } from '../../../core/index.ts';
+import { note } from '../lib/made.ts';
+import { noun } from '../lib/words.ts';
+import type { Folders } from '../types/term.ts';
+import css from './list.module.css';
+
+const FIRST_SIZE = { cols: 80, rows: 24 };             // it takes the size of the window as soon as it is shown
+const SHOWN = 30;
+
+/** Opens a terminal and answers with its id. */
+export function useNewTerminal(): (folder: string | undefined, root?: boolean, title?: string) => Promise<string> {
+  const act = useAct();
+  return async (folder, root = false, title) => {
+    const { id } = await act(root ? 'term.root.new' : 'term.new', { ...FIRST_SIZE, ...(folder ? { folder } : {}), ...(title ? { title } : {}) });
+    note(id, root);
+    return id;
+  };
+}
+
+/** Folder, as whom, and a name. The folders used last stand on top, then the projects; any other path is typed. */
+export function NewSheet({ root: asked, onDone, onClose }: { root: boolean; onDone: (id: string) => void; onClose: () => void }) {
+  const pc = usePc();
+  const act = useAct();
+  const words = useSystem();
+  const { actions } = useSession();
+  const make = useNewTerminal();
+  const [root, setRoot] = useState(asked);
+  const [folder, setFolder] = useState('');
+  const [title, setTitle] = useState('');
+  const [folders, setFolders] = useState<Folders>({ home: '', recent: [], projects: [] });
+  useEffect(() => { act('term.folders', {}, { quiet: true }).then(setFolders, () => {}); }, [act]);
+
+  const rows = useMemo(() => {
+    const all = [
+      ...folders.recent.map((path) => ({ path, name: words.path.name(path), icon: IconFolder })),
+      ...(folders.home ? [{ path: folders.home, name: 'Home', icon: IconHome }] : []),
+      ...folders.projects.map(({ name, path }) => ({ path, name, icon: IconFolderCode })),
+    ].filter(({ path }, at, list) => list.findIndex((one) => one.path === path) === at);
+    const wanted = folder.trim().toLowerCase();
+    return all.some(({ path }) => path === folder) || !wanted ? all : all.filter(({ path, name }) => name.toLowerCase().includes(wanted) || path.toLowerCase().includes(wanted));
+  }, [folders, folder, words]);
+  const typed = folder.trim();
+  // Half a name is no folder: the first that fits is meant.
+  const meant = !typed ? undefined : words.path.isAbsolute(typed) ? typed : rows[0]?.path;
+  const open = async () => { onDone(await make(meant, root, title.trim() || undefined)); };
+  return (
+    <Sheet open onClose={onClose} title={`New ${noun(words)}`} pc={pc.name} danger={root} wide
+      actions={<Button kind="primary" disabled={Boolean(typed) && !meant} onClick={open}>Open{meant ? ` in ${words.path.name(meant)}` : ''}</Button>}>
+      <form className={css.form} onSubmit={(event) => { event.preventDefault(); void open().catch(() => {}); }}>
+        {actions.has('term.root.new') && (
+          <Segmented label="As whom" value={root ? 'root' : 'me'} onChange={(who) => setRoot(who === 'root')} options={[{ v: 'me', label: 'As yourself' }, { v: 'root', label: words.asRoot }]} />
+        )}
+        <label>Folder<input value={folder} onChange={(event) => setFolder(event.target.value)} placeholder="Home, or type a path or a name" autoComplete="off" autoCapitalize="off" autoCorrect="off"
+          spellCheck={false} data-autofocus /></label>
+        <label>Name<input value={title} onChange={(event) => setTitle(event.target.value)} placeholder="The folder's name" maxLength={60} autoComplete="off" /></label>
+      </form>
+      <Section>
+        {rows.slice(0, SHOWN).map(({ path, name, icon }) => (
+          <Row key={path} icon={icon} title={name} note={path} selected={path === folder} onClick={() => setFolder(path)} />
+        ))}
+        {!rows.length && <Row title="No folder of that name" note="Type the whole path to open another one." />}
+      </Section>
+    </Sheet>
+  );
+}

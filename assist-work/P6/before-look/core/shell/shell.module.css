@@ -1,0 +1,231 @@
+.app {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  height: var(--height);
+  padding: var(--safe-top) var(--safe-right) 0 var(--safe-left);
+  overflow: hidden;
+  background: var(--ground);
+  container: app / inline-size;
+}
+
+/* Before a PC is connected there is no sidebar, and no column for it. */
+.app[data-size='rail']:has(> nav) {
+  grid-template-columns: 72px minmax(0, 1fr);
+}
+
+.app[data-size='wide']:has(> nav) {
+  grid-template-columns: 248px minmax(0, 1fr);
+}
+
+.main {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.page {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+.foot {
+  flex: none;
+  background: var(--bar-ground);
+  box-shadow: var(--bar-edge);
+  backdrop-filter: var(--bar-blur);
+}
+
+.mainBar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+  padding: var(--space-8) var(--space-16);
+}
+
+.mainBar > * {
+  flex: 1 1 auto;
+}
+
+/* With room, the buttons stand at the end of the line that says what they are about. */
+.app:not([data-size='phone']) .foot {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.app:not([data-size='phone']) .foot > [data-bars] {
+  flex: 1 1 18rem;
+}
+
+.app:not([data-size='phone']) .foot > [data-bars] > :last-child {
+  min-height: var(--head);
+}
+
+.app:not([data-size='phone']) .mainBar {
+  align-self: flex-end;
+  margin-left: auto;
+  padding: var(--space-8) var(--space-24) var(--space-8) var(--space-16);
+}
+
+/* A page that covers the window (`data-covers`: full screen, a phone's keyboard) hides the bars, but never a question that goes back by itself.
+   The foot stands below that page, and `--height` gives the page the room that is left. */
+.main:has([data-covers]) .foot:not(:empty) {
+  position: fixed;
+  z-index: 5;
+  inset: calc(var(--height) - var(--foot, 0px)) auto auto 0;
+  width: 100%;
+  padding: 0 var(--safe-right) var(--safe-bottom) var(--safe-left);
+  visibility: visible;
+}
+
+.main:has([data-covers]):has(> .foot:not(:empty)) .page {
+  --height: calc(var(--visible, var(--view)) - var(--foot, 0px));
+  --safe-bottom: 0px;
+}
+
+/* Tab bar of a phone */
+.dock {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-8);
+  padding: var(--space-6) var(--space-12) calc(var(--space-10) + var(--safe-bottom));
+  view-transition-name: dock;
+}
+
+.tabs {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: var(--bar);
+  padding: 0 var(--space-4);
+  border-radius: var(--pill);
+  background: var(--bar-ground);
+  box-shadow: var(--bar-edge);
+  backdrop-filter: var(--bar-blur);
+}
+
+.tabs button {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-width: 0;
+  border-radius: var(--pill);
+  color: var(--hint);
+  font-size: var(--size-tab);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* Five words side by side on the narrowest phones: a longer one gets more of the room. */
+@container app (max-width: 23.375rem) {
+  .tabs button {
+    flex: 1 1 auto;
+    min-width: var(--target);
+    font-size: calc(var(--size-tab) * 0.92);
+  }
+}
+
+/* With a large font on such a phone they are as large as they can be: 12 px at 130 %. */
+@container app (max-width: 19.5rem) {
+  .tabs button {
+    font-size: calc(var(--size-tab) * 0.78);
+  }
+}
+
+.tabs button[aria-current] {
+  color: var(--line);
+}
+
+.tabs button:active {
+  color: var(--text);
+}
+
+.tabs button:focus-visible {
+  outline-offset: -4px;
+}
+
+.round {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--bar);
+  height: var(--bar);
+  border-radius: 50%;
+  background: var(--bar-ground);
+  box-shadow: var(--bar-edge);
+  backdrop-filter: var(--bar-blur);
+}
+
+.round:active {
+  background: var(--pressed);
+}
+
+.searchPill {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-10);
+  min-height: var(--row);
+  padding: 0 var(--space-16);
+  border-radius: var(--pill);
+  background: var(--bar-ground);
+  box-shadow: var(--bar-edge);
+  backdrop-filter: var(--bar-blur);
+  color: var(--hint);
+}
+
+.searchPill:active {
+  background: var(--soft);
+}
+
+/* The line: 4 px on the left of everything that belongs to a PC, from the top to the bottom of the window */
+.main[data-pc]::before {
+  position: absolute;
+  z-index: 1;
+  inset: 0 auto 0 0;
+  width: var(--rail);
+  background: var(--rail-color);
+  content: '';
+}
+
+.pc {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding-left: var(--rail);
+  container: page / inline-size;
+}
+
+.body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.list {
+  flex: none;
+  width: 320px;
+  border-right: var(--hairline);
+}
+
+.detail {
+  flex: 1;
+  min-width: 0;
+  container: page / inline-size;
+}
+
+.unstarted {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: var(--space-16);
+  height: var(--height);
+  padding: var(--space-24);
+  text-align: center;
+}

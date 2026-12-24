@@ -1,0 +1,28 @@
+== core 12:20
+      Tests  212 passed (212)
+fit core exit 1 1 findings in 744 looks
+== desktop 12:25
+      Tests  30 passed (30)
+fit desktop exit 0 nothing cut off, covered or too small in 559 looks
+== devices 12:28
+      Tests  23 passed (23)
+fit devices exit 1 1 findings in 353 looks
+== files 12:30
+      Tests  70 passed (70)
+fit files exit 1 1 findings in 549 looks
+== network 12:33
+      Tests  42 passed (42)
+fit network exit 1 1 findings in 492 looks
+== overview 12:35
+      Tests  19 passed (19)
+fit overview exit 0 nothing cut off, covered or too small in 169 looks
+== screen 12:37
+      Tests  152 passed (152)
+fit screen exit 0 nothing cut off, covered or too small in 591 looks
+== system 12:41
+      Tests  61 passed (61)
+fit system exit 0 nothing cut off, covered or too small in 453 looks
+== terminal 12:43
+      Tests  82 passed (82)
+fit terminal exit 1 1 findings in 426 looks
+END 12:46

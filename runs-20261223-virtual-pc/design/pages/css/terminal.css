@@ -1,0 +1,53 @@
+.names code { font: 500 13.5px var(--mono); }
+.work { display: flex; flex: 1; min-height: 0; background: var(--ink); }
+
+.term { display: flex; flex: 1; flex-direction: column; justify-content: flex-end; min-width: 0; margin: 0; padding: 10px 10px 8px; overflow: hidden; color: var(--ink-text); font: 13px/1.48 var(--term); }
+.term b { color: var(--ansi-green); font-weight: 400; }
+.term i { color: var(--ansi-blue); }
+.term r { color: var(--ansi-red); }
+.term g { color: var(--ansi-green); }
+.term c { color: var(--ansi-cyan); }
+.term d { color: var(--ink-hint); }
+.term u { display: inline-block; width: 1ch; height: 1.25em; background: var(--ink-text); text-decoration: none; vertical-align: text-bottom; }
+.term:focus-visible { outline-offset: -3px; outline-color: #fff; }
+
+/* The typing line and the keys belong to the terminal, so they stand on its ground. */
+.input { display: grid !important; flex: none; gap: 8px; padding: 8px 8px calc(10px + var(--safe-bottom)); background: var(--ink); box-shadow: 0 -1px 0 var(--ink-raised); }
+.typing { display: flex; gap: 6px; }
+.typing input { flex: 1; min-width: 0; height: 50px; padding: 0 18px; border: 0; border-radius: var(--corner); background: var(--ink-raised); color: var(--ink-text); font: 400 16px var(--term); caret-color: var(--ansi-green); }
+.send { display: grid; flex: none; place-items: center; width: 62px; height: 50px; border-radius: var(--corner); background: var(--fill); color: var(--on-fill); }
+.caps { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
+.caps button { display: grid; place-items: center; height: 46px; border-radius: min(var(--corner), 23px); background: var(--ink-raised); color: var(--ink-text); font-size: 15px; font-weight: 650; box-shadow: inset 0 -2px 0 rgb(255 255 255 / 0.07); }
+.caps button:active { background: color-mix(in srgb, var(--ink-text) 22%, var(--ink-raised)); }
+.caps [aria-pressed='true'] { background: var(--fill); color: var(--on-fill); }
+.input :focus-visible { outline-color: #fff; }
+
+@media (max-height: 700px) and (max-width: 959px) {
+  .system { display: none; }
+  .input { gap: 6px; padding: 6px; }
+  .typing input, .send { height: 46px; }
+  .caps button { height: 44px; }
+  .term { font-size: 12px; }
+}
+
+@media (min-width: 960px) {
+  .input { display: none !important; }
+  .back { display: none; }
+  .names code { font-size: 14.5px; }
+  .work { background: var(--card); }
+  .term { margin: 12px 12px 12px 0; padding: 18px 20px; justify-content: flex-start; border: 3px solid var(--fill); border-radius: min(var(--corner), 16px); background: var(--ink); font-size: 15.5px; line-height: 1.52; }
+  .list { display: flex !important; flex: 0 0 312px; flex-direction: column; padding: 18px 12px 12px; }
+  .list h2 { padding: 0 14px 8px; color: var(--hint); font-size: 14px; }
+  .list ul { display: grid; gap: 4px; }
+  .list li button { display: grid; gap: 1px; width: 100%; padding: 10px 16px 11px; border-radius: min(var(--corner), 20px); }
+  .list li button:hover { background: var(--softer); }
+  .list li b { font-size: 17px; font-weight: 750; }
+  .list li code { overflow: hidden; color: var(--hint); font: 450 13.5px var(--mono); text-overflow: ellipsis; white-space: nowrap; }
+  .list li small { color: var(--hint); font-size: 14px; }
+  .list [aria-current] { background: var(--tint); }
+  .list em { margin-left: 8px; padding: 1px 8px; border-radius: 4px; background: var(--danger); color: var(--card); font-size: 13px; font-style: normal; font-weight: 700; }
+  /* Root is marked by the striped edge that stands for danger everywhere. */
+  .list [data-root] button { background: repeating-linear-gradient(-45deg, var(--danger) 0 6px, transparent 6px 12px) left / 8px 100% no-repeat; border-radius: 4px min(var(--corner), 20px) min(var(--corner), 20px) 4px; }
+  .new { display: grid; grid-template-columns: 1.35fr 1fr; gap: 8px; margin-top: auto; }
+  .new .button { padding: 0 8px; }
+}

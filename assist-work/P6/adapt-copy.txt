@@ -1,0 +1,383 @@
+--- claude/github.test.tsx
++++ claude/github.test.tsx
+@@ -5,0 +6 @@
++import { askedText, sayYes } from '../../core/testing.tsx';
+@@ -10 +11 @@
+-const begin = async () => { await press(/^(Log in anew|New code|Log in)$/); await press('Yes'); await answered(); };
++const begin = async () => { await press(/^(Log in anew|New code|Log in)$/); await sayYes(); await answered(); };
+@@ -20,2 +21,2 @@
+-  expect(await reads('Log mercy in to GitHub anew? The present login stays until the new one works.')).toBeTruthy();
+-  await press('Yes');
++  expect(await askedText()).toBe('Log mercy in to GitHub anew? The present login stays until the new one works.');
++  await sayYes();
+--- claude/logins.test.tsx
++++ claude/logins.test.tsx
+@@ -7,0 +8 @@
++import { askedText, sayYes } from '../../core/testing.tsx';
+@@ -20 +21 @@
+-  await press('Yes');
++  await sayYes();
+@@ -36 +37 @@
+-    expect(await reads('Log mercy in to another Claude account? The present login stays until the new one works.')).toBeTruthy();
++    expect(await askedText()).toBe('Log mercy in to another Claude account? The present login stays until the new one works.');
+@@ -38 +39 @@
+-    await press('Yes');
++    await sayYes();
+@@ -57,2 +58,2 @@
+-    expect(await reads('Stop the sessions that still use the old account? Their chats end.')).toBeTruthy();
+-    await press('Yes');
++    expect(await askedText()).toBe('Stop the sessions that still use the old account on mercy? Their chats end.');
++    await sayYes();
+@@ -98 +99 @@
+-    await press('Yes');
++    await sayYes();
+@@ -120 +121 @@
+-    await press('Yes');
++    await sayYes();
+@@ -134 +135 @@
+-    await press('Yes');
++    await sayYes();
+@@ -151 +152 @@
+-    await press('Yes');
++    await sayYes();
+--- claude/scenes.mjs
++++ claude/scenes.mjs
+@@ -1,0 +2 @@
++import { sayYes } from '../../../scripts/scenes.mjs';
+@@ -48 +49 @@
+-  await press(page, 'Yes');
++  await sayYes(page);
+@@ -57 +58 @@
+-const github = async ({ page }) => { await press(page, 'Log in anew'); await press(page, 'Yes'); await page.waitForTimeout(300); };
++const github = async ({ page }) => { await press(page, 'Log in anew'); await sayYes(page); await page.waitForTimeout(300); };
+@@ -90,2 +91,2 @@
+-  scene('claude-page-comes', 'claude', { acts: { 'claude.login': () => new Promise(() => {}) }, wait: 1300, then: async ({ page }) => { await press(page, 'Another account'); await page.getByLabel('Email of the account').fill('x@y.de'); await press(page, 'Next'); await press(page, 'Yes'); } }),
+-  scene('claude-no-page', 'claude', { acts: { 'claude.login': fail('failed', 'Claude gave no sign-in page.', { screen: `Error: ${'no network '.repeat(30)}` }) }, then: async ({ page }) => { await press(page, 'Another account'); await page.getByLabel('Email of the account').fill('x@y.de'); await press(page, 'Next'); await press(page, 'Yes'); } }),
++  scene('claude-page-comes', 'claude', { acts: { 'claude.login': () => new Promise(() => {}) }, wait: 1300, then: async ({ page }) => { await press(page, 'Another account'); await page.getByLabel('Email of the account').fill('x@y.de'); await press(page, 'Next'); await sayYes(page); } }),
++  scene('claude-no-page', 'claude', { acts: { 'claude.login': fail('failed', 'Claude gave no sign-in page.', { screen: `Error: ${'no network '.repeat(30)}` }) }, then: async ({ page }) => { await press(page, 'Another account'); await page.getByLabel('Email of the account').fill('x@y.de'); await press(page, 'Next'); await sayYes(page); } }),
+--- claude/sessions.test.tsx
++++ claude/sessions.test.tsx
+@@ -6,0 +7 @@
++import { askedText, sayYes } from '../../core/testing.tsx';
+@@ -142 +143 @@
+-    expect(await reads('Stop Claude in GO_UDP on mercy? Its chats end, which can take a minute.')).toBeTruthy();
++    expect(await askedText()).toBe('Stop Claude in GO_UDP on mercy? Its chats end, which can take a minute.');
+@@ -147 +148 @@
+-    await press('Yes');
++    await sayYes();
+--- code/project.test.tsx
++++ code/project.test.tsx
+@@ -13,0 +14 @@
++import { askedText } from '../../core/testing.tsx';
+@@ -74 +75 @@
+-    expect(await screen.findByText(/Move guard\.py to the trash\? girni empties the trash every 10 minutes\./)).toBeTruthy();
++    expect(await askedText()).toMatch(/^Move guard\.py to the trash on girni\? .*girni empties the trash every 10 minutes\./);
+--- desktop/desktop.test.tsx
++++ desktop/desktop.test.tsx
+@@ -3 +3 @@
+-import { holdToConfirm, renderArea, typePin } from '../../core/testing.tsx';
++import { holdToConfirm, renderArea, sayYes, typePin } from '../../core/testing.tsx';
+@@ -156 +156 @@
+-    await press('Yes');
++    await sayYes();
+@@ -159 +159 @@
+-    await press('Yes');
++    await sayYes();
+--- desktop/displays.test.tsx
++++ desktop/displays.test.tsx
+@@ -3 +3 @@
+-import { renderArea } from '../../core/testing.tsx';
++import { renderArea, sayYes } from '../../core/testing.tsx';
+@@ -85 +85 @@
+-    await click(await screen.findByRole('button', { name: 'Yes' }));
++    await sayYes();
+--- devices/devices.test.tsx
++++ devices/devices.test.tsx
+@@ -4 +4 @@
+-import { renderArea } from '../../core/testing.tsx';
++import { askedText, renderArea, sayYes } from '../../core/testing.tsx';
+@@ -31,2 +31,2 @@
+-    expect(await screen.findByText(/Turn Bluetooth off on mercy\? MX Keys stops working\./)).toBeTruthy();
+-    await press('Yes');
++    expect(await askedText()).toMatch(/Turn Bluetooth off on mercy\? MX Keys stops working\./);
++    await sayYes();
+@@ -59,2 +59,2 @@
+-    expect(await screen.findByText('Forget MX Keys?')).toBeTruthy();
+-    await press('Yes');
++    expect(await askedText()).toBe('Forget MX Keys on mercy?');
++    await sayYes();
+@@ -108,2 +108,2 @@
+-    expect(await screen.findByText(/Make USB the microphone of mercy\? This changes the pinned one\./)).toBeTruthy();
+-    await press('Yes');
++    expect(await askedText()).toMatch(/Make USB the microphone of mercy\? This changes the pinned one\./);
++    await sayYes();
+--- devices/things.test.tsx
++++ devices/things.test.tsx
+@@ -3 +3 @@
+-import { holdToConfirm, renderArea } from '../../core/testing.tsx';
++import { holdToConfirm, renderArea, sayYes } from '../../core/testing.tsx';
+@@ -41 +41 @@
+-    await press('Yes');
++    await sayYes();
+@@ -48 +48 @@
+-    await press('Yes');
++    await sayYes();
+@@ -51 +51 @@
+-    await press('Yes');
++    await sayYes();
+@@ -108 +108 @@
+-    await press('Yes');
++    await sayYes();
+@@ -111 +111 @@
+-    await press('Yes');
++    await sayYes();
+--- files/actions.test.tsx
++++ files/actions.test.tsx
+@@ -5 +5 @@
+-import { holdToConfirm, renderApp, type RenderAreaOptions } from '../../core/testing.tsx';
++import { askedText, holdToConfirm, renderApp, sayYes, type RenderAreaOptions } from '../../core/testing.tsx';
+@@ -111 +111 @@
+-    expect(await screen.findByText('Delete 2 items for good?')).toBeTruthy();
++    expect(await askedText()).toBe('Delete 2 items for good on mercy?');
+@@ -143 +143 @@
+-    fireEvent.click(await screen.findByRole('button', { name: 'Yes' }));
++    await sayYes();
+@@ -156 +156 @@
+-    fireEvent.click(await screen.findByRole('button', { name: 'Yes' }));
++    await sayYes();
+--- files/folder.test.tsx
++++ files/folder.test.tsx
+@@ -5 +5 @@
+-import { holdToConfirm, renderApp, type RenderAreaOptions } from '../../core/testing.tsx';
++import { askedText, holdToConfirm, renderApp, sayYes, type RenderAreaOptions } from '../../core/testing.tsx';
+@@ -165 +165 @@
+-    await screen.findByText('Move 2 items to the trash?');
++    expect(await askedText()).toBe('Move 2 items to the trash on mercy?');
+@@ -167 +167 @@
+-    fireEvent.click(screen.getByRole('button', { name: 'Yes' }));
++    await sayYes();
+@@ -192 +192 @@
+-    fireEvent.click(await screen.findByRole('button', { name: 'Yes' }));
++    await sayYes();
+--- files/places.test.tsx
++++ files/places.test.tsx
+@@ -4 +4 @@
+-import { holdToConfirm, renderApp, type RenderAreaOptions } from '../../core/testing.tsx';
++import { askedText, holdToConfirm, renderApp, sayYes, type RenderAreaOptions } from '../../core/testing.tsx';
+@@ -55 +55 @@
+-    fireEvent.click(await screen.findByRole('button', { name: 'Yes' }));
++    await sayYes();
+@@ -110 +110 @@
+-    expect(await screen.findByText('Move report.pdf to the trash? girni empties the trash every 10 minutes.')).toBeTruthy();
++    expect(await askedText()).toBe('Move report.pdf to the trash on girni? Colleagues work on girni. girni empties the trash every 10 minutes.');
+--- files/scenes.mjs
++++ files/scenes.mjs
+@@ -2 +2 @@
+-import { hold } from '../../../scripts/scenes.mjs';
++import { held, hold } from '../../../scripts/scenes.mjs';
+@@ -85 +85 @@
+-  scene('trash-ask', { at: ['trash'], acts: { 'files.trash_list': { rows: TRASHED } }, then: async ({ page }) => { await click(page, 'Empty the trash'); await page.getByRole('button', { name: 'Hold to confirm' }).waitFor(); } }),
++  scene('trash-ask', { at: ['trash'], acts: { 'files.trash_list': { rows: TRASHED } }, then: async ({ page }) => { await click(page, 'Empty the trash'); await held(page).waitFor(); } }),
+--- files/transfers/out.test.tsx
++++ files/transfers/out.test.tsx
+@@ -3 +3 @@
+-import { renderArea, renderApp } from '../../../core/testing.tsx';
++import { askedText, renderApp, renderArea, sayYes } from '../../../core/testing.tsx';
+@@ -106,2 +106,2 @@
+-  expect(await screen.findByText('Send 2 files to your chat? Telegram keeps a copy of them.')).toBeTruthy();
+-  await press('Yes');
++  expect(await askedText()).toBe('Send 2 files to your chat on mercy? Telegram keeps a copy of them.');
++  await sayYes();
+@@ -130,2 +130,2 @@
+-  expect(await screen.findByText('Let files from the chat be saved in RLIPL?')).toBeTruthy();
+-  await press('Yes');
++  expect(await askedText()).toBe('Let files from the chat be saved in RLIPL on mercy?');
++  await sayYes();
+--- network/links.test.tsx
++++ network/links.test.tsx
+@@ -3 +3 @@
+-import { renderArea } from '../../core/testing.tsx';
++import { askedText, renderArea, sayYes } from '../../core/testing.tsx';
+@@ -40 +40 @@
+-    await press('Yes');
++    await sayYes();
+@@ -70,2 +70,2 @@
+-    expect(await screen.findByText(/Change the address of Home\? New: 192\.168\.1\.20\/24\. It goes back in 60 s/)).toBeTruthy();
+-    await press('Yes');
++    expect(await askedText()).toMatch(/^Change the address of Home on mercy\? New: 192\.168\.1\.20\/24\. It goes back in 60 s/);
++    await sayYes();
+@@ -79 +79 @@
+-    await press('Yes');
++    await sayYes();
+@@ -103 +103 @@
+-    await press('Yes');
++    await sayYes();
+@@ -108 +108 @@
+-    await press('Yes');
++    await sayYes();
+@@ -117 +117 @@
+-    await press('Yes');
++    await sayYes();
+@@ -120 +120 @@
+-    await press('Yes');
++    await sayYes();
+@@ -123 +123 @@
+-    await press('Yes');
++    await sayYes();
+@@ -139 +139 @@
+-    await press('Yes');
++    await sayYes();
+@@ -156 +156 @@
+-    await press('Yes');
++    await sayYes();
+--- network/traffic.test.tsx
++++ network/traffic.test.tsx
+@@ -4 +4 @@
+-import { renderArea } from '../../core/testing.tsx';
++import { askedText, renderArea, sayYes } from '../../core/testing.tsx';
+@@ -25 +25 @@
+-    await press('Yes');
++    await sayYes();
+@@ -28 +28 @@
+-    expect(await screen.findByText(/Turn the firewall on on mercy\? Other PCs then no longer reach: 3000 \(node\), 11434 \(ollama\)\./)).toBeTruthy();
++    expect(await askedText()).toMatch(/Turn the firewall on on mercy\? Other PCs then no longer reach: 3000 \(node\), 11434 \(ollama\)\./);
+@@ -43 +43 @@
+-    await press('Yes');
++    await sayYes();
+@@ -50 +50 @@
+-    await press('Yes');
++    await sayYes();
+@@ -122 +122 @@
+-    await press('Yes');
++    await sayYes();
+@@ -174 +174 @@
+-    await press('Yes');
++    await sayYes();
+--- network/wifi.test.tsx
++++ network/wifi.test.tsx
+@@ -3 +3 @@
+-import { renderArea } from '../../core/testing.tsx';
++import { renderArea, sayYes } from '../../core/testing.tsx';
+@@ -29 +29 @@
+-    await press('Yes');
++    await sayYes();
+@@ -43 +43 @@
+-    await press('Yes');
++    await sayYes();
+@@ -48 +48 @@
+-    await press('Yes');
++    await sayYes();
+@@ -51 +51 @@
+-    await press('Yes');
++    await sayYes();
+@@ -62 +62 @@
+-    await press('Yes');
++    await sayYes();
+@@ -87 +87 @@
+-    await press('Yes');
++    await sayYes();
+@@ -93 +93 @@
+-    await press('Yes');
++    await sayYes();
+--- overview/overview.test.tsx
++++ overview/overview.test.tsx
+@@ -4 +4 @@
+-import { renderArea, renderApp } from '../../core/testing.tsx';
++import { askedText, renderApp, renderArea } from '../../core/testing.tsx';
+@@ -108 +108 @@
+-    expect(await screen.findByText(/Lock the screen of girni\? Somebody used it 3 min ago\./)).toBeTruthy();
++    expect(await askedText()).toMatch(/^Lock the screen of girni\? .*Somebody used it 3 min ago\./);
+--- system/logs.test.tsx
++++ system/logs.test.tsx
+@@ -3 +3 @@
+-import { holdToConfirm, renderArea, typePin } from '../../core/testing.tsx';
++import { askedText, holdToConfirm, renderArea, sayYes, typePin } from '../../core/testing.tsx';
+@@ -96 +96 @@
+-    await press('Yes');
++    await sayYes();
+@@ -106 +106 @@
+-    expect(await screen.findByText(`Stop cvat_server? ${why}`)).toBeTruthy();
++    expect(await askedText()).toBe(`Stop cvat_server on girni? Colleagues work on girni. ${why}`);
+--- system/power.test.tsx
++++ system/power.test.tsx
+@@ -3 +3 @@
+-import { holdToConfirm, renderArea, typePin } from '../../core/testing.tsx';
++import { askedText, holdToConfirm, renderArea, sayYes, typePin } from '../../core/testing.tsx';
+@@ -42,2 +42,2 @@
+-    expect(await screen.findByText(/of girni.*Somebody used it 3 min ago\./)).toBeTruthy();
+-    await press('Yes');
++    expect(await askedText()).toMatch(/of girni.*Somebody used it 3 min ago\./);
++    await sayYes();
+@@ -73 +73 @@
+-    await press('Yes');
++    await sayYes();
+--- system/processes.test.tsx
++++ system/processes.test.tsx
+@@ -3 +3 @@
+-import { holdToConfirm, renderArea, typePin } from '../../core/testing.tsx';
++import { askedText, holdToConfirm, renderArea, sayYes, typePin } from '../../core/testing.tsx';
+@@ -45 +45 @@
+-    await press('Yes');
++    await sayYes();
+@@ -53 +53 @@
+-    await press('Yes');
++    await sayYes();
+@@ -62 +62 @@
+-    expect(await screen.findByText(`End DOCKET-Flask_Application-5001 on girni? ${why}`)).toBeTruthy();
++    expect(await askedText()).toBe(`End DOCKET-Flask_Application-5001 on girni? Colleagues work on girni. ${why}`);
+@@ -80 +80 @@
+-    await press('Yes');
++    await sayYes();
+@@ -88 +88 @@
+-    await press('Yes');
++    await sayYes();
+@@ -113 +113 @@
+-    await press('Yes');
++    await sayYes();
+@@ -119 +119 @@
+-    await press('Yes');
++    await sayYes();
+--- system/scenes.mjs
++++ system/scenes.mjs
+@@ -2 +2 @@
+-import { hold } from '../../../scripts/scenes.mjs';
++import { held, hold } from '../../../scripts/scenes.mjs';
+@@ -26 +26 @@
+-  { name: 'power-restart', set: at('girni', 'power', [], { girni: { acts: { ...acts, 'power.impact': { running: [{ name: 'pm2-docketrun', why: 'Counting and uploads stop.' }, { name: 'DOCKET-Flask_Application-5001', why: why }], users: [{ user: 'docketrun', idle_s: 180 }] } } } }), do: async ({ page }) => { await tap('Restart')({ page }); await button(page, 'Hold to confirm').waitFor(); } },
++  { name: 'power-restart', set: at('girni', 'power', [], { girni: { acts: { ...acts, 'power.impact': { running: [{ name: 'pm2-docketrun', why: 'Counting and uploads stop.' }, { name: 'DOCKET-Flask_Application-5001', why: why }], users: [{ user: 'docketrun', idle_s: 180 }] } } } }), do: async ({ page }) => { await tap('Restart')({ page }); await held(page).waitFor(); } },
+--- system/services.test.tsx
++++ system/services.test.tsx
+@@ -3 +3 @@
+-import { holdToConfirm, renderArea, typePin } from '../../core/testing.tsx';
++import { askedText, holdToConfirm, renderArea, sayYes, typePin } from '../../core/testing.tsx';
+@@ -41 +41 @@
+-    expect(await screen.findByText('Restart NetworkManager.service? The connection drops for a few seconds.')).toBeTruthy();
++    expect(await askedText()).toBe('Restart NetworkManager.service on mercy? The connection drops for a few seconds.');
+@@ -52 +52 @@
+-    await press('Yes');
++    await sayYes();
+@@ -95 +95 @@
+-    await press('Yes');
++    await sayYes();
+--- system/updates.test.tsx
++++ system/updates.test.tsx
+@@ -3 +3 @@
+-import { holdToConfirm, renderArea, typePin } from '../../core/testing.tsx';
++import { holdToConfirm, renderArea, sayYes, typePin } from '../../core/testing.tsx';
+@@ -100 +100 @@
+-    await press('Yes');
++    await sayYes();
+@@ -111 +111 @@
+-    await press('Yes');
++    await sayYes();
+--- terminal/pane.test.tsx
++++ terminal/pane.test.tsx
+@@ -7,0 +8 @@
++import { askedText, sayYes } from '../../core/testing.tsx';
+@@ -81 +82 @@
+-    expect(await screen.findByText('Close build? What runs in it stops.')).toBeTruthy();
++    expect(await askedText()).toBe('Close build on mercy? What runs in it stops.');
+@@ -83 +84 @@
+-    fireEvent.click(screen.getByRole('button', { name: 'Yes' }));
++    await sayYes();
+25 files written

@@ -1,0 +1,103 @@
+/* What all three share: faces, the phone's own bars, the terminal and the editor as a structure. Colours come from d1.css, d2.css, d3.css. */
+@font-face { font-family: Hanken; src: url(../assets/fonts/hanken.woff2) format('woff2'); font-weight: 100 900; }
+@font-face { font-family: Figtree; src: url(../assets/fonts/figtree.woff2) format('woff2'); font-weight: 300 900; }
+@font-face { font-family: Mona; src: url(../assets/fonts/mona.woff2) format('woff2'); font-weight: 200 900; font-stretch: 75% 125%; }
+@font-face { font-family: 'Ubuntu Sans'; src: url(../assets/fonts/ubuntu-sans.woff2) format('woff2'); font-weight: 100 800; }
+@font-face { font-family: Commit; src: url(../assets/fonts/commit-400.woff2) format('woff2'); font-weight: 400; }
+@font-face { font-family: Commit; src: url(../assets/fonts/commit-500.woff2) format('woff2'); font-weight: 500; }
+@font-face { font-family: Commit; src: url(../assets/fonts/commit-700.woff2) format('woff2'); font-weight: 700; }
+@font-face { font-family: Ioskeley; src: url(../assets/fonts/ioskeley-400.woff2) format('woff2'); font-weight: 400; }
+@font-face { font-family: Ioskeley; src: url(../assets/fonts/ioskeley-500.woff2) format('woff2'); font-weight: 500; }
+@font-face { font-family: Ioskeley; src: url(../assets/fonts/ioskeley-700.woff2) format('woff2'); font-weight: 700; }
+@font-face { font-family: Iosevka; src: url(../assets/fonts/iosevka-400.woff2) format('woff2'); font-weight: 400; }
+@font-face { font-family: Iosevka; src: url(../assets/fonts/iosevka-500.woff2) format('woff2'); font-weight: 500; }
+@font-face { font-family: Iosevka; src: url(../assets/fonts/iosevka-700.woff2) format('woff2'); font-weight: 700; }
+/* The same face with a zero without a slash, for paths and columns of figures. */
+@font-face { font-family: IosevkaPlain; src: url(../assets/fonts/iosevka-400.woff2) format('woff2'); font-weight: 400; }
+@font-face { font-family: IosevkaPlain; src: url(../assets/fonts/iosevka-zero-400.woff2) format('woff2'); font-weight: 400; unicode-range: U+30; }
+@font-face { font-family: IosevkaPlain; src: url(../assets/fonts/iosevka-500.woff2) format('woff2'); font-weight: 500; }
+@font-face { font-family: IosevkaPlain; src: url(../assets/fonts/iosevka-zero-500.woff2) format('woff2'); font-weight: 500; unicode-range: U+30; }
+@font-face { font-family: IosevkaPlain; src: url(../assets/fonts/iosevka-700.woff2) format('woff2'); font-weight: 700; }
+@font-face { font-family: IosevkaPlain; src: url(../assets/fonts/iosevka-zero-700.woff2) format('woff2'); font-weight: 700; unicode-range: U+30; }
+/* Dots, ticks and arrows that Ioskeley and Iosevka draw two cells wide. */
+@font-face { font-family: Cells; src: url(../assets/fonts/cells.woff2) format('woff2'); unicode-range: U+25CF, U+2190-2193, U+2713, U+2717, U+2026; }
+@font-face { font-family: CellsNarrow; src: url(../assets/fonts/cells.woff2) format('woff2'); size-adjust: 83.33%; unicode-range: U+25CF, U+2190-2193, U+2713, U+2717, U+2026; }
+/* The signs of Claude Code that Commit Mono and Iosevka lack, set to the width of the face beside them. */
+@font-face { font-family: Signs; src: url(../assets/fonts/signs.woff2) format('woff2'); unicode-range: U+23BF, U+273B, U+273D, U+23F5, U+276F, U+23FA, U+25B8; }
+@font-face { font-family: SignsNarrow; src: url(../assets/fonts/signs.woff2) format('woff2'); size-adjust: 83.33%; unicode-range: U+23BF, U+273B, U+273D; }
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; overflow: hidden; }
+body { position: relative; font-size: 15px; line-height: 1.35; color: var(--ink); background: var(--base); -webkit-font-smoothing: antialiased; font-feature-settings: 'tnum'; }
+button, input { font: inherit; color: inherit; background: none; border: 0; text-align: inherit; }
+button { cursor: pointer; }
+ul, ol { list-style: none; }
+b, strong { font-weight: 600; }
+em, i { font-style: normal; }
+u { text-decoration: none; }
+.ic, .logo { display: block; flex: none; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.cut { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.grow { flex: 1; min-width: 0; }
+.amb { position: absolute; inset: 0; z-index: -1; overflow: hidden; }
+.amb::after { content: ''; position: absolute; inset: 0; background: url(../assets/grain.png) 0 0 / 128px; }
+
+/* mercy is a circle in sea, girni a rounded square in sand; always with the letter. */
+.sign { display: inline-grid; place-items: center; flex: none; width: var(--s); height: var(--s); font: 700 calc(var(--s) * .5)/1 var(--ui); letter-spacing: 0; }
+.sign.mercy { border-radius: 50%; background: var(--sea); color: var(--sea-ink); }
+.sign.girni { border-radius: calc(var(--s) * .26); background: var(--sand); color: var(--sand-ink); }
+
+.ib { display: grid; place-items: center; width: 44px; height: 44px; flex: none; }
+.meter { display: block; height: 3px; border-radius: 2px; background: var(--track); overflow: hidden; }
+.meter i { display: block; height: 100%; border-radius: 2px; background: var(--meter, var(--ink-2)); }
+.chart { display: block; width: 100%; height: 100%; overflow: visible; }
+.chart .line { fill: none; stroke: var(--line-ink, var(--ink-2)); stroke-width: 1.5; stroke-linejoin: round; }
+.chart .two { opacity: .45; }
+.chart .area { fill: var(--line-ink, var(--ink-2)); opacity: .1; }
+.tip { position: absolute; right: -2.5px; width: 5px; height: 5px; margin-top: -2.5px; border-radius: 50%; background: var(--line-ink, var(--ink)); }
+
+/* The phone's own parts. */
+.os-status { display: flex; justify-content: space-between; align-items: center; height: 36px; padding: 2px 24px 0; font: 600 14px/1 Hanken; flex: none; }
+.os-status span { display: flex; align-items: center; gap: 6px; }
+.os-status em { font-size: 12px; }
+.os-pill { height: 20px; flex: none; position: relative; }
+.os-pill::after { content: ''; position: absolute; left: 50%; bottom: 8px; width: 118px; height: 4px; margin-left: -59px; border-radius: 2px; background: var(--ink); opacity: .75; }
+.os-keys { height: 264px; padding: 6px 3px 0; background: var(--kb); color: var(--kb-ink); flex: none; position: relative; }
+.os-row { display: flex; gap: 5px; height: 44px; margin-bottom: 11px; padding: 0 2px; }
+.os-row.in { padding: 0 20px; }
+.os-row i { flex: 1; display: grid; place-items: center; border-radius: 6px; background: var(--kb-key); font: 400 21px/1 Hanken; }
+.os-row i.dk { flex: 1.5; background: var(--kb-dark); font-size: 15px; }
+.os-row i.sm { flex: 1; }
+.os-row i.sp { flex: 5; }
+.os-row i.go { flex: 1.5; background: var(--kb-go, var(--accent)); color: var(--on-accent); }
+.os-keys u { position: absolute; left: 50%; bottom: 8px; width: 118px; height: 4px; margin-left: -59px; border-radius: 2px; background: currentColor; opacity: .7; }
+
+/* Terminal and editor. */
+.term, .code { font-family: var(--mono); font-weight: var(--mono-weight, 400); font-variant-ligatures: none; font-feature-settings: 'calt' 0, 'liga' 0; letter-spacing: 0; white-space: pre; color: var(--t-ink); }
+/* Whole lines only: what does not fit goes off at the top, a short text stands at the top. */
+.lines { flex: none; height: round(down, 100%, 1lh); overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; }
+.lines > :last-child { margin-bottom: auto; }
+.tl { flex: none; white-space: pre-wrap; overflow-wrap: anywhere; min-height: 1lh; }
+.tl.num { padding-left: 10ch; text-indent: -10ch; }
+.tl.ask { background: var(--t-ask); }
+.tl.add { background: var(--t-add); }
+.tl.del { background: var(--t-del); }
+.tl .ln { color: var(--t-dim); }
+.tl.rule { background: linear-gradient(var(--t-rule), var(--t-rule)) center / 100% 1px no-repeat; }
+.cur { background: var(--t-cursor); }
+.tl .g { color: var(--t-green); } .tl .r { color: var(--t-red); } .tl .y { color: var(--t-yellow); } .tl .b { color: var(--t-blue); }
+.tl .m { color: var(--t-violet); } .tl .o { color: var(--t-orange); } .tl .d { color: var(--t-dim); } .tl .hi { color: var(--t-ink); }
+.k { color: var(--c-key); } .s { color: var(--c-str); } .n { color: var(--c-num); } .f { color: var(--c-fn); } .t { color: var(--c-type); } .c { color: var(--c-com); } .v { color: var(--c-const); }
+.tl span.c { color: var(--t-cyan); }
+.cl { display: flex; position: relative; min-height: 1lh; }
+.cl > i { flex: none; width: 4.4ch; padding-right: 1.6ch; text-align: right; color: var(--c-line); user-select: none; }
+.cl code { font: inherit; }
+.cl.cur { background: var(--c-row); }
+.cl.cur > i { color: var(--t-ink); }
+.cl.chg::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 2px; background: var(--t-green); }
+mark { background: var(--c-find); color: var(--t-ink); border-radius: 2px; }
+mark.at { background: var(--c-find-at); color: var(--c-find-ink); }
+
+.shot { display: block; width: 100%; height: 100%; object-fit: cover; }
+.ptr { position: absolute; width: 18px; height: 22px; filter: drop-shadow(0 1px 2px rgb(0 0 0 / .5)); }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }

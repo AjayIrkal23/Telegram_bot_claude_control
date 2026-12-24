@@ -1,0 +1,74 @@
+!! w-delete-light-phone 
+   overImage: ["b \"14:32\"","em \"5G\"","span.sign.girni \"G\"","b \"Gate_5\"","span.cut \"girni, NVR-Exports\"","b.cut.grow \"Cam_1\"","span \"14 items\"","em \"09:12\"","b.cut.grow \"Cam_2\"","span \"14 items\"","em \"09:12\"","b.cut.grow \"9AM - 10AM.mp4\"","span \"1.4 GB\"","em \"10:01\"","b.cut.grow \"10AM - 11AM.mp4\""]
+!! w-delete-phone 
+   overImage: ["b \"14:32\"","em \"5G\"","span.sign.girni \"G\"","b \"Gate_5\"","span.cut \"girni, NVR-Exports\"","b.cut.grow \"Cam_1\"","span \"14 items\"","em \"09:12\"","b.cut.grow \"Cam_2\"","span \"14 items\"","em \"09:12\"","b.cut.grow \"9AM - 10AM.mp4\"","span \"1.4 GB\"","em \"10:01\"","b.cut.grow \"10AM - 11AM.mp4\""]
+!! w-keep-light-phone 
+   overImage: ["b \"2 of 4 files on girni\"","span.hint \"4 min left\"","small.cut \"training-clip-014.mp4, 744 MB of 1.2 GB\"","button \"Overview\"","button \"Screen\"","button \"Terminal\"","button.on \"Files\"","button \"Settings\"","b.grow \"mercy is on Home 5G now\"","span.hint \"47 s\""]
+!! w-keep-phone 
+   overImage: ["b \"2 of 4 files on girni\"","span.hint \"4 min left\"","small.cut \"training-clip-014.mp4, 744 MB of 1.2 GB\"","button \"Overview\"","button \"Screen\"","button \"Terminal\"","button.on \"Files\"","button \"Settings\"","b.grow \"mercy is on Home 5G now\"","span.hint \"47 s\"","button.btn \"Go back\""]
+!! w-off-light-phone 
+   overImage: ["b \"14:32\"","em \"5G\"","span.open.over \"Screen\"","b \"mercy\"","p \"Home desktop\"","span.open.over \"Screen\"","span.sign.girni \"G\"","b \"girni\"","p \"Office server\"","h2 \"Needs you\"","b.needs.grow \"Disk almost full\"","span.hint \"girni, 9 GB left\"","b.grow \"147 updates\"","span.hint \"mercy, 18 for security\"","h2 \"Load mercy\""] 
+   wrapped: ["button.pic \"Screen\"","button.pic \"Screen\""]
+!! w-off-phone 
+   overImage: ["b \"14:32\"","em \"5G\"","span.open.over \"Screen\"","b \"mercy\"","p \"Home desktop\"","button.btn \"Terminal\"","button.btn \"Files\"","span.open.over \"Screen\"","span.sign.girni \"G\"","b \"girni\"","p \"Office server\"","button.btn \"Terminal\"","button.btn \"Files\"","h2 \"Needs you\"","b.needs.grow \"Disk almost full\""] 
+   wrapped: ["button.pic \"Screen\"","button.pic \"Screen\""]
+!! w-restart-light-phone 
+   overImage: ["b \"14:32\"","em \"5G\"","span.open.over \"Screen\"","b \"mercy\"","p \"Home desktop\"","span.open.over \"Screen\"","span.sign.girni \"G\"","b \"girni\"","p \"Office server\"","h2 \"Needs you\"","b.needs.grow \"Disk almost full\"","span.hint \"girni, 9 GB left\"","b.grow \"147 updates\"","span.hint \"mercy, 18 for security\"","h2 \"Load mercy\""] 
+   wrapped: ["button.pic \"Screen\"","button.pic \"Screen\"","button.hold \"Hold to restart girni\""]
+!! w-restart-mercy-light-phone 
+   overImage: ["b \"14:32\"","em \"5G\"","span.open.over \"Screen\"","b \"mercy\"","p \"Home desktop\"","span.open.over \"Screen\"","span.sign.girni \"G\"","b \"girni\"","p \"Office server\"","h2 \"Needs you\"","b.needs.grow \"Disk almost full\"","span.hint \"girni, 9 GB left\"","b.grow \"147 updates\"","span.hint \"mercy, 18 for security\"","h2 \"Load mercy\""] 
+   wrapped: ["button.pic \"Screen\"","button.pic \"Screen\"","button.hold \"Hold to restart mercy\""]
+!! w-restart-mercy-phone 
+   overImage: ["b \"14:32\"","em \"5G\"","span.open.over \"Screen\"","b \"mercy\"","p \"Home desktop\"","button.btn \"Terminal\"","button.btn \"Files\"","span.open.over \"Screen\"","span.sign.girni \"G\"","b \"girni\"","p \"Office server\"","button.btn \"Terminal\"","button.btn \"Files\"","h2 \"Needs you\"","b.needs.grow \"Disk almost full\""] 
+   wrapped: ["button.pic \"Screen\"","button.pic \"Screen\"","button.hold \"Hold to restart mercy\""]
+!! w-restart-phone 
+   overImage: ["b \"14:32\"","em \"5G\"","span.open.over \"Screen\"","b \"mercy\"","p \"Home desktop\"","button.btn \"Terminal\"","button.btn \"Files\"","span.open.over \"Screen\"","span.sign.girni \"G\"","b \"girni\"","p \"Office server\"","button.btn \"Terminal\"","button.btn \"Files\"","h2 \"Needs you\"","b.needs.grow \"Disk almost full\""] 
+   wrapped: ["button.pic \"Screen\"","button.pic \"Screen\"","button.hold \"Hold to restart girni\""]
+!! w-root-ask-light-phone 
+   overImage: ["b \"14:32\"","em \"5G\"","span.sign.girni \"G\"","b \"Gate_5\"","span.cut \"girni, NVR-Exports\"","b.cut.grow \"Cam_1\"","span \"14 items\"","em \"09:12\"","b.cut.grow \"Cam_2\"","span \"14 items\"","em \"09:12\"","b.cut.grow \"9AM - 10AM.mp4\"","span \"1.4 GB\"","em \"10:01\"","b.cut.grow \"10AM - 11AM.mp4\""]
+!! w-root-ask-phone 
+   overImage: ["b \"14:32\"","em \"5G\"","span.sign.girni \"G\"","b \"Gate_5\"","span.cut \"girni, NVR-Exports\"","b.cut.grow \"Cam_1\"","span \"14 items\"","em \"09:12\"","b.cut.grow \"Cam_2\"","span \"14 items\"","em \"09:12\"","b.cut.grow \"9AM - 10AM.mp4\"","span \"1.4 GB\"","em \"10:01\"","b.cut.grow \"10AM - 11AM.mp4\""]
+!! w-unlock-light-phone 
+   overImage: ["b \"14:32\"","em \"5G\"","span.open.over \"Screen\"","b \"mercy\"","p \"Home desktop\"","span.open.over \"Screen\"","span.sign.girni \"G\"","b \"girni\"","p \"Office server\"","h2 \"Needs you\"","b.needs.grow \"Disk almost full\"","span.hint \"girni, 9 GB left\"","b.grow \"147 updates\"","span.hint \"mercy, 18 for security\"","h2 \"Load mercy\""] 
+   wrapped: ["button.pic \"Screen\"","button.pic \"Screen\""]
+!! w-unlock-phone 
+   overImage: ["b \"14:32\"","em \"5G\"","span.open.over \"Screen\"","b \"mercy\"","p \"Home desktop\"","button.btn \"Terminal\"","button.btn \"Files\"","span.open.over \"Screen\"","span.sign.girni \"G\"","b \"girni\"","p \"Office server\"","button.btn \"Terminal\"","button.btn \"Files\"","h2 \"Needs you\"","b.needs.grow \"Disk almost full\""] 
+   wrapped: ["button.pic \"Screen\"","button.pic \"Screen\""]
+!! w-delete-light-phone 360 
+   overImage: ["b \"14:32\"","em \"5G\"","span.sign.girni \"G\"","b \"Gate_5\"","span.cut \"girni, NVR-Exports\"","b.cut.grow \"Cam_1\"","span \"14 items\"","em \"09:12\"","b.cut.grow \"Cam_2\"","span \"14 items\"","em \"09:12\"","b.cut.grow \"9AM - 10AM.mp4\"","span \"1.4 GB\"","em \"10:01\"","b.cut.grow \"10AM - 11AM.mp4\""]
+!! w-delete-phone 360 
+   overImage: ["b \"14:32\"","em \"5G\"","span.sign.girni \"G\"","b \"Gate_5\"","span.cut \"girni, NVR-Exports\"","b.cut.grow \"Cam_1\"","span \"14 items\"","em \"09:12\"","b.cut.grow \"Cam_2\"","span \"14 items\"","em \"09:12\"","b.cut.grow \"9AM - 10AM.mp4\"","span \"1.4 GB\"","em \"10:01\"","b.cut.grow \"10AM - 11AM.mp4\""]
+!! w-keep-light-phone 360 
+   overImage: ["b \"2 of 4 files on girni\"","span.hint \"4 min left\"","small.cut \"training-clip-014.mp4, 744 MB of 1.2 GB\"","button \"Overview\"","button \"Screen\"","button \"Terminal\"","button.on \"Files\"","button \"Settings\"","b.grow \"mercy is on Home 5G now\"","span.hint \"47 s\""]
+!! w-keep-phone 360 
+   overImage: ["b \"2 of 4 files on girni\"","span.hint \"4 min left\"","small.cut \"training-clip-014.mp4, 744 MB of 1.2 GB\"","button \"Overview\"","button \"Screen\"","button \"Terminal\"","button.on \"Files\"","button \"Settings\"","b.grow \"mercy is on Home 5G now\"","span.hint \"47 s\"","button.btn \"Go back\""]
+!! w-off-light-phone 360 
+   overImage: ["b \"14:32\"","em \"5G\"","span.open.over \"Screen\"","b \"mercy\"","p \"Home desktop\"","span.open.over \"Screen\"","span.sign.girni \"G\"","b \"girni\"","p \"Office server\"","h2 \"Needs you\"","b.needs.grow \"Disk almost full\"","span.hint \"girni, 9 GB left\"","b.grow \"147 updates\"","span.hint \"mercy, 18 for security\"","h2 \"Load mercy\""] 
+   wrapped: ["button.pic \"Screen\"","button.pic \"Screen\""]
+!! w-off-phone 360 
+   overImage: ["b \"14:32\"","em \"5G\"","span.open.over \"Screen\"","b \"mercy\"","p \"Home desktop\"","button.btn \"Terminal\"","button.btn \"Files\"","span.open.over \"Screen\"","span.sign.girni \"G\"","b \"girni\"","p \"Office server\"","button.btn \"Terminal\"","button.btn \"Files\"","h2 \"Needs you\"","b.needs.grow \"Disk almost full\""] 
+   wrapped: ["button.pic \"Screen\"","button.pic \"Screen\""]
+!! w-restart-light-phone 360 
+   overImage: ["b \"14:32\"","em \"5G\"","span.open.over \"Screen\"","b \"mercy\"","p \"Home desktop\"","span.open.over \"Screen\"","span.sign.girni \"G\"","b \"girni\"","p \"Office server\"","h2 \"Needs you\"","b.needs.grow \"Disk almost full\"","span.hint \"girni, 9 GB left\"","b.grow \"147 updates\"","span.hint \"mercy, 18 for security\"","h2 \"Load mercy\""] 
+   wrapped: ["button.pic \"Screen\"","button.pic \"Screen\"","button.hold \"Hold to restart girni\""]
+!! w-restart-mercy-light-phone 360 
+   overImage: ["b \"14:32\"","em \"5G\"","span.open.over \"Screen\"","b \"mercy\"","p \"Home desktop\"","span.open.over \"Screen\"","span.sign.girni \"G\"","b \"girni\"","p \"Office server\"","h2 \"Needs you\"","b.needs.grow \"Disk almost full\"","span.hint \"girni, 9 GB left\"","b.grow \"147 updates\"","span.hint \"mercy, 18 for security\"","h2 \"Load mercy\""] 
+   wrapped: ["button.pic \"Screen\"","button.pic \"Screen\"","button.hold \"Hold to restart mercy\""]
+!! w-restart-mercy-phone 360 
+   overImage: ["b \"14:32\"","em \"5G\"","span.open.over \"Screen\"","b \"mercy\"","p \"Home desktop\"","button.btn \"Terminal\"","button.btn \"Files\"","span.open.over \"Screen\"","span.sign.girni \"G\"","b \"girni\"","p \"Office server\"","button.btn \"Terminal\"","button.btn \"Files\"","h2 \"Needs you\"","b.needs.grow \"Disk almost full\""] 
+   wrapped: ["button.pic \"Screen\"","button.pic \"Screen\"","button.hold \"Hold to restart mercy\""]
+!! w-restart-phone 360 
+   overImage: ["b \"14:32\"","em \"5G\"","span.open.over \"Screen\"","b \"mercy\"","p \"Home desktop\"","button.btn \"Terminal\"","button.btn \"Files\"","span.open.over \"Screen\"","span.sign.girni \"G\"","b \"girni\"","p \"Office server\"","button.btn \"Terminal\"","button.btn \"Files\"","h2 \"Needs you\"","b.needs.grow \"Disk almost full\""] 
+   wrapped: ["button.pic \"Screen\"","button.pic \"Screen\"","button.hold \"Hold to restart girni\""]
+!! w-root-ask-light-phone 360 
+   overImage: ["b \"14:32\"","em \"5G\"","span.sign.girni \"G\"","b \"Gate_5\"","span.cut \"girni, NVR-Exports\"","b.cut.grow \"Cam_1\"","span \"14 items\"","em \"09:12\"","b.cut.grow \"Cam_2\"","span \"14 items\"","em \"09:12\"","b.cut.grow \"9AM - 10AM.mp4\"","span \"1.4 GB\"","em \"10:01\"","b.cut.grow \"10AM - 11AM.mp4\""]
+!! w-root-ask-phone 360 
+   overImage: ["b \"14:32\"","em \"5G\"","span.sign.girni \"G\"","b \"Gate_5\"","span.cut \"girni, NVR-Exports\"","b.cut.grow \"Cam_1\"","span \"14 items\"","em \"09:12\"","b.cut.grow \"Cam_2\"","span \"14 items\"","em \"09:12\"","b.cut.grow \"9AM - 10AM.mp4\"","span \"1.4 GB\"","em \"10:01\"","b.cut.grow \"10AM - 11AM.mp4\""]
+!! w-unlock-light-phone 360 
+   overImage: ["b \"14:32\"","em \"5G\"","span.open.over \"Screen\"","b \"mercy\"","p \"Home desktop\"","span.open.over \"Screen\"","span.sign.girni \"G\"","b \"girni\"","p \"Office server\"","h2 \"Needs you\"","b.needs.grow \"Disk almost full\"","span.hint \"girni, 9 GB left\"","b.grow \"147 updates\"","span.hint \"mercy, 18 for security\"","h2 \"Load mercy\""] 
+   wrapped: ["button.pic \"Screen\"","button.pic \"Screen\""]
+!! w-unlock-phone 360 
+   overImage: ["b \"14:32\"","em \"5G\"","span.open.over \"Screen\"","b \"mercy\"","p \"Home desktop\"","button.btn \"Terminal\"","button.btn \"Files\"","span.open.over \"Screen\"","span.sign.girni \"G\"","b \"girni\"","p \"Office server\"","button.btn \"Terminal\"","button.btn \"Files\"","h2 \"Needs you\"","b.needs.grow \"Disk almost full\""] 
+   wrapped: ["button.pic \"Screen\"","button.pic \"Screen\""]
+ok directions
+END

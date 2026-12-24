@@ -1,0 +1,16 @@
+desktop/notifications
+   could not be looked at: Error: page.waitForTimeout: Target page, context or browser has been closed   [computer]
+node:internal/modules/run_main:107
+    triggerUncaughtException(
+    ^
+
+browser.newContext: Target page, context or browser has been closed
+    at async stage (/home/mercy/.cache/bot-next/vpc/web/scripts/stage.mjs:58:19)
+    at async look (/home/mercy/.cache/bot-next/vpc/web/scripts/fit.mjs:74:15)
+    at async file:///home/mercy/.cache/bot-next/vpc/web/scripts/built.mjs:29:110
+    at async withBuild (/home/mercy/.cache/bot-next/vpc/web/scripts/built.mjs:20:5)
+    at async file:///home/mercy/.cache/bot-next/vpc/web/scripts/fit.mjs:96:1 {
+  log: []
+}
+
+Node.js v24.18.0

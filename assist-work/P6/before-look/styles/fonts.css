@@ -1,0 +1,15 @@
+@import '@fontsource-variable/atkinson-hyperlegible-next/wght.css';
+@import '@fontsource-variable/atkinson-hyperlegible-mono/wght.css';
+@import '@fontsource/cascadia-mono/latin-400.css';
+@import '@fontsource/cascadia-mono/latin-700.css';
+
+/* His wish: the zero without a slash, but for the terminal and paths, which have fonts of their own. The text font has no other zero and no
+   feature for it, so one character comes from a file made by scripts/zero.py. This rule stands after the font, so it wins. */
+@font-face {
+  font-family: 'Atkinson Hyperlegible Next Variable';
+  font-weight: 200 800;
+  font-style: normal;
+  font-display: swap;
+  src: url('./fonts/zero.woff2') format('woff2-variations');
+  unicode-range: U+30;
+}

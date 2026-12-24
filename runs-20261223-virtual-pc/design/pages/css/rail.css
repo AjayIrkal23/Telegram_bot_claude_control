@@ -1,0 +1,18 @@
+/* The sidebar as a rail of icons: from 600 to 959 px on every page, and also wider for the live screen and the terminal, which need
+   the room. The page decides with the media attribute of its link. */
+.app { grid-template-columns: 72px minmax(0, 1fr); }
+.sidebar { align-items: center; padding: 16px 8px 12px; }
+.brand { padding: 0 0 12px; }
+.brand span, .find kbd, .line h2 small { display: none; }
+.sidebar button { flex: none; justify-content: center; gap: 0; width: 44px; height: 44px; padding: 0; font-size: 0; }
+.line h2 { gap: 0; justify-content: center; padding: 0; font-size: 0; }
+.line .mark { font-size: 16px; }
+.line li { padding: 0; }
+.line li::before, .line ul::before { display: none; }
+.foot { display: block; }
+
+@media (max-height: 960px) {
+  .sidebar { padding-block: 12px 8px; }
+  .sidebar button { height: 36px; }
+  .line { margin-top: 10px; }
+}

@@ -1,0 +1,767 @@
+
+ RUN  v5.1.2 /home/mercy/.cache/bot-next/vpc/web
+
+ ❯ src/areas/files/transfers/out.test.tsx (8 tests | 1 failed) 1136ms
+   × sends files to the chat after a question, and no folder 125ms
+ ❯ src/areas/files/places.test.tsx (8 tests | 1 failed) 2196ms
+   ❯ the trash (3)
+     × says of girni that its trash does not last 94ms
+ ❯ src/areas/network/traffic.test.tsx (18 tests | 1 failed) 3543ms
+   ❯ the page Speed test (6)
+     × asks on a PC that others use, with the amount 1055ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/areas/files/places.test.tsx > the trash > says of girni that its trash does not last
+AssertionError: expected 'Move report.pdf to the trash of girni…' to be 'Move report.pdf to the trash of girni…' // Object.is equality
+
+Expected: "Move report.pdf to the trash of girni?Colleagues work on girni. girni empties the trash every 10 minutes."
+Received: "Move report.pdf to the trash of girni? Colleagues work on girni. girni empties the trash every 10 minutes."
+
+ ❯ src/areas/files/places.test.tsx:110:31
+    108|     fireEvent.click(await screen.findByRole('checkbox', { name: 'Selec…
+    109|     await settle(async () => { fireEvent.click(within(screen.getByRole…
+    110|     expect(await askedText()).toBe('Move report.pdf to the trash of gi…
+       |                               ^
+    111|   });
+    112| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+ FAIL  src/areas/network/traffic.test.tsx > the page Speed test > asks on a PC that others use, with the amount
+TestingLibraryElementError: Unable to find an element with the text: /uses about 160 MB and fills the line of girni/. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mdata-pc[39m=[32m"girni"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"screen"[39m
+      [36m>[39m
+        [36m<header[39m
+          [33mclass[39m=[32m"line"[39m
+          [33mdata-titled[39m=[32m"true"[39m
+        [36m>[39m
+          [36m<span[39m
+            [33maria-hidden[39m=[32m"true"[39m
+            [33mclass[39m=[32m"badge"[39m
+            [33mdata-shape[39m=[32m"square"[39m
+            [33mstyle[39m=[32m"--size: 24px;"[39m
+          [36m>[39m
+            [0mG[0m
+          [36m</span>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"names"[39m
+          [36m>[39m
+            [36m<h1[39m
+              [33mdata-cut[39m=[32m"true"[39m
+            [36m>[39m
+              [0mSpeed test[0m
+            [36m</h1>[39m
+            [36m<p>[39m
+              [0mgirni[0m
+            [36m</p>[39m
+          [36m</div>[39m
+        [36m</header>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"scroll"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"content"[39m
+          [36m>[39m
+            [36m<section[39m
+              [33mclass[39m=[32m"section"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mdata-card[39m=[32m"true"[39m
+              [36m>[39m
+                [36m<div[39m
+                  [33maria-live[39m=[32m"polite"[39m
+                  [33mclass[39m=[32m"gauge"[39m
+                [36m>[39m
+                  [36m<button[39m
+                    [33maria-busy[39m=[32m"true"[39m
+                    [33mclass[39m=[32m"button "[39m
+                    [33mdata-kind[39m=[32m"primary"[39m
+                    [33mtype[39m=[32m"button"[39m
+                  [36m>[39m
+                    [36m<span[39m
+                      [33maria-hidden[39m=[32m"true"[39m
+                      [33mclass[39m=[32m"ring"[39m
+                    [36m/>[39m
+                    [36m<span[39m
+                      [33mclass[39m=[32m"text"[39m
+                    [36m>[39m
+                      [0mRun[0m
+                    [36m</span>[39m
+                  [36m</button>[39m
+                [36m</div>[39m
+              [36m</div>[39m
+              [36m<p[39m
+                [33mclass[39m=[32m"note"[39m
+              [36m>[39m
+                [0mA test uses about 160 MB.[0m
+              [36m</p>[39m
+            [36m</section>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"block"[39m
+            [36m>[39m
+              [36m<section[39m
+                [33maria-labelledby[39m=[32m"_r_t_"[39m
+                [33mclass[39m=[32m"section"[39m
+              [36m>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"heading"[39m
+                [36m>[39m
+                  [36m<h2[39m
+                    [33mid[39m=[32m"_r_t_"[39m
+                  [36m>[39m
+                    [0mResult of 15 Jan 2027, 13:30[0m
+                  [36m</h2>[39m
+                [36m</div>[39m
+                [36m<div[39m
+                  [33mdata-card[39m=[32m"true"[39m
+                [36m>[39m
+                  [36m<div[39m
+                    [33mclass[39m=[32m"row"[39m
+                  [36m>[39m
+                    [36m<div[39m
+                      [33mclass[39m=[32m"main"[39m
+                    [36m>[39m
+                      [36m<span[39m
+                        [33mclass[39m=[32m"texts"[39m
+                      [36m>[39m
+                        [36m<span[39m
+                          [33mclass[39m=[32m"title"[39m
+                        [36m>[39m
+                          [0mDownload[0m
+                        [36m</span>[39m
+                      [36m</span>[39m
+                      [36m<span[39m
+                        [33mclass[39m=[32m"value"[39m
+                        [33mdata-cut[39m=[32m"true"[39m
+                      [36m>[39m
+                        [0m72.4 Mbit/s[0m
+                      [36m</span>[39m
+                    [36m</div>[39m
+                  [36m</div>[39m
+                  [36m<div[39m
+                    [33mclass[39m=[32m"row"[39m
+                  [36m>[39m
+                    [36m<div[39m
+                      [33mclass[39m=[32m"main"[39m
+                    [36m>[39m
+                      [36m<span[39m
+                        [33mclass[39m=[32m"texts"[39m
+                      [36m>[39m
+                        [36m<span[39m
+                          [33mclass[39m=[32m"title"[39m
+                        [36m>[39m
+                          [0mUpload[0m
+                        [36m</span>[39m
+                      [36m</span>[39m
+                      [36m<span[39m
+                        [33mclass[39m=[32m"value"[39m
+                        [33mdata-cut[39m=[32m"true"[39m
+                      [36m>[39m
+                        [0m50 Mbit/s[0m
+                      [36m</span>[39m
+                    [36m</div>[39m
+                  [36m</div>[39m
+                  [36m<div[39m
+                    [33mclass[39m=[32m"row"[39m
+                  [36m>[39m
+                    [36m<div[39m
+                      [33mclass[39m=[32m"main"[39m
+                    [36m>[39m
+                      [36m<span[39m
+                        [33mclass[39m=[32m"texts"[39m
+                      [36m>[39m
+                        [36m<span[39m
+                          [33mclass[39m=[32m"title"[39m
+                        [36m>[39m
+                          [0mDelay[0m
+                        [36m</span>[39m
+                        [36m<span[39m
+                          [33mclass[39m=[32m"sub"[39m
+                        [36m>[39m
+                          [0mjitter 1.2 ms, 0 % lost[0m
+                        [36m</span>[39m
+                      [36m</span>[39m
+                      [36m<span[39m
+                        [33mclass[39m=[32m"value"[39m
+                        [33mdata-cut[39m=[32m"true"[39m
+                      [36m>[39m
+                        [0m19.4 ms[0m
+                      [36m</span>[39m
+                    [36m</div>[39m
+                  [36m</div>[39m
+                  [36m<div[39m
+                    [33mclass[39m=[32m"row"[39m
+                  [36m>[39m
+                    [36m<div[39m
+                      [33mclass[39m=[32m"main"[39m
+                    [36m>[39m
+                      [36m<span[39m
+                        [33mclass[39m=[32m"texts"[39m
+                      [36m>[39m
+                        [36m<span[39m
+                          [33mclass[39m=[32m"title"[39m
+                        [36m>[39m
+                          [0mDelay while loaded[0m
+                        [36m</span>[39m
+                        [36m<span[39m
+                          [33mclass[39m=[32m"sub"[39m
+                        [36m>[39m
+                          [0mdownload 80 ms, upload —[0m
+                        [36m</span>[39m
+                      [36m</span>[39m
+                      [36m<span[39m
+                        [33mclass[39m=[32m"value"[39m
+                        [33mdata-cut[39m=[32m"true"[39m
+                      [36m>[39m
+                        [0m80 ms[0m
+                      [36m</span>[39m
+                    [36m</div>[39m
+                  [36m</div>[39m
+                  [36m<div[39m
+                    [33mclass[39m=[32m"row"[39m
+                  [36m>[39m
+                    [36m<div[39m
+                      [33mclass[39m=[32m"main"[39m
+                    [36m>[39m
+                      [36m<span[39m
+                        [33mclass[39m=[32m"texts"[39m
+                      [36m>[39m
+                        [36m<span[39m
+                          [33mclass[39m=[32m"title"[39m
+                        [36m>[39m
+                          [0mLink[0m
+                        [36m</span>[39m
+                        [36m<span[39m
+                          [33mclass[39m=[32m"sub"[39m
+                        [36m>[39m
+                          [0mWi-Fi 2.4 GHz, 130 Mbit/s[0m
+                        [36m</span>[39m
+                      [36m</span>[39m
+                    [36m</div>[39m
+                  [36m</div>[39m
+                  [36m<div[39m
+                    [33mclass[39m=[32m"row"[39m
+                  [36m>[39m
+                    [36m<div[39m
+                      [33mclass[39m=[32m"main"[39m
+                    [36m>[39m
+                      [36m<span[39m
+                        [33mclass[39m=[32m"texts"[39m
+                      [36m>[39m
+                        [36m<span[39m
+                          [33mclass[39m=[32m"title"[39m
+                        [36m>[39m
+                          [0mData used[0m
+                        [36m</span>[39m
+                        [36m<span[39m
+                          [33mclass[39m=[32m"sub"[39m
+                        [36m>[39m
+                          [0m86 MB down, 67 MB up; server in MAA[0m
+                        [36m</span>[39m
+                      [36m</span>[39m
+                    [36m</div>[39m
+                  [36m</div>[39m
+                [36m</div>[39m
+                [36m<p[39m
+                  [33mclass[39m=[32m"note"[39m
+                [36m>[39m
+                  [0mMeasured at girni. Other devices on the same line take their share too.[0m
+                [36m</p>[39m
+              [36m</section>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+    [36m<div[39m
+      [33maria-live[39m=[32m"polite"[39m
+      [33mclass[39m=[32m"toasts"[39m
+      [33mpopover[39m=[32m"manual"[39m
+      [33mrole[39m=[32m"status"[39m
+    [36m/>[39m
+  [36m</div>[39m
+  [36m<dialog[39m
+    [33maria-labelledby[39m=[32m"_r_u_"[39m
+    [33mclass[39m=[32m"dialog"[39m
+    [33mopen[39m=[32m""[39m
+    [33mtabindex[39m=[32m"-1"[39m
+  [36m>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"panel"[39m
+      [33mdata-pc[39m=[32m"girni"[39m
+    [36m>[39m
+      [36m<header[39m
+        [33mclass[39m=[32m"head"[39m
+      [36m>[39m
+        [36m<span[39m
+          [33maria-hidden[39m=[32m"true"[39m
+          [33mclass[39m=[32m"badge"[39m
+          [33mdata-shape[39m=[32m"square"[39m
+          [33mstyle[39m=[32m"--size: 32px;"[39m
+        [36m>[39m
+          [0mG[0m
+        [36m</span>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"heads"[39m
+        [36m>[39m
+          [36m<h2[39m
+            [33mid[39m=[32m"_r_u_"[39m
+          [36m>[39m
+            [0mRun a speed test on girni?[0m
+          [36m</h2>[39m
+        [36m</div>[39m
+        [36m<span[39m
+          [33mclass[39m=[32m"picture"[39m
+          [33mdata-pic[39m=[32m"home"[39m
+          [33mdata-small[39m=[32m"true"[39m
+        [36m>[39m
+          [36m<span[39m
+            [33maria-hidden[39m=[32m"true"[39m
+            [33mclass[39m=[32m"badge"[39m
+            [33mdata-shape[39m=[32m"square"[39m
+            [33mstyle[39m=[32m"--size: 20px;"[39m
+          [36m>[39m
+            [0mG[0m
+          [36m</span>[39m
+        [36m</span>[39m
+      [36m</header>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"body"[39m
+      [36m>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"text"[39m
+        [36m>[39m
+          [0mColleagues work on girni. It uses about 160 MB and fills the line for 20 s.[0m
+        [36m</p>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"answers"[39m
+        [36m>[39m
+          [36m<button[39m
+            [33mclass[39m=[32m"button "[39m
+            [33mdata-kind[39m=[32m"primary"[39m
+            [33mdata-wide[39m=[32m"true"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"text"[39m
+            [36m>[39m
+              [36m<span[39m
+                [33mdata-answer[39m=[32m"true"[39m
+              [36m>[39m
+                [0mRun a speed test on girni[0m
+              [36m</span>[39m
+            [36m</span>[39m
+          [36m</button>[39m
+          [36m<button[39m
+            [33mclass[39m=[32m"button "[39m
+            [33mdata-autofocus[39m=[32m"true"[39m
+            [33mdata-kind[39m=[32m"soft"[39m
+            [33mdata-wide[39m=[32m"true"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"text"[39m
+            [36m>[39m
+              [0mCancel[0m
+            [36m</span>[39m
+          [36m</button>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</dialog>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mdata-pc[39m=[32m"girni"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"screen"[39m
+      [36m>[39m
+        [36m<header[39m
+          [33mclass[39m=[32m"line"[39m
+          [33mdata-titled[39m=[32m"true"[39m
+        [36m>[39m
+          [36m<span[39m
+            [33maria-hidden[39m=[32m"true"[39m
+            [33mclass[39m=[32m"badge"[39m
+            [33mdata-shape[39m=[32m"square"[39m
+            [33mstyle[39m=[32m"--size: 24px;"[39m
+          [36m>[39m
+            [0mG[0m
+          [36m</span>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"names"[39m
+          [36m>[39m
+            [36m<h1[39m
+              [33mdata-cut[39m=[32m"true"[39m
+            [36m>[39m
+              [0mSpeed test[0m
+            [36m</h1>[39m
+            [36m<p>[39m
+              [0mgirni[0m
+            [36m</p>[39m
+          [36m</div>[39m
+        [36m</header>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"scroll"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"content"[39m
+          [36m>[39m
+            [36m<section[39m
+              [33mclass[39m=[32m"section"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mdata-card[39m=[32m"true"[39m
+              [36m>[39m
+                [36m<div[39m
+                  [33maria-live[39m=[32m"polite"[39m
+                  [33mclass[39m=[32m"gauge"[39m
+                [36m>[39m
+                  [36m<button[39m
+                    [33maria-busy[39m=[32m"true"[39m
+                    [33mclass[39m=[32m"button "[39m
+                    [33mdata-kind[39m=[32m"primary"[39m
+                    [33mtype[39m=[32m"button"[39m
+                  [36m>[39m
+                    [36m<span[39m
+                      [33maria-hidden[39m=[32m"true"[39m
+                      [33mclass[39m=[32m"ring"[39m
+                    [36m/>[39m
+                    [36m<span[39m
+                      [33mclass[39m=[32m"text"[39m
+                    [36m>[39m
+                      [0mRun[0m
+                    [36m</span>[39m
+                  [36m</button>[39m
+                [36m</div>[39m
+              [36m</div>[39m
+              [36m<p[39m
+                [33mclass[39m=[32m"note"[39m
+              [36m>[39m
+                [0mA test uses about 160 MB.[0m
+              [36m</p>[39m
+            [36m</section>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"block"[39m
+            [36m>[39m
+              [36m<section[39m
+                [33maria-labelledby[39m=[32m"_r_t_"[39m
+                [33mclass[39m=[32m"section"[39m
+              [36m>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"heading"[39m
+                [36m>[39m
+                  [36m<h2[39m
+                    [33mid[39m=[32m"_r_t_"[39m
+                  [36m>[39m
+                    [0mResult of 15 Jan 2027, 13:30[0m
+                  [36m</h2>[39m
+                [36m</div>[39m
+                [36m<div[39m
+                  [33mdata-card[39m=[32m"true"[39m
+                [36m>[39m
+                  [36m<div[39m
+                    [33mclass[39m=[32m"row"[39m
+                  [36m>[39m
+                    [36m<div[39m
+                      [33mclass[39m=[32m"main"[39m
+                    [36m>[39m
+                      [36m<span[39m
+                        [33mclass[39m=[32m"texts"[39m
+                      [36m>[39m
+                        [36m<span[39m
+                          [33mclass[39m=[32m"title"[39m
+                        [36m>[39m
+                          [0mDownload[0m
+                        [36m</span>[39m
+                      [36m</span>[39m
+                      [36m<span[39m
+                        [33mclass[39m=[32m"value"[39m
+                        [33mdata-cut[39m=[32m"true"[39m
+                      [36m>[39m
+                        [0m72.4 Mbit/s[0m
+                      [36m</span>[39m
+                    [36m</div>[39m
+                  [36m</div>[39m
+                  [36m<div[39m
+                    [33mclass[39m=[32m"row"[39m
+                  [36m>[39m
+                    [36m<div[39m
+                      [33mclass[39m=[32m"main"[39m
+                    [36m>[39m
+                      [36m<span[39m
+                        [33mclass[39m=[32m"texts"[39m
+                      [36m>[39m
+                        [36m<span[39m
+                          [33mclass[39m=[32m"title"[39m
+                        [36m>[39m
+                          [0mUpload[0m
+                        [36m</span>[39m
+                      [36m</span>[39m
+                      [36m<span[39m
+                        [33mclass[39m=[32m"value"[39m
+                        [33mdata-cut[39m=[32m"true"[39m
+                      [36m>[39m
+                        [0m50 Mbit/s[0m
+                      [36m</span>[39m
+                    [36m</div>[39m
+                  [36m</div>[39m
+                  [36m<div[39m
+                    [33mclass[39m=[32m"row"[39m
+                  [36m>[39m
+                    [36m<div[39m
+                      [33mclass[39m=[32m"main"[39m
+                    [36m>[39m
+                      [36m<span[39m
+                        [33mclass[39m=[32m"texts"[39m
+                      [36m>[39m
+                        [36m<span[39m
+                          [33mclass[39m=[32m"title"[39m
+                        [36m>[39m
+                          [0mDelay[0m
+                        [36m</span>[39m
+                        [36m<span[39m
+                          [33mclass[39m=[32m"sub"[39m
+                        [36m>[39m
+                          [0mjitter 1.2 ms, 0 % lost[0m
+                        [36m</span>[39m
+                      [36m</span>[39m
+                      [36m<span[39m
+                        [33mclass[39m=[32m"value"[39m
+                        [33mdata-cut[39m=[32m"true"[39m
+                      [36m>[39m
+                        [0m19.4 ms[0m
+                      [36m</span>[39m
+                    [36m</div>[39m
+                  [36m</div>[39m
+                  [36m<div[39m
+                    [33mclass[39m=[32m"row"[39m
+                  [36m>[39m
+                    [36m<div[39m
+                      [33mclass[39m=[32m"main"[39m
+                    [36m>[39m
+                      [36m<span[39m
+                        [33mclass[39m=[32m"texts"[39m
+                      [36m>[39m
+                        [36m<span[39m
+                          [33mclass[39m=[32m"title"[39m
+                        [36m>[39m
+                          [0mDelay while loaded[0m
+                        [36m</span>[39m
+                        [36m<span[39m
+                          [33mclass[39m=[32m"sub"[39m
+                        [36m>[39m
+                          [0mdownload 80 ms, upload —[0m
+                        [36m</span>[39m
+                      [36m</span>[39m
+                      [36m<span[39m
+                        [33mclass[39m=[32m"value"[39m
+                        [33mdata-cut[39m=[32m"true"[39m
+                      [36m>[39m
+                        [0m80 ms[0m
+                      [36m</span>[39m
+                    [36m</div>[39m
+                  [36m</div>[39m
+                  [36m<div[39m
+                    [33mclass[39m=[32m"row"[39m
+                  [36m>[39m
+                    [36m<div[39m
+                      [33mclass[39m=[32m"main"[39m
+                    [36m>[39m
+                      [36m<span[39m
+                        [33mclass[39m=[32m"texts"[39m
+                      [36m>[39m
+                        [36m<span[39m
+                          [33mclass[39m=[32m"title"[39m
+                        [36m>[39m
+                          [0mLink[0m
+                        [36m</span>[39m
+                        [36m<span[39m
+                          [33mclass[39m=[32m"sub"[39m
+                        [36m>[39m
+                          [0mWi-Fi 2.4 GHz, 130 Mbit/s[0m
+                        [36m</span>[39m
+                      [36m</span>[39m
+                    [36m</div>[39m
+                  [36m</div>[39m
+                  [36m<div[39m
+                    [33mclass[39m=[32m"row"[39m
+                  [36m>[39m
+                    [36m<div[39m
+                      [33mclass[39m=[32m"main"[39m
+                    [36m>[39m
+                      [36m<span[39m
+                        [33mclass[39m=[32m"texts"[39m
+                      [36m>[39m
+                        [36m<span[39m
+                          [33mclass[39m=[32m"title"[39m
+                        [36m>[39m
+                          [0mData used[0m
+                        [36m</span>[39m
+                        [36m<span[39m
+                          [33mclass[39m=[32m"sub"[39m
+                        [36m>[39m
+                          [0m86 MB down, 67 MB up; server in MAA[0m
+                        [36m</span>[39m
+                      [36m</span>[39m
+                    [36m</div>[39m
+                  [36m</div>[39m
+                [36m</div>[39m
+                [36m<p[39m
+                  [33mclass[39m=[32m"note"[39m
+                [36m>[39m
+                  [0mMeasured at girni. Other devices on the same line take their share too.[0m
+                [36m</p>[39m
+              [36m</section>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+    [36m<div[39m
+      [33maria-live[39m=[32m"polite"[39m
+      [33mclass[39m=[32m"toasts"[39m
+      [33mpopover[39m=[32m"manual"[39m
+      [33mrole[39m=[32m"status"[39m
+    [36m/>[39m
+  [36m</div>[39m
+  [36m<dialog[39m
+    [33maria-labelledby[39m=[32m"_r_u_"[39m
+    [33mclass[39m=[32m"dialog"[39m
+    [33mopen[39m=[32m""[39m
+    [33mtabindex[39m=[32m"-1"[39m
+  [36m>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"panel"[39m
+      [33mdata-pc[39m=[32m"girni"[39m
+    [36m>[39m
+      [36m<header[39m
+        [33mclass[39m=[32m"head"[39m
+      [36m>[39m
+        [36m<span[39m
+          [33maria-hidden[39m=[32m"true"[39m
+          [33mclass[39m=[32m"badge"[39m
+          [33mdata-shape[39m=[32m"square"[39m
+          [33mstyle[39m=[32m"--size: 32px;"[39m
+        [36m>[39m
+          [0mG[0m
+        [36m</span>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"heads"[39m
+        [36m>[39m
+          [36m<h2[39m
+            [33mid[39m=[32m"_r_u_"[39m
+          [36m>[39m
+            [0mRun a speed test on girni?[0m
+          [36m</h2>[39m
+        [36m</div>[39m
+        [36m<span[39m
+          [33mclass[39m=[32m"picture"[39m
+          [33mdata-pic[39m=[32m"home"[39m
+          [33mdata-small[39m=[32m"true"[39m
+        [36m>[39m
+          [36m<span[39m
+            [33maria-hidden[39m=[32m"true"[39m
+            [33mclass[39m=[32m"badge"[39m
+            [33mdata-shape[39m=[32m"square"[39m
+            [33mstyle[39m=[32m"--size: 20px;"[39m
+          [36m>[39m
+            [0mG[0m
+          [36m</span>[39m
+        [36m</span>[39m
+      [36m</header>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"body"[39m
+      [36m>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"text"[39m
+        [36m>[39m
+          [0mColleagues work on girni. It uses about 160 MB and fills the line for 20 s.[0m
+        [36m</p>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"answers"[39m
+        [36m>[39m
+          [36m<button[39m
+            [33mclass[39m=[32m"button "[39m
+            [33mdata-kind[39m=[32m"primary"[39m
+            [33mdata-wide[39m=[32m"true"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"text"[39m
+            [36m>[39m
+              [36m<span[39m
+                [33mdata-answer[39m=[32m"true"[39m
+              [36m>[39m
+                [0mRun a speed test on girni[0m
+              [36m</span>[39m
+            [36m</span>[39m
+          [36m</button>[39m
+          [36m<button[39m
+            [33mclass[39m=[32m"button "[39m
+            [33mdata-autofocus[39m=[32m"true"[39m
+            [33mdata-kind[39m=[32m"soft"[39m
+            [33mdata-wide[39m=[32m"true"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"text"[39m
+            [36m>[39m
+              [0mCancel[0m
+            [36m</span>[39m
+          [36m</button>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</dialog>[39m
+[36m</body>[39m
+ ❯ waitForWrapper node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:86:33
+ ❯ src/areas/network/traffic.test.tsx:121:25
+    119|     await screen.findByText('A test uses about 160 MB.');
+    120|     await press('Run');
+    121|     expect(await screen.findByText(/uses about 160 MB and fills the li…
+       |                         ^
+    122|     await sayYes();
+    123|     await vi.waitFor(() => expect(last(view)).toMatchObject({ id: 'spe…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+ FAIL  src/areas/files/transfers/out.test.tsx > sends files to the chat after a question, and no folder
+AssertionError: expected 'Send 2 files from mercy to your chat?…' to be 'Send 2 files to your chat on mercy? T…' // Object.is equality
+
+Expected: "Send 2 files to your chat on mercy? Telegram keeps a copy of them."
+Received: "Send 2 files from mercy to your chat? Telegram keeps a copy of them. Everybody who can log in to girni can fetch it too."
+
+ ❯ src/areas/files/transfers/out.test.tsx:123:29
+    121|   await press('More');
+    122|   await press('Send to chat', sheet());
+    123|   expect(await askedText()).toBe('Send 2 files to your chat on mercy? …
+       |                             ^
+    124|   await sayYes();
+    125|   await waitFor(() => expect(mercy.of('files.to_chat')).toEqual([{ ite…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+
+
+ Test Files  3 failed | 98 passed (101)
+      Tests  3 failed | 987 passed (990)
+   Start at  13:53:23
+   Duration  93.84s (tests 65%, environment 19%, import 10%, setup 4%, transform 2%)
+
+    Isolate  101 workers spawned · ~842ms startup each (spawn + environment, per file)
+             at least ~20.42s faster with isolate: false — reuses workers across files instead of one per file
+

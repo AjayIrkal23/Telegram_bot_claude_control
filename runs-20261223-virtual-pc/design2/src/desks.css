@@ -1,0 +1,24 @@
+/* The made-up desktops, 1920 x 1080: Ubuntu's own look, so that the live view is believable. */
+.desk { --ui: 'Ubuntu Sans'; --mono: Commit, Signs; --mono-weight: 400; --ink: #f2f2f2; --base: #0c1114; font-family: var(--ui); width: 1920px; height: 1080px; background: url(../assets/wall-mercy.jpg) center / cover;
+  --t-ink: #dfe3e8; --t-dim: #8c95a0; --t-green: #7fc8a0; --t-red: #ea8f8a; --t-yellow: #dfc07f; --t-blue: #86b4ea; --t-violet: #b9a5ee; --t-orange: #e0906f; --t-cyan: #7cc7d2; --t-ask: #ffffff12; --t-add: #1f4a3480; --t-del: #5a262980; --t-rule: #ffffff30; --t-cursor: #dfe3e8;
+  --c-key: #b9a5ee; --c-str: #a5cf9b; --c-num: #e0ab7c; --c-fn: #86b4ea; --c-type: #7cc7d2; --c-com: #7f8995; --c-const: #dfc07f; --c-line: #5f6872; --c-row: #ffffff0a; }
+.desk.office { background-image: url(../assets/wall-girni.jpg); }
+.topbar { position: absolute; inset: 0 0 auto; height: 34px; padding: 0 18px; display: flex; align-items: center; justify-content: space-between; background: #0b0d0f; font-size: 16px; }
+.topbar b { font-weight: 600; } .topbar span { display: flex; gap: 14px; } .topbar b:nth-child(2) { position: absolute; left: 50%; transform: translateX(-50%); }
+.dock { position: absolute; left: 0; top: 34px; bottom: 0; width: 74px; padding: 14px 0; display: flex; flex-direction: column; align-items: center; gap: 10px; background: #0b0d0f99; }
+.dock i { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 13px; background: #ffffff16; color: #eef1f4; }
+.win { position: absolute; display: flex; flex-direction: column; border-radius: 12px; overflow: hidden; background: #1c1f23; box-shadow: 0 0 0 1px #000a, 0 18px 60px #000a; }
+.win header { height: 42px; flex: none; display: flex; align-items: center; justify-content: center; position: relative; background: #2a2e33; font-size: 16px; font-weight: 600; }
+.win nav { position: absolute; right: 14px; display: flex; gap: 16px; align-items: center; }
+.ide { display: flex; flex: 1; min-height: 0; }
+.tree { width: 232px; padding: 16px 0; background: #202429; font-size: 16px; color: #b9c0c8; }
+.tree li { padding: 4px 16px; } .tree .on { background: #ffffff14; color: #fff; }
+.edit { flex: 1; min-width: 0; }
+.tabs { display: flex; height: 40px; background: #202429; font-size: 16px; color: #9aa3ad; }
+.tabs > * { display: flex; align-items: center; padding: 0 20px; } .tabs b { background: #1c1f23; color: #fff; font-weight: 500; box-shadow: inset 0 2px #86b4ea; }
+.desk .code { padding: 14px 0; font-size: 17px; line-height: 26px; }
+.desk .term { padding: 16px 20px; font-size: 16.5px; line-height: 24px; flex: 1; background: #15181b; }
+.win.light { background: #fdfdfc; color: #22262b; } .win.light header { background: #ecedee; }
+.doc { padding: 44px 150px; font-size: 25px; line-height: 1.55; color: #343a42; } .doc h1 { font-size: 46px; line-height: 1.2; font-weight: 600; margin-bottom: 24px; color: #15181c; } .doc h2 { font-size: 31px; font-weight: 600; margin: 32px 0 10px; color: #15181c; } .doc ul { margin: 18px 0; list-style: disc; padding-left: 30px; } .doc li { margin: 6px 0; }
+.list { padding: 14px; font-size: 18px; } .list li { display: flex; align-items: center; gap: 14px; height: 56px; padding: 0 14px; border-radius: 8px; color: #b9c0c8; } .list li:nth-child(6) { background: #ffffff12; }
+.list b { flex: 1; font-weight: 500; color: #f0f2f4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .list span { width: 100px; text-align: right; } .list em { width: 160px; text-align: right; }

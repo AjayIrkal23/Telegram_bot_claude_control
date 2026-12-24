@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+    <title>Docketrun Assist</title>
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#EFEFF4" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#111317" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Assist" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" type="image/svg+xml" href="/icons/favicon.svg" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png" />
+    <link rel="icon" type="image/png" sizes="16x16" href="/icons/favicon-16.png" />
+    <link rel="apple-touch-icon" href="/icons/apple-180.png" />
+    <!-- What stands in #root shows only when no script has put the app in its place after 10 s: no broken version may lock him out. The
+         build fills in the addresses (scripts/manifests.mjs). The same stands in tg/index.html. -->
+    <style>
+      :root { color-scheme: light dark; }
+      .start { display: grid; place-content: center; justify-items: center; gap: 1rem; min-height: 100dvh; box-sizing: border-box; padding: 1.5rem; font: 400 1rem/1.4 system-ui, sans-serif; text-align: center; visibility: hidden; animation: start 0s 10s forwards; }
+      .start h1 { margin: 0; font-size: 1.25rem; }
+      .start p { margin: 0; overflow-wrap: anywhere; }
+      .start > a { padding: .75rem 1.5rem; border: 1px solid; border-radius: .625rem; color: inherit; font-weight: 600; text-decoration: none; }
+      .start p a { color: inherit; }
+      @keyframes start { to { visibility: visible; } }
+    </style>
+  </head>
+  <body>
+    <div id="root">
+      <div class="start">
+        <h1>This page does not start.</h1>
+        <a href="">Load again</a>
+        <p>The chat in Telegram works meanwhile.</p>
+        <p>Each PC has a page of its own. %PAGES%</p>
+      </div>
+    </div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

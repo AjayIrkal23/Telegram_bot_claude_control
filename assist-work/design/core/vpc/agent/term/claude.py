@@ -1,0 +1,61 @@
+"""A session of Claude as a terminal (contracts 21): `c<key>`, on the bot's own tmux server. It can be looked at and typed
+into here; starting and stopping it is the business of the bot's functions."""
+import hashlib
+import os
+import re
+
+import sessions  # the bot's own module: its SOCKET is read at every call
+
+from ...common.protocol import VpcError
+from .tmux import Tmux, state
+
+WIDE = ("-x", "220", "-y", "50")        # the bot reads the link of a session from a screen that is this wide
+LOOKED_AT = "@vpc_looked_at"            # stands on a session while the app has its size
+_ID = re.compile(r"c([0-9a-f]{10})")
+
+
+def key(name: str) -> str:
+    """The same as mark() of the bot's agent.py, which cannot be imported without the bot's settings."""
+    return hashlib.sha1(name.encode(errors="surrogateescape")).hexdigest()[:10]
+
+
+def server() -> Tmux:
+    return Tmux("-L", sessions.SOCKET)
+
+
+async def rows() -> list[dict]:
+    found = []
+    for pane in await server().panes():
+        name, folder = pane["session_name"], pane["@folder"].rstrip("/")
+        if name.startswith("rc-"):              # the logins of the bot live there too, and they are nobody's to see
+            title = "Home folder" if folder == os.path.expanduser("~") else os.path.basename(folder) or name[3:]
+            found.append({"id": f"c{key(name)}", "name": name, "title": title, "root": False,
+                          "viewers": int(pane["session_attached"] or 0), **state(pane)})
+    return found
+
+
+async def find(term: str) -> dict:
+    if _ID.fullmatch(term):
+        for row in await rows():
+            if row["id"] == term:
+                return row
+    raise VpcError("not_found", "That session of Claude is not there any more.")
+
+
+async def widen_again() -> None:
+    """Gives its width back to every session that nobody looks at any more, also after the agent was ended while
+    somebody did."""
+    tmux = server()
+    rc, out, _ = await tmux.run("list-sessions", "-F", f"#{{session_name}}\t#{{session_attached}}\t#{{{LOOKED_AT}}}")
+    for line in out.splitlines() if rc == 0 else ():
+        name, attached, looked_at = line.split("\t")
+        if attached == "0" and looked_at:
+            await tmux.run("resize-window", "-t", f"={name}:", *WIDE, ";", "set-option", "-u", "-t", f"={name}:",
+                           LOOKED_AT)
+
+
+async def make_ready(name: str) -> None:
+    """While somebody looks it has his size, and no key is kept by tmux itself."""
+    options = [("status", "off"), ("prefix", "None"), ("prefix2", "None"), ("mouse", "off"), (LOOKED_AT, "1")]
+    line = [part for option in options for part in ("set-option", "-t", f"={name}:", *option, ";")]
+    await server()(*line, "set-option", "-w", "-t", f"={name}:", "window-size", "latest")

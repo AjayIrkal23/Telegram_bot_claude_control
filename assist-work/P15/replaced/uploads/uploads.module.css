@@ -1,0 +1,96 @@
+.uploads {
+  display: flex;
+  flex: none;
+  align-items: stretch;
+  border-top: var(--hairline);
+}
+
+.line {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 var(--space-12);
+  min-width: 0;
+  min-height: var(--target);
+  padding: var(--space-4) var(--space-16);
+  font-size: var(--size-label);
+  text-align: left;
+}
+
+/* How far all of them are together */
+.line::after {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: var(--done);
+  height: var(--space-4);
+  background: var(--line);
+  content: '';
+}
+
+.what {
+  display: flex;
+  gap: var(--space-4);
+  max-width: 100%;
+  white-space: nowrap;
+}
+
+.what b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.says {
+  color: var(--hint);
+  font-size: var(--size-note);
+  font-variant-numeric: tabular-nums;
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-8);
+  min-height: var(--row);
+  padding: var(--space-6) 0;
+}
+
+.list li + li {
+  border-top: var(--hairline);
+}
+
+.name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.name small {
+  display: block;
+  color: var(--hint);
+  font-size: var(--size-note);
+}
+
+.progress {
+  flex: 1 0 100%;
+  height: var(--space-6);
+  accent-color: var(--line);
+}
+
+.all {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-12);
+  min-height: var(--row);
+  margin-top: var(--space-8);
+}

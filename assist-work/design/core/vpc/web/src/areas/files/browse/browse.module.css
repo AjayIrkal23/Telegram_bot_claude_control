@@ -1,0 +1,192 @@
+.folder {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+/* As root: the striped edge that everything dangerous wears */
+.folder[data-root]::before {
+  flex: none;
+  height: var(--rail);
+  background: repeating-linear-gradient(-45deg, var(--danger) 0 6px, transparent 6px 12px);
+  content: '';
+}
+
+.folder[data-over]::after {
+  position: absolute;
+  z-index: 2;
+  inset: var(--space-4);
+  border: 2px dashed var(--line);
+  border-radius: var(--corner-card);
+  pointer-events: none;
+  content: '';
+}
+
+.places,
+.way {
+  display: flex;
+  flex: none;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+/* So narrow that on a phone the next one looks in at the edge, and he sees that there are more */
+.places {
+  gap: var(--space-6);
+  padding: var(--space-4) var(--space-12);
+}
+
+.places button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-4);
+  min-height: var(--target);
+  padding: 0 var(--space-10);
+  border-radius: var(--corner);
+  background: var(--soft);
+  font-size: var(--size-label);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.places button[aria-current] {
+  background: var(--fill);
+  color: var(--on-fill);
+}
+
+.places button svg {
+  flex: none;
+}
+
+/* The way and what can be done with the folder, in one line */
+.head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  min-height: var(--target);
+  padding-right: var(--space-4);
+}
+
+.way {
+  flex: 1;
+  align-items: center;
+  min-width: 0;
+  padding-left: var(--space-8);
+}
+
+.way > span {
+  display: flex;
+  flex: none;
+  align-items: center;
+  color: var(--hint);
+}
+
+.way button {
+  min-width: var(--target);
+  min-height: var(--target);
+  padding: 0 var(--space-8);
+  color: var(--line);
+  font-size: var(--size-label);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.way button[aria-current] {
+  color: var(--text);
+}
+
+.way button:focus-visible {
+  outline-offset: -2px;
+}
+
+.body {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  border-top: var(--hairline);
+  background: var(--card-solid);
+}
+
+.body[data-plain] {
+  overflow: auto;
+}
+
+.strip {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-8);
+  padding: var(--space-4) var(--space-8) var(--space-4) var(--space-16);
+  border-top: var(--hairline);
+  font-size: var(--size-note);
+}
+
+.strip p {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.bar {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-8);
+  padding: var(--space-8) var(--space-16);
+  border-top: var(--hairline);
+  background: var(--bar-ground);
+  box-shadow: var(--bar-edge);
+  backdrop-filter: var(--bar-blur);
+}
+
+.bar > button {
+  flex: 1 1 auto;
+}
+
+.bar[data-icons] {
+  gap: 0;
+  justify-content: space-between;
+}
+
+.bar[data-icons] > button,
+.folder[data-wide] .bar > button {
+  flex: 0 0 auto;
+}
+
+.bar output {
+  flex: 1;
+  min-width: 2rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.finder {
+  display: grid;
+  flex: none;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-8);
+  padding: var(--space-8) var(--space-16);
+}
+
+.query {
+  display: flex;
+  gap: var(--space-4);
+}
+
+.share {
+  position: relative;
+  height: var(--space-6);
+  margin-top: var(--space-4);
+  overflow: hidden;
+  border-radius: var(--space-4);
+  background: var(--unlit);
+}
+
+.share i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--line);
+}
