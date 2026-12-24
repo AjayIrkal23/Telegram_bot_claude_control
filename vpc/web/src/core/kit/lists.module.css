@@ -1,0 +1,76 @@
+.list {
+  position: relative;
+  height: 100%;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.list > div {
+  position: relative;
+}
+
+/* One sign for each key, without boxes. */
+.keys {
+  display: flex;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.keys::-webkit-scrollbar {
+  display: none;
+}
+
+.keys button {
+  position: relative;
+  display: grid;
+  flex: 1 0 auto;
+  place-items: center;
+  min-width: var(--target);
+  min-height: max(var(--target), 46px);
+  padding: 0 var(--space-10);
+  color: var(--text);
+  font-size: var(--size-row);
+  touch-action: pan-x;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.keys button[data-wide] {
+  min-width: 64px;
+}
+
+.keys button::before {
+  position: absolute;
+  z-index: -1;
+  inset: 6px 2px;
+  border-radius: var(--corner);
+  content: '';
+}
+
+.keys button {
+  z-index: 0;
+}
+
+.keys button:active::before {
+  background: var(--pressed);
+}
+
+.keys button[data-latched] {
+  color: var(--page);
+  font-weight: 600;
+}
+
+.keys button[data-latched]::before {
+  background: var(--text);
+}
+
+.keys button[data-latched='locked'] {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+
+.qr {
+  display: block;
+  border-radius: var(--corner);
+}

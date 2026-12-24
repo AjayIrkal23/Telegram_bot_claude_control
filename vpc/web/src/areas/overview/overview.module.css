@@ -1,0 +1,111 @@
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-8);
+  margin-top: var(--space-12);
+}
+
+.tiles[data-stale] {
+  color: var(--hint);
+}
+
+@container app (min-width: 60rem) {
+  .tiles {
+    grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+  }
+}
+
+.grid {
+  margin-top: var(--space-12);
+}
+
+@container app (max-width: 59.9rem) {
+  .whole {
+    grid-column: 1 / -1;
+  }
+}
+
+.needs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+  padding: 0 var(--space-12) var(--space-12);
+}
+
+.net {
+  font-size: var(--size-title);
+}
+
+.top {
+  display: block;
+  overflow: hidden;
+  font-size: var(--size-row);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.second {
+  overflow: hidden;
+  font-size: var(--size-label);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A large figure above a chart. */
+.figure {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-8);
+  padding: var(--space-10) var(--space-16) 0;
+}
+
+.figure b {
+  font-size: var(--size-figure);
+  font-variant-numeric: tabular-nums;
+}
+
+.figure span {
+  color: var(--hint);
+  font-size: var(--size-note);
+  font-variant-numeric: tabular-nums;
+}
+
+.chart {
+  height: calc(var(--tile) * 1.5);
+  margin: var(--space-4) var(--space-8) var(--space-8);
+  font-family: var(--font);
+  font-size: var(--size-note);
+}
+
+.cores {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding: var(--space-12) var(--space-16);
+}
+
+.cores > span {
+  display: flex;
+  flex: 1 0 var(--space-8);
+  align-items: flex-end;
+  max-width: var(--space-20);
+  height: var(--bar);
+  overflow: hidden;
+  border-radius: min(var(--corner), 4px);
+  background: var(--unlit);
+}
+
+.cores i {
+  display: block;
+  width: 100%;
+  background: var(--line, var(--text));
+}
+
+.cores i[data-high] {
+  background: var(--danger);
+}
+
+.meter {
+  padding: 0 var(--space-16) var(--space-10);
+}

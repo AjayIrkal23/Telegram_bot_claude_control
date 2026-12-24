@@ -1,0 +1,49 @@
+.banner {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4) var(--space-12);
+  padding: var(--space-6) var(--space-8) var(--space-6) var(--space-16);
+  background: var(--bar-ground);
+  box-shadow: var(--bar-edge);
+  backdrop-filter: var(--bar-blur);
+  animation: appear var(--switch);
+}
+
+.banner p {
+  flex: 1 1 10rem;
+  font-weight: 600;
+}
+
+.others {
+  flex: none;
+  align-self: flex-start;
+  margin: var(--space-2) var(--space-12);
+  color: var(--hint);
+  font-size: var(--size-note);
+}
+
+.cover {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: var(--space-12);
+  padding: var(--space-8) var(--space-16);
+  text-align: center;
+  animation: appear var(--switch);
+}
+
+/* Readable on whatever the last picture was. */
+.cover p {
+  max-width: 36ch;
+  padding: var(--space-6) var(--space-12);
+  border-radius: var(--corner);
+  background: var(--card-solid);
+  font-weight: 600;
+  text-wrap: balance;
+}

@@ -1,0 +1,173 @@
+/*
+ * Colours, type and sizes of "Workbench", the same in a browser and in Telegram. `shell/theme.ts` sets data-theme; until it runs the device
+ * decides, so the dark values stand here twice. --page has to be a colour like #112233: Telegram takes no other for its bars.
+ * Graphite without a colour of its own. Colour says only two things: --warn "needs you" and --danger "root, or cannot be undone".
+ * Terminal and code have their own colours in `code.css`. Every value was measured, see DESIGN-APP.md 2.
+ */
+:root {
+  color-scheme: light;
+  --page: #f6f6f7;
+  --card: #ffffff;
+  --text: #191a1c;
+  --hint: #54575c;
+  --sep: #dedfe1;
+  --link: #2e50a0;
+  --danger: #b3261e;
+  --warn: #8a5200;
+
+  /* See-through, so that a control stands out on the page and on a card alike. */
+  --soft: color-mix(in srgb, var(--text) 7%, transparent);
+  --softer: color-mix(in srgb, var(--text) 4%, transparent);
+  --pressed: color-mix(in srgb, var(--text) 13%, transparent);
+  --scrim: rgb(20 22 25 / 0.14);
+
+  /* A button. By day it is a white key with an edge, at night a lighter patch: grey on white would look switched off. */
+  --button-ground: #ffffff;
+  --button-edge: 0 0 0 1px rgb(0 0 0 / 0.1), 0 1px 2px rgb(0 0 0 / 0.06);
+  --chosen-ground: #ffffff;                                   /* the chosen part of a segmented control */
+  --chosen-edge: 0 0 0 1px rgb(0 0 0 / 0.06), 0 1px 3px rgb(0 0 0 / 0.14);
+
+  /* Behind everything: the page, and on it only a trace of the PC's own picture in grey (`trace.webp`, or the blurred last frame). */
+  --trace: rgb(246 246 247 / 0.975);
+  --trace-picture: url('/icons/trace.webp');
+  --grain-picture: url('/icons/grain.webp');                  /* 8 bits are too few for so slow a run of grey: without it bars show */
+  --ground: var(--grain-picture) 0 0 / 64px,linear-gradient(var(--trace), var(--trace)), var(--trace-picture) center / cover var(--page);
+  --card-ground: rgb(255 255 255 / 0.8);
+  --card-edge: 0 0 0 1px rgb(0 0 0 / 0.07), 0 1px 2px rgb(0 0 0 / 0.04);
+  --card-blur: none;                                          /* cards lie on the still ground, there is nothing to blur */
+  --card-solid: var(--card);
+  --card-away: var(--softer);                                 /* the card of a PC that does not answer */
+  --bar-ground: rgb(255 255 255 / 0.5);                      /* lies above what scrolls: tabs, search, transfers, a change that waits, menus */
+  --bar-edge: inset 0 1px rgb(255 255 255 / 0.9), 0 0 0 1px rgb(0 0 0 / 0.08), 0 8px 32px rgb(0 0 0 / 0.12);
+  --bar-blur: blur(8px);
+  --bar-solid: #fcfcfd;
+  --sheet-ground: rgb(255 255 255 / 0.52);
+  --sheet-edge: inset 0 1px rgb(255 255 255 / 0.9), 0 0 0 1px rgb(0 0 0 / 0.08), 0 16px 48px rgb(0 0 0 / 0.2);
+  --sheet-blur: blur(9px);
+  --sheet-solid: #fcfcfd;
+  /* Over the live picture nobody knows what lies below: dense enough for 4.5:1 over a white window, and only --text on it, never --hint. */
+  --over-ground: rgb(255 255 255 / 0.72);
+  --over-edge: inset 0 1px rgb(255 255 255 / 0.9), 0 0 0 1px rgb(0 0 0 / 0.1), 0 4px 16px rgb(0 0 0 / 0.18);
+  --over-blur: blur(8px);
+  --field-ground: var(--card);
+  --field-border: 1px solid color-mix(in srgb, var(--text) 45%, var(--card));
+  --hairline: 1px solid var(--sep);
+  --unlit: color-mix(in srgb, var(--text) 14%, transparent);  /* what of a bar is empty */
+  --groove: color-mix(in srgb, var(--text) 22%, var(--card)); /* a slider beyond its thumb */
+  --switch-off: color-mix(in srgb, var(--text) 45%, var(--card));
+  --note-ground: #232527;                                     /* toasts and banners */
+  --note-text: #f1f1f2;
+
+  /* Two faces: Hanken Grotesk to read, Iosevka for the terminal, code, paths and columns of figures. */
+  --font: Hanken, system-ui, sans-serif;
+  --mono: IosevkaPlain, ui-monospace, monospace;               /* paths and columns of figures: a zero without a slash */
+  --term: CellsNarrow, Iosevka, SignsNarrow, ui-monospace, monospace;   /* terminal and code */
+
+  /* Four sizes. In rem, so that they follow the font size that he has set in his browser. */
+  --size-note: 0.8125rem;                                     /* 13 */
+  --size-label: 0.8125rem;                                    /* 13 */
+  --size-row: 0.9375rem;                                      /* 15; a field that is typed in takes 1rem, else iPhones zoom in */
+  --size-title: 1.0625rem;                                    /* 17 */
+  --size-name: 1.0625rem;                                     /* 17 */
+  --size-figure: 1.375rem;                                    /* 22, once on a page */
+
+  --corner: 8px;                                              /* everything that is pressed: button, field, chip, key */
+  --corner-card: 12px;                                        /* everything that lies: card, bar, tile, picture */
+  --radius-sheet: 12px;
+  --rail: 0px;                                                /* no coloured line along a page any more */
+  --target: 44px;
+  --row: 44px;
+  --gap: 16px;
+
+  --press: 80ms;
+  --switch: 160ms;
+  --move: 240ms;
+  --exit: 180ms;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  --safe-top: calc(var(--tg-safe-area-inset-top, env(safe-area-inset-top, 0px)) + var(--tg-content-safe-area-inset-top, 0px));
+  --safe-bottom: calc(var(--tg-safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)) + var(--tg-content-safe-area-inset-bottom, 0px));
+  --safe-left: var(--tg-safe-area-inset-left, env(safe-area-inset-left, 0px));
+  --safe-right: var(--tg-safe-area-inset-right, env(safe-area-inset-right, 0px));
+  --view: var(--tg-viewport-stable-height, 100dvh);
+}
+
+/* Inside a PC nothing takes a colour from pcs.json any more: the sign, the shape of the sign and the name say which one it is. */
+[data-pc] {
+  --fill: var(--text);
+  --on-fill: var(--page);
+  --line: var(--text);
+  --rail-color: transparent;
+  --tint: var(--soft);                                        /* a button that leads into this PC */
+  --tint-on: var(--pressed);                                  /* a quick switch that is on */
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    color-scheme: dark;
+    --page: #17181a;
+    --card: #222426;
+    --text: #ebecee;
+    --hint: #a0a4a9;
+    --sep: #2e3033;
+    --link: #a9c0f5;
+    --danger: #f2948b;
+    --warn: #e2b469;
+    --soft: color-mix(in srgb, var(--text) 8%, transparent);
+    --softer: color-mix(in srgb, var(--text) 4.5%, transparent);
+    --pressed: color-mix(in srgb, var(--text) 15%, transparent);
+    --scrim: rgb(0 0 0 / 0.24);
+    --trace: rgb(23 24 26 / 0.92);
+    --card-ground: rgb(255 255 255 / 0.045);
+    --card-edge: inset 0 1px rgb(255 255 255 / 0.07), inset 0 0 0 1px rgb(255 255 255 / 0.045);
+    --bar-ground: rgb(72 75 80 / 0.36);
+    --bar-edge: inset 0 1px rgb(255 255 255 / 0.2), inset 0 0 0 1px rgb(255 255 255 / 0.08), 0 0 0 1px rgb(0 0 0 / 0.4), 0 8px 32px rgb(0 0 0 / 0.45);
+    --bar-solid: #282a2d;
+    --sheet-ground: rgb(84 87 94 / 0.32);
+    --sheet-edge: inset 0 1px rgb(255 255 255 / 0.2), inset 0 0 0 1px rgb(255 255 255 / 0.08), 0 0 0 1px rgb(0 0 0 / 0.4), 0 16px 48px rgb(0 0 0 / 0.5);
+    --over-ground: rgb(24 25 27 / 0.72);
+    --over-edge: inset 0 1px rgb(255 255 255 / 0.22), inset 0 0 0 1px rgb(255 255 255 / 0.1), 0 4px 16px rgb(0 0 0 / 0.4);
+    --button-ground: color-mix(in srgb, var(--text) 8%, transparent);
+    --button-edge: 0 0 transparent;
+    --chosen-ground: color-mix(in srgb, var(--text) 15%, transparent);
+    --chosen-edge: 0 0 transparent;
+    --sheet-solid: #282a2d;
+    --field-ground: rgb(0 0 0 / 0.2);
+    --note-ground: #ebecee;
+    --note-text: #17181a;
+  }
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --page: #17181a;
+  --card: #222426;
+  --text: #ebecee;
+  --hint: #a0a4a9;
+  --sep: #2e3033;
+  --link: #a9c0f5;
+  --danger: #f2948b;
+  --warn: #e2b469;
+  --soft: color-mix(in srgb, var(--text) 8%, transparent);
+  --softer: color-mix(in srgb, var(--text) 4.5%, transparent);
+  --pressed: color-mix(in srgb, var(--text) 15%, transparent);
+  --scrim: rgb(0 0 0 / 0.24);
+  --trace: rgb(23 24 26 / 0.92);
+  --card-ground: rgb(255 255 255 / 0.045);
+  --card-edge: inset 0 1px rgb(255 255 255 / 0.07), inset 0 0 0 1px rgb(255 255 255 / 0.045);
+  --bar-ground: rgb(72 75 80 / 0.36);
+  --bar-edge: inset 0 1px rgb(255 255 255 / 0.2), inset 0 0 0 1px rgb(255 255 255 / 0.08), 0 0 0 1px rgb(0 0 0 / 0.4), 0 8px 32px rgb(0 0 0 / 0.45);
+  --bar-solid: #282a2d;
+  --sheet-ground: rgb(84 87 94 / 0.32);
+  --sheet-edge: inset 0 1px rgb(255 255 255 / 0.2), inset 0 0 0 1px rgb(255 255 255 / 0.08), 0 0 0 1px rgb(0 0 0 / 0.4), 0 16px 48px rgb(0 0 0 / 0.5);
+  --over-ground: rgb(24 25 27 / 0.72);
+  --over-edge: inset 0 1px rgb(255 255 255 / 0.22), inset 0 0 0 1px rgb(255 255 255 / 0.1), 0 4px 16px rgb(0 0 0 / 0.4);
+  --button-ground: color-mix(in srgb, var(--text) 8%, transparent);
+  --button-edge: 0 0 transparent;
+  --chosen-ground: color-mix(in srgb, var(--text) 15%, transparent);
+  --chosen-edge: 0 0 transparent;
+  --sheet-solid: #282a2d;
+  --field-ground: rgb(0 0 0 / 0.2);
+  --note-ground: #ebecee;
+  --note-text: #17181a;
+}

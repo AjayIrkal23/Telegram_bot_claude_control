@@ -11,7 +11,7 @@ from telegram.error import TelegramError
 
 import session_views
 import views
-from agent import URL_WAIT
+from agent import URL_WAIT, mark
 from panel import Screen, notify, soon
 from pcs import Pc
 
@@ -106,6 +106,16 @@ async def show(screen: Screen, pc: Pc, key: str) -> None:
 async def output(screen: Screen, pc: Pc, key: str) -> None:
     if s := await _session(screen, pc, key):
         await screen.show(session_views.output(pc.name, s))
+
+
+async def clear(screen: Screen, pc: Pc, key: str) -> None:
+    """Takes a session off the list that has ended, or "all" of them. One that runs again since the button was drawn is never stopped."""
+    ended = [s["name"] for s in await pc.call("running") if s["dead"] and key in ("all", mark(s["name"]))]
+    if ended:
+        await pc.call("clear", names=ended)
+    else:
+        await screen.toast("It runs again, or is gone already.")
+    await listing(screen, pc)
 
 
 async def ask_stop(screen: Screen, pc: Pc, key: str) -> None:

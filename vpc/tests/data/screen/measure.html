@@ -1,0 +1,125 @@
+<!doctype html>
+<meta charset="utf-8">
+<canvas id="c"></canvas>
+<script>
+// The app's side of the live screen, as short as it can be: decode, draw, acknowledge. Then it presses a key again and
+// again and looks when the picture has changed.
+const want = Object.fromEntries(new URLSearchParams(location.search));
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d', { alpha: false, willReadFrequently: true });
+const ws = new WebSocket(`ws://${location.host}/ws`);
+ws.binaryType = 'arraybuffer';
+let decoder = null, video = null, pc = null, ctl = null, direct = false, last = 0, changed = null, grey = null;
+const stats = { pictures: 0, bytes: 0, keys: 0, decode: [], errors: [], paths: [], codec: null, dropped: 0 };
+const born = new Map(), parts = new Map();
+
+const say = (message) => (direct && ctl.readyState === 'open' ? ctl : ws).send(JSON.stringify(message));
+
+function drawn(source, seq, width, height) {
+  if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
+  ctx.drawImage(source, 0, 0);
+  source.close();
+  say({ t: 'ack', seq });
+  const [red] = ctx.getImageData(width >> 1, height >> 1, 1, 1).data;
+  const before = grey;
+  grey = red;
+  stats.decode.push(performance.now() - born.get(seq));
+  born.delete(seq);
+  if (changed && before !== null && Math.abs(before - red) > 90) { changed(performance.now()); changed = null; }
+}
+
+function configure() {
+  if (decoder && decoder.state !== 'closed') decoder.close();
+  decoder = new VideoDecoder({
+    output: (frame) => drawn(frame, frame.timestamp, frame.displayWidth, frame.displayHeight),
+    error: (error) => { stats.errors.push(String(error)); configure(); say({ t: 'keyframe' }); },
+  });
+  decoder.configure({ codec: video.codec, optimizeForLatency: true });
+}
+
+function media(buffer) {
+  const head = new DataView(buffer), kind = head.getUint8(0), key = head.getUint8(1) & 1, seq = head.getUint32(4, true);
+  if (kind !== 1) return;
+  if (seq <= last) { stats.dropped += 1; return; }          // it took the other, longer path
+  last = seq;
+  stats.pictures += 1; stats.bytes += buffer.byteLength; stats.keys += key;
+  born.set(seq, performance.now());
+  const data = new Uint8Array(buffer, 12);
+  if (video.codec === 'jpeg') {
+    createImageBitmap(new Blob([data], { type: 'image/jpeg' })).then((b) => drawn(b, seq, b.width, b.height));
+  } else if (decoder.state === 'configured') {
+    decoder.decode(new EncodedVideoChunk({ type: key ? 'key' : 'delta', timestamp: seq, data }));
+  }
+}
+
+function heard(message) {
+  if (message.t === 'video') {
+    if (!video || video.codec !== message.codec) { video = message; if (message.codec !== 'jpeg') configure(); }
+    video = message; stats.codec = message.codec;
+  } else if (message.t === 'path') { direct = message.via === 'direct'; stats.paths.push(message.via); }
+  else if (message.t === 'rtc') {
+    if (message.type) pc.setRemoteDescription({ type: message.type, sdp: message.sdp });
+    else pc.addIceCandidate({ candidate: message.candidate, sdpMLineIndex: message.mline }).catch(() => {});
+  } else if (message.t === 'error') stats.errors.push(message.code);
+}
+
+ws.onmessage = (event) => (typeof event.data === 'string' ? heard(JSON.parse(event.data)) : media(event.data));
+
+async function openDirect() {
+  pc = new RTCPeerConnection({ iceServers: want.stun ? [{ urls: 'stun:stun.cloudflare.com:3478' }] : [] });
+  const channel = pc.createDataChannel('video');
+  ctl = pc.createDataChannel('ctl');
+  pc.createDataChannel('move', { ordered: false, maxRetransmits: 0 });
+  channel.binaryType = 'arraybuffer';
+  ctl.onmessage = (event) => heard(JSON.parse(event.data));
+  channel.onmessage = ({ data }) => {
+    const head = new DataView(data), id = head.getUint32(0, true), at = head.getUint16(4, true), count = head.getUint16(6, true);
+    const got = parts.get(id) ?? []; got[at] = new Uint8Array(data, 8); parts.set(id, got);
+    if (Object.keys(got).length < count) return;
+    parts.delete(id);
+    const whole = new Uint8Array(got.reduce((sum, one) => sum + one.length, 0));
+    got.reduce((place, one) => { whole.set(one, place); return place + one.length; }, 0);
+    media(whole.buffer);
+  };
+  pc.onicecandidate = ({ candidate }) => candidate?.candidate
+    && ws.send(JSON.stringify({ t: 'rtc', mline: candidate.sdpMLineIndex, candidate: candidate.candidate }));
+  await pc.setLocalDescription(await pc.createOffer());
+  ws.send(JSON.stringify({ t: 'rtc', type: 'offer', sdp: pc.localDescription.sdp }));
+  const began = performance.now();
+  while (!direct && performance.now() - began < 6000) await pause(5);
+  stats.direct_ms = direct ? Math.round(performance.now() - began) : null;
+}
+
+const pause = (ms) => new Promise((done) => setTimeout(done, ms));
+
+async function until(there, ms) {
+  const end = performance.now() + ms;
+  while (!there() && performance.now() < end) await pause(5);
+  return there();
+}
+
+(async () => {
+  await until(() => grey !== null, 15000);
+  stats.first_ms = Math.round(performance.now());
+  if (want.rtc) await openDirect();
+  await pause(1000);
+  const times = [];
+  say({ t: 'mv', x: 0.5, y: 0.02 });
+  await pause(500);
+  let step = 0;
+  if (want.moving) setInterval(() => { step += 1; say({ t: 'mv', x: 0.3 + 0.2 * Math.sin(step / 20), y: 0.3 }); }, 8);
+  for (let turn = 0; turn < Number(want.turns ?? 40); turn += 1) {
+    const got = new Promise((done) => { changed = done; });
+    const began = performance.now();
+    say({ t: 'key', code: 'ArrowLeft', down: true });
+    say({ t: 'key', code: 'ArrowLeft', down: false });
+    const seen = await Promise.race([got, pause(3000)]);
+    times.push(seen ? seen - began : null);
+    await pause(150 + Math.random() * 200);
+  }
+  const sorted = times.filter(Boolean).sort((a, b) => a - b), at = (part) => sorted[Math.floor(sorted.length * part)];
+  const decode = stats.decode.sort((a, b) => a - b);
+  ws.send(JSON.stringify({ t: 'result', ...stats, decode: decode[decode.length >> 1], grey, missed: times.length - sorted.length,
+    median: at(0.5), p90: at(0.9), worst: sorted.at(-1), size: [canvas.width, canvas.height] }));
+})().catch((error) => ws.send(JSON.stringify({ t: 'result', failed: String(error) })));
+</script>

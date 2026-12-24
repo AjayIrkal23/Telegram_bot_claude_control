@@ -1,0 +1,87 @@
+/* A fine line to see, `--target` to touch. Its place comes from the box around it (`live.module.css`). */
+.edge {
+  position: absolute;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.edge:not([data-sideways-edge]) {
+  right: 0;
+  left: 0;
+  height: var(--target);
+  cursor: ns-resize;
+}
+
+.edge[data-sideways-edge] {
+  top: 0;
+  bottom: 0;
+  width: var(--target);
+  cursor: ew-resize;
+}
+
+.edge[data-slim] {
+  place-items: center start;
+  width: var(--space-24);
+}
+
+.edge::before {
+  position: absolute;
+  background: var(--sep);
+  content: '';
+}
+
+.edge:not([data-sideways-edge])::before {
+  inset: calc(50% - 0.5px) 0 auto;
+  height: 1px;
+}
+
+.edge[data-sideways-edge]::before {
+  inset: 0 auto 0 calc(50% - 0.5px);
+  width: 1px;
+}
+
+/* The frame of the picture is the line there. */
+.edge[data-slim]::before {
+  content: none;
+}
+
+.edge[data-slim] > span {
+  margin-left: var(--space-4);
+}
+
+/* The grip */
+.edge > span {
+  position: relative;
+  border-radius: var(--pill);
+  background: var(--hint);
+}
+
+.edge:not([data-sideways-edge]) > span {
+  width: var(--space-32);
+  height: var(--space-4);
+}
+
+.edge[data-sideways-edge] > span {
+  width: var(--space-4);
+  height: var(--space-32);
+}
+
+.edge:active > span,
+.edge:focus-visible > span {
+  background: var(--line);
+}
+
+@media (hover: hover) {
+  .edge:hover > span {
+    background: var(--line);
+  }
+}
+
+.edge:focus-visible {
+  outline-offset: -2px;
+}

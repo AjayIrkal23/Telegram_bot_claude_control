@@ -1,0 +1,59 @@
+.name {
+  display: block;
+  max-width: 11rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lists {
+  margin-top: var(--space-12);
+}
+
+.form {
+  display: grid;
+  gap: var(--space-12);
+  margin-top: var(--space-16);
+}
+
+.form label {
+  display: grid;
+  gap: var(--space-4);
+  font-size: var(--size-label);
+  font-weight: 600;
+}
+
+.form input,
+.form textarea {
+  width: 100%;
+  min-height: var(--target);
+  padding: var(--space-10) var(--space-12);
+  border: var(--field-border);
+  border-radius: var(--corner);
+  background: var(--field-ground);
+  font-size: max(16px, var(--size-row));
+  font-weight: 400;
+  resize: vertical;
+}
+
+.form textarea {
+  font-family: var(--mono);
+}
+
+.form p {
+  color: var(--hint);
+  font-size: var(--size-note);
+}
+
+.form .wrong {
+  color: var(--danger);
+}
+
+.buttons {
+  display: flex;
+  gap: var(--space-8);
+}
+
+.buttons > * {
+  flex: 1;
+}

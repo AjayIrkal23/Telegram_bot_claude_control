@@ -1,0 +1,165 @@
+/* The rows of the tree, of the changes, of the found places and of the found files: all of one height, `--row` */
+.lines {
+  position: relative;
+  flex: 1;
+  min-height: 9rem;              /* with the keyboard open the sheet scrolls instead, and the list stays usable */
+  overflow: auto;
+  overscroll-behavior: contain;
+  line-height: var(--row);
+  scrollbar-width: thin;
+}
+
+.lines > div {
+  position: relative;
+}
+
+.lines:focus-visible {
+  outline-offset: -2px;
+}
+
+.line {
+  position: absolute;
+  right: 0;
+  left: 0;
+  height: var(--row);
+  cursor: pointer;
+}
+
+.line[aria-selected='true'] {
+  background: var(--soft);
+}
+
+.lines:focus-visible .line[data-now] {
+  background: var(--pressed);
+}
+
+@media (hover: hover) {
+  .line:hover {
+    background: var(--softer);
+  }
+
+  .line[aria-selected='true']:hover {
+    background: var(--soft);
+  }
+}
+
+.entry,
+.file,
+.hit {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  height: 100%;
+  padding: 0 var(--space-12);
+  font-size: var(--size-label);
+}
+
+.entry {
+  padding: 0 0 0 calc(var(--space-6) + var(--deep) * var(--space-12));
+}
+
+.turn {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--space-20);
+  color: var(--hint);
+}
+
+.name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.name b {
+  font-weight: 500;
+}
+
+.name small {
+  color: var(--hint);
+  font-size: var(--size-note);
+}
+
+.entry[data-pale] .name {
+  color: var(--hint);
+}
+
+.mark {
+  flex: none;
+  min-width: var(--space-16);
+  color: var(--hint);
+  font-family: var(--term);
+  text-align: center;
+}
+
+[data-mark='?'] .mark,
+[data-mark='A'] .mark {
+  color: var(--term-green);
+}
+
+[data-mark='D'] .mark,
+[data-mark='U'] .mark {
+  color: var(--term-red);
+}
+
+[data-mark='M'] .mark,
+[data-mark='R'] .mark {
+  color: var(--term-yellow);
+}
+
+.dots {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--target);
+  height: 100%;
+  color: var(--hint);
+}
+
+/* With a mouse they come with the row that it points at; the right button opens the same. */
+@media (hover: hover) and (pointer: fine) {
+  .dots {
+    width: 2rem;
+    opacity: 0;
+  }
+
+  .line:hover .dots,
+  .lines:focus-visible .line[data-now] .dots {
+    opacity: 1;
+  }
+}
+
+.title {
+  height: 100%;
+  padding: 0 var(--space-12);
+  color: var(--hint);
+  font-size: var(--size-note);
+}
+
+.count {
+  flex: none;
+  min-width: 2.4em;
+  color: var(--hint);
+  font-family: var(--mono);
+  font-size: var(--size-note);
+  text-align: right;
+}
+
+.code {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  padding-left: var(--space-8);
+  font-family: var(--term);
+  font-size: var(--size-note);
+  text-overflow: ellipsis;
+  white-space: pre;
+}
+
+.code mark {
+  background: var(--code-find);
+  color: inherit;
+}

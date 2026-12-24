@@ -1,0 +1,118 @@
+/*
+ * Colours of the terminal and of code. `areas/terminal/emulator/theme.ts` hands every --term-<name> to xterm.js as it stands here: plain colours, and
+ * a ground that is not transparent, because xterm measures its contrast against it. The hues are few and equally light: blue leads, green is text,
+ * sand is a number, and names stay in the colour of the text. Measured on --term-ground, see DESIGN-APP.md 8.
+ */
+:root {
+  --term-size: 0.75rem;                                       /* 12: 62 signs in a line at 390 px; `lib/kept.ts` rounds to whole pixels */
+  --term-ground: #fdfdfd;
+  --term-text: #22252a;
+  --term-cursor: #22252a;
+  --term-cursor-text: #fdfdfd;
+  --term-select: #dfe5ee;
+  --term-black: #22252a;
+  --term-red: #ab2f27;
+  --term-green: #2b6e3f;
+  --term-yellow: #7a5700;
+  --term-blue: #2a5a9c;
+  --term-magenta: #7c4487;
+  --term-cyan: #196a74;
+  --term-white: #5f656c;
+  --term-bright-black: #5f656c;
+  --term-bright-red: #c03a30;
+  --term-bright-green: #347f49;
+  --term-bright-yellow: #8c6500;
+  --term-bright-blue: #3469b3;
+  --term-bright-magenta: #8d4f99;
+  --term-bright-cyan: #1e7884;
+  --term-bright-white: #22252a;
+  --code-keyword: #2a5a9c;
+  --code-string: #2b6e3f;
+  --code-number: #9a4a12;
+  --code-function: #22252a;
+  --code-type: #196a74;
+  --code-constant: #7a5700;
+  --code-comment: #656b73;
+  --code-line: #6b7178;
+  --code-find: #f3e3b4;
+  --code-find-now: #f0b93f;
+  --code-find-text: #1d1500;
+}
+
+@media (pointer: fine) {
+  :root {
+    --term-size: 0.875rem;
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --term-ground: #131415;
+    --term-text: #dfe1e4;
+    --term-cursor: #ebecee;
+    --term-cursor-text: #131415;
+    --term-select: #2b3342;
+    --term-black: #2b2d30;
+    --term-red: #e58e86;
+    --term-green: #9dbf8c;
+    --term-yellow: #d9bb7d;
+    --term-blue: #92b4de;
+    --term-magenta: #c6a3cb;
+    --term-cyan: #8bbfc0;
+    --term-white: #dfe1e4;
+    --term-bright-black: #969ba1;
+    --term-bright-red: #f0a49d;
+    --term-bright-green: #b3d1a4;
+    --term-bright-yellow: #e7cd96;
+    --term-bright-blue: #aac6e8;
+    --term-bright-magenta: #d6b9da;
+    --term-bright-cyan: #a5d1d2;
+    --term-bright-white: #ffffff;
+    --code-keyword: #92b4de;
+    --code-string: #a9c395;
+    --code-number: #dfad85;
+    --code-function: #ebecee;
+    --code-type: #8bbfc0;
+    --code-constant: #d9bb7d;
+    --code-comment: #8b9097;
+    --code-line: #878c93;
+    --code-find: rgb(217 187 125 / 0.26);
+    --code-find-now: #d9bb7d;
+    --code-find-text: #1b1608;
+  }
+}
+
+:root[data-theme='dark'] {
+  --term-ground: #131415;
+  --term-text: #dfe1e4;
+  --term-cursor: #ebecee;
+  --term-cursor-text: #131415;
+  --term-select: #2b3342;
+  --term-black: #2b2d30;
+  --term-red: #e58e86;
+  --term-green: #9dbf8c;
+  --term-yellow: #d9bb7d;
+  --term-blue: #92b4de;
+  --term-magenta: #c6a3cb;
+  --term-cyan: #8bbfc0;
+  --term-white: #dfe1e4;
+  --term-bright-black: #969ba1;
+  --term-bright-red: #f0a49d;
+  --term-bright-green: #b3d1a4;
+  --term-bright-yellow: #e7cd96;
+  --term-bright-blue: #aac6e8;
+  --term-bright-magenta: #d6b9da;
+  --term-bright-cyan: #a5d1d2;
+  --term-bright-white: #ffffff;
+  --code-keyword: #92b4de;
+  --code-string: #a9c395;
+  --code-number: #dfad85;
+  --code-function: #ebecee;
+  --code-type: #8bbfc0;
+  --code-constant: #d9bb7d;
+  --code-comment: #8b9097;
+  --code-line: #878c93;
+  --code-find: rgb(217 187 125 / 0.26);
+  --code-find-now: #d9bb7d;
+  --code-find-text: #1b1608;
+}

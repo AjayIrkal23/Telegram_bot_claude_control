@@ -1,0 +1,134 @@
+/* The bar above the picture */
+.bar {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--target);
+  padding: 0 var(--space-4) 0 var(--space-12);
+}
+
+.bar > button:first-child {
+  margin-left: calc(-1 * var(--space-10));
+}
+
+.bar > span:first-child,
+.bar > button + span {
+  margin-right: var(--space-8);
+}
+
+/* As root: the striped edge that everything dangerous wears */
+.bar[data-root]::before {
+  position: absolute;
+  inset: 0 0 auto;
+  height: var(--rail);
+  background: repeating-linear-gradient(-45deg, var(--danger) 0 6px, transparent 6px 12px);
+  content: '';
+}
+
+.names {
+  flex: 1;
+  min-width: 0;
+}
+
+.title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  min-width: 0;
+  font-size: var(--size-label);
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.title > span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.runs {
+  overflow: hidden;
+  color: var(--hint);
+  font-size: var(--size-note);
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* What stands over the picture */
+.cover {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: var(--space-12);
+  padding: var(--space-16);
+  background: color-mix(in srgb, var(--card-solid) 92%, transparent);
+  text-align: center;
+}
+
+.cover > [role='status'] {
+  width: 100%;
+}
+
+.strip {
+  position: absolute;
+  z-index: 1;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  padding: var(--space-8) var(--space-12);
+  background: var(--note-ground);
+  color: var(--note-text);
+  font-size: var(--size-note);
+}
+
+/* Sheets */
+.paste {
+  width: 100%;
+  min-height: 8rem;
+  max-height: 40vh;
+  padding: var(--space-12);
+  border: var(--field-border);
+  border-radius: var(--corner);
+  background: var(--field-ground);
+  font-family: var(--mono);
+  font-size: max(16px, var(--size-row));
+  resize: vertical;
+}
+
+.note {
+  margin-top: var(--space-8);
+  color: var(--hint);
+  font-size: var(--size-note);
+}
+
+.wrong {
+  margin-top: var(--space-8);
+  color: var(--danger);
+  font-size: var(--size-note);
+}
+
+.whole {
+  font-family: var(--mono);
+  overflow-wrap: anywhere;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.copied {
+  max-height: 40vh;
+  margin: 0;
+  overflow: auto;
+  font-family: var(--mono);
+  font-size: var(--size-note);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

@@ -45,7 +45,7 @@ def session(pc: str, s: dict, state: str = "", back_row: list | None = None, scr
     if screen.strip():
         lines.append(quote(screen))
     rows.append([button("Output", f"o:{t}:{key}")])
-    rows.append([button("Clear" if s["dead"] else "Stop", f"{'y' if s['dead'] else 'x'}:{t}:{key}")])
+    rows.append([button("Clear", f"cl:{t}:{key}") if s["dead"] else button("Stop", f"x:{t}:{key}")])
     rows.append([*(back_row or back("Sessions", f"ss:{t}:0")), button("↻ Refresh", f"s:{t}:{key}")])
     return "\n".join(lines), rows
 
@@ -66,6 +66,8 @@ def listing(pc: str, found: list[dict], page: int = 0) -> tuple[str, list]:
     live = sum(not s["dead"] for s in found)
     line = f"{live or 'None'} running. Tap one." if found else "○ No session is running."
     rows = rows + pager(lambda n: f"ss:{t}:{n}", page, pages) if found else [[button("Projects", f"l:{t}:0", "primary")]]
+    if live < len(found):
+        rows.append([button("Clear ended", f"cl:{t}:all")])
     return f"{title(pc, 'Sessions')}\n{line}", [*rows, [*back(pc, f"m:{t}"), button("↻ Refresh", f"ss:{t}:{page}")]]
 
 

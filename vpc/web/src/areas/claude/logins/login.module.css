@@ -1,0 +1,111 @@
+/* The two logins: a field with its buttons, the three steps, the one-time code. */
+.field {
+  display: grid;
+  gap: var(--space-6);
+  max-width: 30rem;
+  padding-top: var(--space-8);
+}
+
+.steps .field {
+  padding-top: 0;
+}
+
+.field label {
+  color: var(--hint);
+  font-size: var(--size-label);
+}
+
+.field input {
+  width: 100%;
+  min-height: var(--target);
+  padding: 0 var(--space-12);
+  border: var(--field-border);
+  border-radius: var(--corner);
+  background: var(--field-ground);
+  color: var(--text);
+  font-size: var(--size-row);
+}
+
+.field input[data-mono] {
+  font-family: var(--mono);
+}
+
+.field input:focus-visible {
+  border-color: var(--line, var(--text));
+  outline-offset: 0;
+}
+
+.field input[aria-invalid] {
+  border-color: var(--danger);
+}
+
+.wrong {
+  padding: var(--space-4) 0;
+  color: var(--danger);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.steps {
+  display: grid;
+  gap: var(--space-16);
+  max-width: 32rem;
+  padding: var(--space-8) 0;
+  counter-reset: step;
+}
+
+.steps > li {
+  position: relative;
+  display: grid;
+  gap: var(--space-8);
+  padding-left: var(--space-32);
+  overflow-wrap: anywhere;
+  counter-increment: step;
+}
+
+.steps > li::before {
+  position: absolute;
+  left: 0;
+  color: var(--line, var(--text));
+  font-size: var(--size-title);
+  font-weight: 700;
+  line-height: 1.2;
+  content: counter(step);
+}
+
+.steps > li > p {
+  color: var(--hint);
+}
+
+.steps > li b {
+  color: var(--text);
+}
+
+.old {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-8) var(--space-16);
+  padding: var(--space-8) 0;
+}
+
+.oneTime {
+  display: grid;
+  gap: var(--space-4);
+  max-width: 32rem;
+  padding: var(--space-8) 0;
+}
+
+.oneTime > p:last-child {
+  color: var(--hint);
+  font-size: var(--size-label);
+}
+
+.code {
+  font-family: var(--mono);
+  font-size: var(--size-code);
+  font-weight: 700;
+  line-height: 1.3;
+  user-select: all;
+  -webkit-user-select: all;
+}

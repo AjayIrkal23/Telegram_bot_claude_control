@@ -1,0 +1,51 @@
+/* What `tokens.css` does not name, because it belongs to no design: it stays when that file is exchanged. */
+:root {
+  /* As high as what is left of the screen: `shell/view.ts` sets --visible while a keyboard covers a part of it. */
+  --height: var(--visible, var(--view));
+
+  /* Room between things; the number is what it is at the usual font size. */
+  --space-2: 0.125rem;
+  --space-4: 0.25rem;
+  --space-6: 0.375rem;
+  --space-8: 0.5rem;
+  --space-10: 0.625rem;
+  --space-12: 0.75rem;
+  --space-14: 0.875rem;
+  --space-16: 1rem;
+  --space-20: 1.25rem;
+  --space-24: 1.5rem;
+  --space-32: 2rem;
+  --edge: 1rem;                  /* of a page */
+  --between: 1.25rem;            /* two groups */
+
+  --size-tab: 0.8125rem;         /* five words side by side in the tab bar */
+  --size-mono: 0.875rem;         /* a path or a column of figures beside type of --size-row */
+  --size-code: 2.5rem;           /* a number that he reads off or types */
+
+  --bar: 48px;                   /* the tab bar, the search on Home */
+  --head: max(48px, 3rem);       /* the line at the top: two lines of type in it */
+  --tile: 88px;                  /* one figure; it grows with a larger font */
+  --pill: 12px;                  /* bars and chips */
+  --knob: #ffffff;
+  --line-above: 0 -1px 0 var(--sep);
+
+  --spin: 800ms;
+  --wait: 1200ms;
+  --shake: 360ms;
+  --hold: 1200ms;                /* HOLD_MS in kit/Button.tsx */
+}
+
+@media (min-width: 600px) {
+  :root {
+    --edge: 1.5rem;
+    --between: 1.75rem;
+  }
+}
+
+/* A mouse needs less room than a finger. */
+@media (pointer: fine) {
+  :root:root {
+    --target: 32px;
+    --row: 36px;
+  }
+}

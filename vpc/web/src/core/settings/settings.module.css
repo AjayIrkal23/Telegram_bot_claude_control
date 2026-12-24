@@ -1,0 +1,42 @@
+.items {
+  margin-bottom: var(--space-12);
+}
+
+.items li {
+  display: flex;
+  align-items: center;
+  min-height: var(--row);
+  margin-right: calc(-1 * var(--space-10));
+}
+
+.items span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.none {
+  padding: var(--space-8) 0 var(--space-16);
+  color: var(--hint);
+}
+
+.find {
+  padding: var(--space-8) 0;
+}
+
+.add {
+  display: flex;
+  gap: var(--space-8);
+}
+
+.add input {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--target);
+  padding: 0 var(--space-12);
+  border: var(--field-border);
+  border-radius: var(--corner);
+  background: var(--field-ground);
+  color: var(--text);
+  font-size: var(--size-row);
+}

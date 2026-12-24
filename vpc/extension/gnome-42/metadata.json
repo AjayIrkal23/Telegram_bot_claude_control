@@ -1,0 +1,8 @@
+{
+  "uuid": "virtual-pc@docketrun",
+  "name": "Docketrun Assist",
+  "description": "Lets the Docketrun Assist app list windows and use the clipboard of this PC.",
+  "shell-version": ["42"],
+  "session-modes": ["user", "unlock-dialog"],
+  "version": 1
+}

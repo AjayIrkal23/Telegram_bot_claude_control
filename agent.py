@@ -16,12 +16,14 @@ from dataclasses import asdict
 from pathlib import Path
 
 import account
+import chatfiles
 import github as gh
 import sessions
 from history import list_chats
 from projects import list_projects, resolve_project
 
 URL_WAIT = 30  # seconds a start waits for claude to print its link
+APP_WAIT = {"page": 2, "speed": 60, "chat_files": 1800}  # seconds for a request to the app: every page of a PC waits for the first one
 
 
 def roots() -> list[Path]:
@@ -121,11 +123,7 @@ async def find(key: str) -> dict | None:
 
 async def about(s: sessions.Session) -> dict:
     """What the page of a session shows: since when, its link as far as the screen still has it, and its last lines."""
-    _, meta = await sessions._tmux("display-message", "-p", "-t", f"={s.name}:", "#{session_created} #{@interactive}")
-    since, interactive = (meta.split() + ["", ""])[:2]
-    found = (sessions.RC_URL_RE if interactive == "1" else sessions.URL_RE).findall(await sessions.output(s.name))
-    return {**asdict(s), "label": label(s.folder), "since": int(since) if since.isdigit() else 0,
-            "url": found[-1].rstrip(".,)") if found and not s.dead else None, "tail": await sessions.tail(s.name)}
+    return {**asdict(s), "label": label(s.folder), "url": sessions.link(s, await sessions.output(s.name)), "tail": await sessions.tail(s.name)}
 
 
 async def session(key: str) -> dict | None:
@@ -135,7 +133,10 @@ async def session(key: str) -> dict | None:
 
 
 async def running() -> list[dict]:
-    return [{**asdict(s), "label": label(s.folder)} for s in await sessions.list_sessions()]
+    """Every session, with its link: one look for a whole list, because the app looks again every few seconds."""
+    found = await sessions.list_sessions()
+    links = await sessions.links(found)
+    return [{**asdict(s), "label": label(s.folder), "url": links.get(s.name)} for s in found]
 
 
 async def tail(session: str, lines: int = 25) -> str:
@@ -165,8 +166,8 @@ async def login(email: str) -> dict:
     return {"url": url, "screen": "" if url else await account.screen(15)}
 
 
-async def login_code(code: str) -> dict:
-    result = await account.submit(code)
+async def login_code(code: str, seen: str | None = None) -> dict:
+    result = await account.submit(code, seen)
     return {"result": result, "screen": await account.screen(), "at": int(time.time()),
             "running": [s.name for s in await sessions.list_sessions() if not s.dead]}
 
@@ -185,16 +186,53 @@ async def github_result(code: str) -> dict:
     return {"state": state, "user": await gh.user() if state == "ok" else None, "screen": await gh.screen() if state == "failed" else ""}
 
 
-OPS = {f.__name__: f for f in (info, projects, folder, find, chats, open_chat, running, session, tail, stop, stop_older,
-                               whoami, login, login_code, github, github_login, github_result)}
+async def targets() -> list[dict]:
+    return await asyncio.to_thread(chatfiles.targets)
+
+
+async def receive(file: dict, target: str) -> dict:
+    return await asyncio.to_thread(chatfiles.receive, file, target)
+
+
+async def send_files(paths: list[str], chat: int | None = None) -> dict:
+    return await asyncio.to_thread(chatfiles.send_files, paths, chat)
+
+
+async def keep_files(chat: int, question: dict) -> None:
+    chatfiles.keep_files(chat, question)
+
+
+async def kept_files(chat: int, question: str) -> dict | None:
+    return chatfiles.kept_files(chat, question)
+
+
+async def vpc(cmd: str, args: dict | None = None):
+    """One request to the agent of Docketrun Assist on this PC. The bot's service has no XDG_RUNTIME_DIR."""
+    folder = os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}"
+    writer = None
+    try:
+        reader, writer = await asyncio.wait_for(asyncio.open_unix_connection(f"{folder}/vpc/ctl.sock", limit=2**20), 5)
+        writer.write(json.dumps({"cmd": cmd, "args": args or {}}).encode() + b"\n")
+        answer = json.loads(await asyncio.wait_for(reader.readline(), APP_WAIT.get(cmd, 10)))
+    except (OSError, ValueError, asyncio.TimeoutError):
+        raise RuntimeError(f"Docketrun Assist is not running on {chatfiles.pc_name()}.") from None
+    finally:
+        if writer:
+            writer.close()
+    if "error" in answer:
+        raise RuntimeError(answer["error"])
+    return answer["ok"]
+
+
+OPS = {f.__name__: f for f in (info, projects, folder, find, chats, open_chat, running, session, tail, stop, stop_older, sessions.clear, whoami,
+                               login, login_code, github, github_login, github_result, targets, receive, send_files, keep_files, kept_files, vpc)}
 
 
 def read_env(file: Path) -> None:
     """The service gets its settings from systemd, a call through ssh has none: those that matter here are read from the same .env."""
-    for line in file.read_text().splitlines() if file.exists() else ():
-        key, _, value = line.partition("=")
-        if key.strip() in ("PROJECTS_ROOT", "CLAUDE_CMD", "GITHUB_SCOPES"):
-            os.environ.setdefault(key.strip(), value.strip().strip("\"'"))
+    for key, value in chatfiles.settings(file).items():
+        if key in ("PROJECTS_ROOT", "CLAUDE_CMD", "GITHUB_SCOPES"):
+            os.environ.setdefault(key, value)
 
 
 def main() -> None:

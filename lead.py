@@ -2,6 +2,7 @@
 
 The first PC of PCS leads: it always listens, and every BEAT seconds it touches a file on the others through ssh. Another PC listens only while
 that file is older than SILENT seconds. So it answers /start when the first one is switched off, and it needs no access to the first one.
+Of what he sends while nobody listens, the first PC keeps the files and drops the rest.
 """
 from __future__ import annotations
 
@@ -44,6 +45,7 @@ class Listener:
         self.app, self.pcs, self.leads = app, pcs, pcs[0].here
         self.hold = 0.0                         # a PC that stands by does not listen before this moment
         self.heard: list[str] | None = None     # who heard the last beat
+        self.read: int | None = None            # up to where the leader has read what was sent while nobody listened
 
     def on_error(self, error: TelegramError) -> None:
         if isinstance(error, Conflict) and not self.leads:
@@ -61,14 +63,30 @@ class Listener:
             self.heard = heard
         return True
 
+    async def keep_files(self) -> bool:
+        """What was sent while nobody listened, for the leader: his files go on to the handlers, the rest is dropped (an old Stop tap must not be
+        carried out now). False: Telegram did not hand all of it over, because of a lost line or because the other PC still listens."""
+        try:
+            while updates := await self.app.bot.get_updates(offset=self.read, timeout=0):
+                self.read = updates[-1].update_id + 1
+                for update in updates:
+                    if update.message and not update.message.text:
+                        self.app.update_queue.put_nowait(update)
+        except TelegramError as e:
+            log.warning("what was sent meanwhile was not read yet: %s", e)
+            return False
+        return True
+
     async def step(self) -> None:
         listen = await self.wanted()
         if listen == self.app.updater.running:
             return
+        if listen and self.leads and not await self.keep_files():
+            return                              # again with the next beat: to listen now would mean to lose his files or to carry out old taps
         log.info("%s listening to Telegram", "start" if listen else "stop")
         if listen:
-            # what was sent while nobody listened: the leader drops it (an old Stop tap), a PC that takes over answers it (his /start)
-            await self.app.updater.start_polling(drop_pending_updates=self.leads, error_callback=self.on_error)
+            # nothing is dropped here: the leader has just read it, and a PC that takes over answers it (his /start)
+            await self.app.updater.start_polling(drop_pending_updates=False, error_callback=self.on_error)
         else:
             await self.app.updater.stop()
 

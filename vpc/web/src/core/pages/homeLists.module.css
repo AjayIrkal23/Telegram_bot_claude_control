@@ -1,0 +1,197 @@
+/* What stands below or beside the PCs on Home. */
+.list h2,
+.load th {
+  color: var(--hint);
+  font-size: var(--size-note);
+  font-weight: 400;
+  line-height: 20px;
+  text-align: left;
+}
+
+/* Rows of 40 px that a finger meets as 44: each reaches 2 px into its neighbours. */
+.list li {
+  display: flow-root;
+}
+
+.list li button {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  width: 100%;
+  min-height: 44px;
+  margin: -2px 0;
+}
+
+/* It says something and opens nothing. */
+.list li p {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: var(--row);
+  color: var(--hint);
+}
+
+.list li button > :first-child {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.list b {
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.list b[data-warn] {
+  color: var(--warn);
+}
+
+.list em {
+  color: var(--danger);
+  font-style: normal;
+}
+
+.list code {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--hint);
+  font-family: var(--mono);
+  font-size: var(--size-mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.list li button > span:last-child,
+.list time {
+  flex: none;
+  margin-left: auto;
+  color: var(--hint);
+  font-size: var(--size-note);
+}
+
+.list li button > span[data-cut] {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.list time {
+  font-family: var(--mono);
+  font-size: var(--size-mono);
+}
+
+.list .job button {
+  display: grid;
+  gap: var(--space-8);
+  padding: var(--space-4) 0;
+}
+
+.list .job button > span {
+  display: flex;
+  gap: var(--space-8);
+  margin: 0;
+  color: var(--text);
+  font-size: var(--size-row);
+}
+
+.job b {
+  flex: 1;
+  font-weight: 600;
+}
+
+.job span span {
+  color: var(--hint);
+  font-size: var(--size-note);
+}
+
+.job i {
+  height: 2px;
+  border-radius: 1px;
+  background: linear-gradient(90deg, var(--text) var(--done), var(--unlit) var(--done));
+}
+
+/* Each column ends where the picture of its PC ends, and the names of the figures stand in the first one. */
+.load {
+  display: grid;
+  width: 100%;
+}
+
+.load thead,
+.load tbody {
+  display: contents;
+}
+
+.load tr {
+  display: grid;
+  grid-template-columns: repeat(var(--pcs), minmax(0, 1fr));
+  column-gap: var(--space-16);
+}
+
+.load tr > :first-child {
+  position: absolute;
+}
+
+.load thead th {
+  display: flex;
+  justify-content: space-between;
+  padding: 0;
+}
+
+.load thead th:not(:nth-child(2)) {
+  justify-content: flex-end;
+}
+
+.load td {
+  padding: 0;
+}
+
+.load button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  width: 100%;
+  min-height: 44px;
+  margin: -2px 0;
+}
+
+.load td:not(:nth-child(2)) button {
+  justify-content: flex-end;
+}
+
+.load i {
+  font-family: var(--mono);
+  font-style: normal;
+  white-space: nowrap;
+}
+
+.load td[data-old] i {
+  color: var(--hint);
+}
+
+.list button:focus-visible,
+.load button:focus-visible {
+  border-radius: var(--corner);
+}
+
+@media (hover: hover) {
+  .list button:hover,
+  .load button:hover {
+    color: color-mix(in srgb, var(--text) 72%, transparent);
+  }
+}
+
+@container app (min-width: 37.5rem) {
+  .list h2 {
+    margin-bottom: var(--space-4);
+  }
+
+  .list li button {
+    min-height: var(--row);
+    margin: 0;
+  }
+}

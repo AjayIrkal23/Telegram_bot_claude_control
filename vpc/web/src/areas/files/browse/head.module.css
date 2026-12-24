@@ -1,0 +1,153 @@
+/* The line above a folder, the way to it, and the places of the PC */
+.head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-8);
+  min-height: var(--head);
+  padding: 0 var(--space-4) 0 var(--edge);
+}
+
+.head > button:first-child {
+  margin: 0 calc(-1 * var(--space-4)) 0 calc(-1 * var(--space-12));
+}
+
+.head h1,
+.names p {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.head h1 {
+  font-size: var(--size-title);
+  font-weight: 600;
+  line-height: 1.1765;
+}
+
+.names {
+  flex: 1;
+  align-self: stretch;
+  min-width: 0;
+  text-align: left;
+}
+
+.names p,
+.who {
+  color: var(--hint);
+  font-size: var(--size-note);
+  line-height: 1.2308;
+}
+
+/* As root: said in words and in the colour of danger */
+.head[data-root] .who,
+.head[data-root] .names span {
+  color: var(--danger);
+}
+
+.does {
+  display: flex;
+  flex: none;
+  align-items: center;
+  margin-left: auto;
+}
+
+.other {
+  display: grid;
+  place-items: center;
+  width: var(--target);
+  height: var(--target);
+  border-radius: var(--corner);
+}
+
+.other:active {
+  background: var(--soft);
+}
+
+/* From 600 px in one line: the name, whose it is, the way */
+@container app (min-width: 37.5rem) {
+  .head {
+    gap: var(--space-12);
+    min-height: 56px;
+    padding-right: var(--space-12);
+  }
+
+  .head h1 {
+    flex: 0 1 auto;
+    min-width: 3rem;
+  }
+
+  .who {
+    flex: none;
+    font-size: var(--size-row);
+  }
+
+  .who + .way {
+    margin-left: calc(-1 * var(--space-8));
+  }
+
+  .does {
+    gap: var(--space-4);
+  }
+}
+
+.way {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  min-width: 0;
+  overflow-x: auto;
+  color: var(--hint);
+  font-family: var(--mono);
+  font-size: var(--size-mono);
+  white-space: nowrap;
+  scrollbar-width: none;
+}
+
+/* "~" and "/" are narrow */
+.way button {
+  min-width: var(--target);
+  min-height: var(--target);
+  padding: 0 var(--space-4);
+  border-radius: var(--corner);
+}
+
+.way button[aria-current] {
+  color: var(--text);
+}
+
+.way button:focus-visible,
+.places button:focus-visible {
+  outline-offset: -2px;
+}
+
+/* The places of the PC in words. On a phone the next one looks in at the edge, and he sees that there are more */
+.places {
+  display: flex;
+  flex: none;
+  overflow-x: auto;
+  padding: 0 calc(var(--edge) - var(--space-8));
+  scrollbar-width: none;
+}
+
+.places button {
+  flex: none;
+  min-height: var(--target);
+  padding: 0 var(--space-8);
+  border-radius: var(--corner);
+  color: var(--hint);
+  font-size: var(--size-label);
+  white-space: nowrap;
+}
+
+.places button[aria-current] {
+  color: var(--text);
+  font-weight: 600;
+}
+
+@media (hover: hover) {
+  .way button:hover,
+  .places button:hover {
+    color: var(--text);
+  }
+}

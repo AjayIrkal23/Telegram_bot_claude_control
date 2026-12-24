@@ -1,0 +1,126 @@
+@import './fonts.css';
+@import './sizes.css';
+@import './tokens.css';
+@import './code.css';
+@import './solid.css';
+@import './motion.css';
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+  overscroll-behavior: none;
+}
+
+body {
+  background: var(--page);
+  color: var(--text);
+  font: 400 var(--size-row)/1.3333 var(--font);
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+
+#root {
+  height: 100%;
+}
+
+h1,
+h2,
+h3,
+p,
+ul,
+ol,
+dl,
+dd,
+figure {
+  margin: 0;
+  padding: 0;
+}
+
+ul,
+ol {
+  list-style: none;
+}
+
+button,
+input,
+textarea,
+select {
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+}
+
+/* An iPhone enlarges the whole page for a field with smaller type, whatever a module says. */
+@media (pointer: coarse) {
+  input:not([data-large]),
+  textarea:not([class*='xterm']),
+  select {
+    font-size: max(1rem, 16px) !important;
+  }
+}
+
+button {
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+button:disabled,
+[aria-disabled='true'] {
+  cursor: default;
+}
+
+a {
+  color: var(--link);
+}
+
+svg {
+  flex: none;
+}
+
+:focus {
+  outline: none;
+}
+
+:focus-visible {
+  outline: 2px solid var(--line, var(--text));
+  outline-offset: 2px;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--line, var(--text)) 28%, transparent);
+}
+
+/* What a PC shows can be anything, in the dark theme a white window too. Below a sheet it goes back towards the page, else nobody could read
+   what stands on the glass. On an upright phone no sheet reaches the pictures of Home: there they stay. */
+:root:has(dialog[open]) main [data-pic]:not(dialog *) {
+  opacity: 0.35;
+}
+
+@media (max-width: 599px) and (min-height: 701px) {
+  @container app (min-width: 21rem) {
+    :root:has(dialog[open]) main [data-pic='home']:not(dialog *) {
+      opacity: 1;
+    }
+  }
+}
+
+.vh {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

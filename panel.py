@@ -22,6 +22,8 @@ GONE = ("message to edit not found", "message can't be edited", "message_id_inva
 TRIES, LONGEST_WAIT = 3, 30      # attempts at one edit; a longer flood wait than this is given up
 SOON = 1.2                       # an answer that takes longer than this gets a "◐" page first
 KEYBOARD_LINGER = 3.0            # how long the message that removes the old reply keyboard stays
+AGAIN = (0, 2, 10, 60, 300, 900)  # pauses before the end of a work is told (again)
+NOTE = 30                        # how long a message stays that only says that something went well
 TASKS: set[asyncio.Task] = set()     # not awaited when the bot stops
 
 
@@ -39,19 +41,22 @@ def _saved() -> dict:
 
 
 class Panel:
-    KEPT = ("message", "pc", "login", "cleared", "notices", "doomed", "below")
+    KEPT = ("message", "pc", "login", "cleared", "notices", "doomed", "below", "waits", "told")
 
     def __init__(self, chat: int, **kept):
         self.chat = chat
         self.message: int | None = None      # the panel
         self.pc: str | None = None           # the PC he is on: typed words search its projects
-        self.login: list | None = None       # ["email", pc] or ["code", pc, email] while a Claude login waits for him
+        self.login: list | None = None       # ["email", pc] or ["code", pc, email, state] while a Claude login waits for him
         self.cleared = False                 # the reply keyboard of before has been taken away
         self.notices: list[int] = []         # messages beside the panel
         self.doomed: list[int] = []          # old panels: removed when the next one has been sent
         self.below = 0                       # his messages removed since the panel was sent; more under it means: move it down
+        self.waits: list | None = None       # [label, data] of a question he has left open: the first page has its button
+        self.told: dict[str, str] = {}       # what is said once -> to which question or page it belongs
         self.__dict__.update({k: v for k, v in kept.items() if k in self.KEPT})
         self.view, self.seq, self.link = "", 0, ""  # in memory only: page shown, its number, the Claude sign-in link
+        self.arrived = 0                     # files that he has sent since the start: only the last of several asks
         self.lock = asyncio.Lock()
 
     def save(self) -> None:
@@ -111,7 +116,9 @@ class Screen:
 
     async def show(self, page: tuple[str, list], answer: bool = True) -> bool:
         """Draws `page` (text, button rows) in the panel. False: he has moved on, nothing was drawn."""
-        text, markup = page[0], InlineKeyboardMarkup(page[1]) if page[1] else None
+        waits = self.panel.waits if self.view == "h" else None
+        rows = [*([[Btn(waits[0], callback_data=waits[1])]] if waits else []), *page[1]]
+        text, markup = page[0], InlineKeyboardMarkup(rows) if rows else None
         async with self.panel.lock:
             for left in range(TRIES - 1, -1, -1):
                 if not self.current:
@@ -160,8 +167,8 @@ async def soon(screen: Screen, job, waiting: tuple[str, list]):
     return await task
 
 
-async def notify(bot, panel: Panel, text: str, rows: tuple = (), life: float = 0, silent: bool = False) -> None:
-    """A message beside the panel, for what he has to notice while he is elsewhere. OK removes it, so does /start."""
+async def notify(bot, panel: Panel, text: str, rows: tuple = (), life: float = 0, silent: bool = False) -> bool:
+    """A message beside the panel, for what he has to notice while he is elsewhere. OK removes it, so does /start. False: it was not sent."""
     markup = InlineKeyboardMarkup([*rows, [Btn("OK", callback_data="k")]])
     with suppress(TelegramError):
         sent = await bot.send_message(panel.chat, text, reply_markup=markup, disable_notification=silent, **PLAIN)
@@ -169,6 +176,23 @@ async def notify(bot, panel: Panel, text: str, rows: tuple = (), life: float = 0
         panel.save()
         if life:
             background(_later(life, lambda: dismiss(bot, panel, sent.message_id)))
+        return True
+    return False
+
+
+async def finish(screen: Screen, page: tuple[str, list], bad: bool = False) -> None:
+    """The end of a work that ran by itself: in the panel, or beside it when he has moved on. Told again while Telegram does not take it.
+    bad: he has to see it, so the message stays and has the buttons of the page."""
+    for pause in AGAIN:
+        await asyncio.sleep(pause)
+        try:
+            if await screen.show(page):
+                return screen.panel.save()
+        except TelegramError as e:
+            log.warning("the end of a work was not shown yet: %s", e)
+            continue
+        if await notify(screen.bot, screen.panel, page[0], tuple(page[1][:-1]) if bad else (), life=0 if bad else NOTE, silent=not bad):
+            return
 
 
 async def _later(seconds: float, job) -> None:

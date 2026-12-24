@@ -61,5 +61,30 @@ def test_stop_older_stops_only_what_ran_before(tmp_path: Path, monkeypatch):
     asyncio.run(run())
 
 
+def test_clear_takes_only_what_has_ended_off_the_list(tmp_path: Path, monkeypatch):
+    ended, live = tmp_path / "ended", tmp_path / "live"
+    ended.mkdir(), live.mkdir()
+
+    async def run():
+        await sessions.start(ended, ["sh", "-c", "exit 1"])
+        await sessions.start(live, URL_CMD)
+        while not (await sessions.find(ended)).dead:
+            await asyncio.sleep(0.05)
+        await agent.OPS["clear"](names=["rc-live"])
+        assert len(await sessions.list_sessions()) == 2
+        await agent.OPS["clear"](names=["rc-ended", "rc-live", "rc-nothing"])
+        assert await sessions.list_sessions() == [sessions.Session("rc-live", str(live), False)]
+
+        # started anew right after the look at the list, and a row that a folder name with a line break has forged
+        async def before():
+            return [sessions.Session(name, str(live), True) for name in ("rc-live", "rc-live' ; kill-server ; '")]
+        with monkeypatch.context() as only_here:             # never monkeypatch.undo(): it would bring back the real tmux socket
+            only_here.setattr(sessions, "list_sessions", before)
+            await agent.OPS["clear"](names=["rc-live", "rc-live' ; kill-server ; '"])
+        assert [s.name for s in await sessions.list_sessions()] == ["rc-live"]
+
+    asyncio.run(run())
+
+
 def test_the_new_actions_can_be_called_from_the_other_pc():
-    assert {"find", "session", "stop_older"} <= set(agent.OPS)
+    assert {"find", "session", "stop_older", "clear"} <= set(agent.OPS)

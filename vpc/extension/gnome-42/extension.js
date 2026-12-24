@@ -1,0 +1,75 @@
+// Docketrun Assist for GNOME 42 (imports.gi). The same calls as gnome-46/extension.js.
+/* exported init */
+const {Gio, GLib, Meta, Shell, St} = imports.gi;
+const Main = imports.ui.main;
+
+const NAME = 'in.docketrun.Pc1';
+const PATH = '/in/docketrun/Pc1';
+const IFACE = `<node><interface name="${NAME}">
+  <method name="Windows"><arg type="s" direction="out"/></method>
+  <method name="Activate"><arg type="t" direction="in"/></method>
+  <method name="Minimize"><arg type="t" direction="in"/></method>
+  <method name="Close"><arg type="t" direction="in"/></method>
+  <method name="GetClipboard"><arg type="s" direction="out"/></method>
+  <method name="SetClipboard"><arg type="s" direction="in"/></method>
+</interface></node>`;
+
+class Pc1 {
+    _windows() {
+        return global.display.get_tab_list(Meta.TabList.NORMAL_ALL, null);
+    }
+
+    _window(id) {
+        const found = this._windows().find(window => window.get_id() === id);
+        if (!found)
+            throw new Error('no such window');
+        return found;
+    }
+
+    Windows() {
+        const tracker = Shell.WindowTracker.get_default();
+        return JSON.stringify(this._windows().map(window => ({
+            id: window.get_id(), title: window.get_title() ?? '', app: tracker.get_window_app(window)?.get_id() ?? '',
+            pid: window.get_pid(), monitor: window.get_monitor(), focused: window.has_focus(), minimized: window.minimized,
+        })));
+    }
+
+    Activate(id) {
+        Main.activateWindow(this._window(id));
+    }
+
+    Minimize(id) {
+        this._window(id).minimize();
+    }
+
+    Close(id) {
+        this._window(id).delete(global.get_current_time());
+    }
+
+    GetClipboardAsync(_params, invocation) {
+        St.Clipboard.get_default().get_text(St.ClipboardType.CLIPBOARD,
+            (_board, text) => invocation.return_value(new GLib.Variant('(s)', [text ?? ''])));
+    }
+
+    SetClipboard(text) {
+        St.Clipboard.get_default().set_text(St.ClipboardType.CLIPBOARD, text);
+    }
+}
+
+class DocketrunAssist {
+    enable() {
+        this._dbus = Gio.DBusExportedObject.wrapJSObject(IFACE, new Pc1());
+        this._dbus.export(Gio.DBus.session, PATH);
+        this._name = Gio.DBus.session.own_name(NAME, Gio.BusNameOwnerFlags.NONE, null, null);
+    }
+
+    disable() {
+        this._dbus.unexport();
+        Gio.DBus.session.unown_name(this._name);
+        this._dbus = null;
+    }
+}
+
+function init() {
+    return new DocketrunAssist();
+}

@@ -20,6 +20,7 @@ import sessions
 
 NAME = "auth-github"
 GH = "gh"
+WAITS = 960   # seconds until a login that nobody finishes ends: GitHub's code is good for 15 minutes
 CODE_RE = re.compile(r"[Oo]ne-time code[^A-Z0-9]*([A-Z0-9]{4}-[A-Z0-9]{4})")
 
 
@@ -38,6 +39,7 @@ async def user(timeout: float = 5.0) -> str | None:
     finally:
         if p.returncode is None:
             p.kill()
+            await p.wait()
     if p.returncode == 0:
         return out.decode().strip()
     return "" if p.returncode == 4 or b"401" in err or b"gh auth login" in err else None
@@ -45,11 +47,11 @@ async def user(timeout: float = 5.0) -> str | None:
 
 async def start() -> str | None:
     """Starts a login, replacing one that was not finished, and returns its one-time code. None: gh printed none (see screen())."""
-    await sessions._tmux("kill-session", "-t", f"={NAME}")
+    await sessions.end(NAME)
     scopes = shlex.quote(os.environ.get("GITHUB_SCOPES") or "workflow")  # beside gh's own: repo, read:org, gist
     # without a question at the prompt gh waits for the page at once; setup-git: git over https uses this login
-    script = (f"BROWSER=true GH_PROMPT_DISABLED=1 {GH} auth login --hostname github.com --git-protocol https --web --insecure-storage"
-              f" --scopes {scopes} < /dev/null && {GH} auth setup-git --hostname github.com")
+    script = (f"BROWSER=true GH_PROMPT_DISABLED=1 timeout --foreground -k 5 {WAITS}"
+              f" {GH} auth login --hostname github.com --git-protocol https --web --insecure-storage --scopes {scopes} < /dev/null && {GH} auth setup-git --hostname github.com")
     code, out = await sessions._tmux("new-session", "-d", "-s", NAME, "-c", f"{Path.home()}/", "-x", "220", "-y", "50",
                                      shlex.join(sessions.in_login_shell(["sh", "-c", script])),
                                      ";", "set-option", "-t", NAME, "remain-on-exit", "on")

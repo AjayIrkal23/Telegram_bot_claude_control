@@ -1,0 +1,147 @@
+/* The list and what he has chosen from it. Rows, buttons and surfaces are the kit's; here is only how they stand. */
+.panes {
+  display: grid;
+  grid-template: minmax(0, 1fr) / 21rem minmax(0, 1fr);
+  height: 100%;
+}
+
+.pane {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.pane + .pane {
+  border-left: var(--hairline);
+}
+
+/* With less room both lie in one place and one of them is out of sight: the list stays where he left it. */
+@container page (max-width: 47.99rem) {
+  .panes {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .panes > .pane {
+    grid-area: 1 / 1;
+    border: 0;
+  }
+
+  .panes[data-open] > .pane:first-child,
+  .panes:not([data-open]) > .pane:last-child {
+    visibility: hidden;
+  }
+}
+
+.search {
+  display: flex;
+  flex: none;
+  max-width: 760px;
+  padding: 0 var(--space-16) var(--space-8);
+}
+
+.scroll {
+  flex: 1;
+  width: 100%;
+  max-width: 760px;
+  min-height: 0;
+  padding: var(--space-4) var(--space-16) var(--space-24);
+  overflow: auto;
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+/* The PC does not answer: what stands here is from before. */
+.scroll[data-old],
+.none {
+  color: var(--hint);
+}
+
+.quiet {
+  padding: var(--space-4) 0;
+  color: var(--hint);
+  font-size: var(--size-note);
+}
+
+.count {
+  color: var(--hint);
+  font-size: var(--size-note);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Two names in a row; one that is too long for half of it takes the whole row. */
+.folders {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.folders > * {
+  flex: 1 1 50%;
+  min-width: fit-content;
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-8) var(--space-12);
+  padding: var(--space-4) 0 var(--space-8);
+}
+
+.head > div {
+  flex: 1 1 10rem;
+  min-width: 0;
+}
+
+.head h2 {
+  font-size: var(--size-name);
+  font-weight: 600;
+}
+
+.head p {
+  color: var(--hint);
+  font-family: var(--mono);
+  font-size: var(--size-note);
+}
+
+.says {
+  padding: var(--space-4) 0;
+}
+
+.seconds {
+  color: var(--hint);
+  font-variant-numeric: tabular-nums;
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+  padding: var(--space-8) 0 var(--space-16);
+}
+
+/* The screen of a program is wide by nature: it scrolls inside its own box. */
+.output {
+  max-height: 24rem;
+  margin: 0;
+  padding: var(--space-12);
+  overflow: auto;
+  overscroll-behavior-x: contain;
+  font-family: var(--term);
+  font-size: var(--size-note);
+  line-height: 1.45;
+  white-space: pre;
+}
+
+.output:focus-visible {
+  outline-offset: -2px;
+}
+
+/* A title may be as long as a message: its beginning stands here, the chat itself is one tap away. */
+.chat {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}

@@ -1,5 +1,6 @@
 """Telegram bot: one panel in the chat for both PCs. Pick a PC, open a project as a new Claude Code Remote Control session
-or resume a past chat there, watch and stop sessions, log in to Claude and GitHub, lock the screen with Face Guard.
+or resume a past chat there, watch and stop sessions, log in to Claude and GitHub, lock the screen with Face Guard, send files
+to a PC and take some out of it.
 
 Env (see .env.example): TELEGRAM_BOT_TOKEN, ALLOWED_USER_IDS, DENY_TEXT, PC_NAME, PCS, PROJECTS_ROOT, CLAUDE_CMD,
 FACE_GUARD_URL. Only ALLOWED_USER_IDS may use it; anyone else gets DENY_TEXT and their id is logged (that is how you find
@@ -19,6 +20,8 @@ from telegram.error import TelegramError
 from telegram.ext import Application, ApplicationBuilder, CallbackQueryHandler, CommandHandler, ContextTypes, MessageHandler, filters
 
 import account_ui
+import files_out_ui
+import files_ui
 import github_ui
 import guard_ui
 import home_ui
@@ -35,10 +38,14 @@ from ui import ALLOWED, allowed, log, pc_named, pc_tagged
 ROUTES = {"m": (home_ui.pc_page, 0), "l": (project_ui.projects, 1), "f": (project_ui.search, 2), "p": (project_ui.project, 1),
           "r": (project_ui.chats, 2), "n": (project_ui.new, 1), "c": (project_ui.resume, 2),
           "ss": (session_ui.listing, 1), "s": (session_ui.show, 1), "o": (session_ui.output, 1),
-          "x": (session_ui.ask_stop, 1), "y": (session_ui.stop, 1),
+          "x": (session_ui.ask_stop, 1), "y": (session_ui.stop, 1), "cl": (session_ui.clear, 1),
           "a": (account_ui.show, 0), "al": (account_ui.switch, 0), "sq": (account_ui.ask_old, 1), "so": (account_ui.stop_old, 1),
-          "g": (github_ui.show, 0), "gl": (github_ui.login, 0), "gd": (guard_ui.show, 0)}
+          "g": (github_ui.show, 0), "gl": (github_ui.login, 0), "gd": (guard_ui.show, 0),
+          "fq": (files_ui.ask, 1), "ft": (files_ui.put, 2), "fx": (files_ui.cancel, 1),
+          "fl": (files_out_ui.places, 0), "fo": (files_out_ui.folder, 2), "fm": (files_out_ui.mark, 1),
+          "fc": (files_out_ui.unmark, 2), "fs": (files_out_ui.send, 0)}
 COMMANDS = (("start", "Your PCs"), ("projects", "Projects"), ("sessions", "Running sessions"), ("guard", "Face Guard"))
+FILES = (filters.Document.ALL | filters.PHOTO | filters.VIDEO | filters.AUDIO | filters.VOICE | filters.VIDEO_NOTE | filters.ANIMATION)
 # the keys of the reply keyboard that the bot had before: until it is taken away, a tap on one arrives as text
 OLD_KEYS = {"📂 Projects", "🏠 Claude at ~", "🟢 Sessions", "🛡 Face Guard", "🔑 Account", "🐙 GitHub", "🔁 Switch PC"}
 
@@ -118,6 +125,15 @@ async def on_text(update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
     await guarded(screen, pc, project_ui.projects(screen, pc, "0", text))
 
 
+async def on_files(update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
+    """Files that he sends: one question for all that come together, under them. His messages stay."""
+    if not await allowed(update):
+        return
+    panel = panel_for(ctx, update.effective_message.chat_id)
+    if question := await files_ui.take(panel, update.effective_message):
+        await files_ui.ask_below(ctx.bot, panel, question, guarded)
+
+
 async def on_button(update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
     q = update.callback_query
     if not await allowed(update):
@@ -158,13 +174,22 @@ async def set_commands(app: Application) -> None:
         log.warning("the command menu was not set: %s", e)
 
 
+async def on_start(app: Application) -> None:
+    await set_commands(app)
+    try:
+        await files_ui.wake(app, guarded)
+    except Exception:  # noqa: BLE001 - a broken file of questions must not keep the bot from starting
+        log.exception("the files that wait were not looked at")
+
+
 def build(builder: ApplicationBuilder) -> Application:
     # concurrent: a Stop waits up to ~1 min for claude to end its chats; don't freeze every other button
-    app = builder.concurrent_updates(True).post_init(set_commands).build()
+    app = builder.concurrent_updates(True).post_init(on_start).build()
     app.add_handler(CommandHandler([name for name, _ in COMMANDS], on_command))
     app.add_handler(CallbackQueryHandler(guard_ui.on_guard_button, pattern=r"^fg:"))  # before on_button: first match wins
     app.add_handler(CallbackQueryHandler(on_button))
     app.add_handler(MessageHandler(filters.UpdateType.MESSAGE & filters.TEXT & ~filters.COMMAND, on_text))
+    app.add_handler(MessageHandler(filters.UpdateType.MESSAGE & FILES, on_files))
     app.add_error_handler(on_error)
     return app
 

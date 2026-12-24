@@ -1,0 +1,146 @@
+.pane {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--term-ground);
+}
+
+.pane + .pane {
+  border-left: var(--hairline);
+}
+
+/* As root: the stripes that stand on everything of root. */
+.pane[data-root]::before {
+  flex: none;
+  height: var(--space-4);
+  background: repeating-linear-gradient(-45deg, var(--danger) 0 4px, transparent 4px 8px);
+  content: '';
+}
+
+.text {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+.host {
+  position: absolute;
+  inset: 0;
+}
+
+/* Lies over the first lines, at the right on a computer and over the whole width on a phone. */
+.find {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  width: min(100%, 30rem);
+  margin-left: auto;
+  padding: var(--space-4);
+  border-radius: 0 0 var(--corner-card) var(--corner-card);
+  background: var(--bar-ground);
+  box-shadow: var(--bar-edge);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: var(--size-row);
+  backdrop-filter: var(--bar-blur);
+}
+
+.find form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.wanted {
+  display: flex;
+  flex: 1 1 5rem;
+  align-items: center;
+  min-width: 0;
+  min-height: var(--target);
+  padding-right: var(--space-10);
+  border: var(--field-border);
+  border-radius: var(--corner);
+  background: var(--field-ground);
+}
+
+.wanted:focus-within {
+  outline: 2px solid var(--line);
+  outline-offset: -1px;
+}
+
+.wanted input {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  min-height: var(--target);
+  padding: 0 0 0 var(--space-10);
+  border: 0;
+  background: none;
+  font-family: var(--term);
+  font-size: 1rem;
+}
+
+.wanted input:focus-visible {
+  outline: none;
+}
+
+.wanted output {
+  flex: none;
+  color: var(--hint);
+  font-size: var(--size-note);
+  font-variant-numeric: tabular-nums;
+}
+
+.wanted output[data-wrong] {
+  color: var(--danger);
+}
+
+.find form > :global(button) {
+  flex: none;
+}
+
+.switches {
+  display: flex;
+  flex: none;
+}
+
+.switches button {
+  min-width: var(--target);
+  min-height: var(--target);
+  border-radius: var(--corner);
+  color: var(--hint);
+  font-family: var(--term);
+  font-size: var(--size-label);
+  text-align: center;
+}
+
+.switches button[aria-pressed='true'] {
+  background: var(--pressed);
+  color: var(--text);
+}
+
+.trouble {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4) var(--space-16);
+  padding: var(--space-6) var(--space-16);
+  border-bottom: var(--hairline);
+  background: var(--bar-solid);
+}
+
+.trouble p {
+  flex: 1 1 14rem;
+  overflow-wrap: anywhere;
+  font-weight: 500;
+}
+
+.answers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-6);
+}

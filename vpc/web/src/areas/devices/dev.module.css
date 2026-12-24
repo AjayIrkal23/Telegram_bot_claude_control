@@ -1,0 +1,79 @@
+/* What the device pages have beside the kit. Colours, corners and times are the tokens of the core. */
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+  padding: var(--space-12) var(--space-16);
+}
+
+.buttons > * {
+  flex: 1 1 auto;
+}
+
+.block {
+  margin-top: var(--space-20);
+}
+
+.note {
+  padding: var(--space-8) var(--space-16) 0;
+  color: var(--hint);
+  font-size: var(--size-note);
+  overflow-wrap: anywhere;
+}
+
+.warn {
+  padding: var(--space-8) var(--space-16);
+  color: var(--danger);
+  font-size: var(--size-note);
+}
+
+.pad {
+  padding: var(--space-8) var(--space-16);
+}
+
+.stale {
+  color: var(--hint);
+}
+
+.picture {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: var(--corner-card);
+}
+
+/* The sound switch of the overview takes the whole row of the grid, with its slider below. */
+.wide {
+  display: grid;
+  grid-column: 1 / -1;
+  gap: var(--space-4);
+}
+
+.under {
+  border-radius: var(--corner-card);
+  background: var(--card-ground);
+  box-shadow: var(--card-edge);
+  backdrop-filter: var(--card-blur);
+}
+
+.form {
+  display: grid;
+  gap: var(--space-12);
+  padding: var(--space-8) 0;
+}
+
+.form label {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.form input {
+  min-height: var(--target);
+  width: 100%;
+  padding: 0 var(--space-12);
+  border: var(--field-border);
+  border-radius: var(--corner);
+  background: var(--field-ground);
+  color: var(--text);
+  font-size: var(--size-row);
+}

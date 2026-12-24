@@ -7,14 +7,14 @@ import agent
 import sessions
 from fakechat import Chat
 
-LINK = "https://claude.com/cai/oauth/authorize?x=1"
+LINK = "https://claude.com/cai/oauth/authorize?x=1&state=first"
 CODE = "good_code_0123456789#state"
 
 
 def claude(pc, result: str = "ok", running=("rc-a", "rc-b")) -> None:
     pc.answers |= {"login": {"url": LINK, "screen": ""}, "whoami": "old@example.com (Max)", "stop_older": len(running),
-                   "login_code": lambda code: {"result": result, "screen": f"Paste code here if prompted > {code}\nEmail: new@example.com",
-                                               "running": list(running), "at": 1760000000},
+                   "login_code": lambda code, seen: {"result": result, "running": list(running), "at": 1760000000,
+                                                     "screen": f"Paste code here if prompted > {code}\nEmail: new@example.com"},
                    "projects": {"root": "/r", "names": ["alpha"]}}
 
 
@@ -39,7 +39,7 @@ def test_a_claude_account_switch_inside_the_panel(two):
         await chat.type("12 34")
         assert "✕ That is not the code" in chat.text() and two[1].did("login_code") == []
         await chat.type(CODE)
-        assert two[1].did("login_code") == [{"code": CODE}] and "✓ Logged in." in chat.text()
+        assert two[1].did("login_code") == [{"code": CODE, "seen": "first"}] and "✓ Logged in." in chat.text()
         assert "Email: new@example.com" in chat.text() and "good_code" not in chat.text()
         assert "2 running sessions still use the old account." in chat.text()
         assert chat.his_messages() == [] and len(chat.bot_messages()) == 1          # nothing he typed is left in the chat
@@ -59,8 +59,8 @@ def test_the_switch_through_the_real_pc_stops_the_sessions_of_the_old_account(mi
     async def start(email):
         return LINK
 
-    async def submit(code):
-        pasted.append(code)
+    async def submit(code, seen=None):
+        pasted.append((code, seen))
         return "ok"
 
     async def screen(lines=12):
@@ -84,7 +84,7 @@ def test_the_switch_through_the_real_pc_stops_the_sessions_of_the_old_account(mi
         await chat.tap("Switch account")
         await chat.type("new@example.com")
         await chat.type(CODE)
-        assert pasted == [CODE] and "1 running session still uses the old account." in chat.text()
+        assert pasted == [(CODE, "first")] and "1 running session still uses the old account." in chat.text()
         await chat.tap("Stop that session")
         await chat.tap("Stop them")
         assert "✓ Stopped 1 session of the old account." in chat.text() and await sessions.list_sessions() == []
@@ -118,8 +118,11 @@ def test_a_waiting_login_survives_a_restart_of_the_bot(two):
         await chat.type("new@example.com")
         chat.restart()
         await chat.type(CODE)
-        assert two[0].did("login_code") == [{"code": CODE}] and "✓ Logged in." in chat.text()
+        assert two[0].did("login_code") == [{"code": CODE, "seen": "first"}] and "✓ Logged in." in chat.text()
         assert "old account" not in chat.text() and chat.labels() == ["‹ mercy"]
+        chat.ctx.chat_data["panel"].login = ["code", "mercy", "new@example.com"]                     # saved by the bot of before
+        await chat.type(CODE)
+        assert two[0].did("login_code")[1:] == [{"code": CODE, "seen": None}] and "✓ Logged in." in chat.text()
 
     asyncio.run(run())
 
@@ -128,7 +131,7 @@ def test_every_end_of_a_claude_login(two):
     async def run():
         chat = Chat()
         for result, says, buttons in (("failed", "✕ Login failed. Nothing was changed.", ["Start again", "‹ mercy"]),
-                                      ("gone", "○ No login is waiting any more.", ["Start again", "‹ mercy"]),
+                                      ("gone", "○ This login is over: it has ended, or a newer one took its place.", ["Start again", "‹ mercy"]),
                                       ("pending", "◐ Claude is still busy with it.", ["Cancel"])):
             claude(two[0], result=result)
             await on_pc(chat, "mercy")
@@ -156,7 +159,7 @@ def test_a_login_that_ends_while_he_is_elsewhere_comes_as_a_note(two):
             return {"result": "ok", "screen": "", "running": [], "at": 1}
 
         claude(two[0])
-        two[0].answers["login_code"] = lambda code: checking()
+        two[0].answers["login_code"] = lambda code, seen: checking()
         chat = Chat()
         await on_pc(chat, "mercy")
         await chat.tap("Claude login")

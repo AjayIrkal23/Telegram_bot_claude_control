@@ -1,0 +1,51 @@
+#!/bin/bash
+# A stand-in for Claude Code, for tests: it prints what the bot looks for and keeps nothing but notes in ~/fake.
+#   ~/fake/mode   "dies": ends while it starts     "silent": runs without a link     "stuck": ignores Ctrl-C for a while
+#                 "any-state": a login does not look at what stands behind the # of a code
+#   ~/fake/slow   when it is there, a session needs two seconds after its last Ctrl-C
+#   ~/fake/ran    one line for each start: the folder, then the arguments     ~/fake/keys   one line for each Ctrl-C
+fake=$HOME/fake
+mkdir -p "$fake"
+mode=$(cat "$fake/mode" 2>/dev/null)
+echo "$PWD|$*" >> "$fake/ran"
+
+number() {      # the how manieth login this is
+  echo x >> "$fake/logins"
+  wc -l < "$fake/logins" | tr -d ' '
+}
+
+case "$1 $2" in
+  "auth login")
+    n=$(number)
+    [ "$mode" = dies ] && { echo "Error: no network"; exit 1; }
+    echo "If the browser didn't open, visit: https://claude.com/cai/oauth/authorize?code=true&login_hint=$4&state=state-$n-0123456789"
+    while :; do
+      printf 'Paste code here if prompted > '
+      read -r code || exit 1
+      case "$code" in
+        "-good-code-$n-abcdef#state-$n-0123456789") break ;;
+        slow-*) echo; echo "One moment." ;;
+        "-good-code-$n-abcdef#"*) [ "$mode" = any-state ] && break; echo "OAuth error: invalid state"; exit 1 ;;
+        *) echo "OAuth error: invalid code"; exit 1 ;;
+      esac
+    done
+    printf '{"oauthAccount": {"emailAddress": "%s", "planDisplayName": "Max"}}' "$4" > "$HOME/.claude.json"
+    echo "Login successful." ;;
+  "auth status") echo "Email: from the file" ;;
+  *)
+    [ "$mode" = dies ] && { echo "Error: something is wrong with this folder"; exit 1; }
+    presses=1
+    case "$*" in *--resume*) presses=2 ;; esac                  # the interactive one ends at the second Ctrl-C
+    trap 'echo x >> "$fake/keys"; presses=$((presses - 1))
+          [ $presses -le 0 ] && [ "$mode" != stuck ] && { [ -e "$fake/slow" ] && sleep 2; echo "ended by a key"; exit 0; }' INT
+    if [ "$mode" = silent ]; then
+      echo "Connecting, this takes a while"
+    elif [ $presses = 2 ]; then
+      echo "you: see https://claude.ai/code/session_OLD"
+      echo "/remote-control is active · Continue here, or at https://claude.ai/code/session_RESUMED"
+      echo "and again https://claude.ai/code/session_QUOTED"
+    else
+      echo "Continue at https://claude.ai/code?environment=env_$$"
+    fi
+    while :; do sleep 0.1; done ;;
+esac

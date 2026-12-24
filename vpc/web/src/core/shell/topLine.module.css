@@ -1,0 +1,169 @@
+.line {
+  display: flex;
+  align-items: center;
+  min-height: var(--head);
+  padding: 0 var(--space-12) 0 var(--space-12);
+  border-bottom: var(--hairline);
+}
+
+.names,
+.parts {
+  display: flex;
+  align-self: stretch;
+}
+
+.line nav button {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  min-width: var(--target);
+  padding: 0 var(--space-12);
+  color: var(--hint);
+  white-space: nowrap;
+}
+
+.line nav button[aria-current] {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.line nav button:focus-visible {
+  border-radius: var(--corner);
+  outline-offset: -4px;
+}
+
+.home {
+  margin-right: 0;
+}
+
+.home svg {
+  margin-right: var(--space-20);
+  color: var(--text);
+}
+
+.parts {
+  position: relative;
+  margin-left: var(--space-12);
+  padding-left: var(--space-12);
+}
+
+.parts::before {
+  position: absolute;
+  top: 16px;
+  bottom: 16px;
+  left: 0;
+  width: 1px;
+  background: var(--sep);
+  content: '';
+}
+
+.gap {
+  flex: 1;
+}
+
+.search {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-8);
+  width: 15rem;
+  min-height: var(--target);
+  margin: 0 var(--space-8);
+  padding: 0 var(--space-12) 0 var(--space-8);
+  border-radius: var(--corner);
+  background: var(--soft);
+  color: var(--hint);
+}
+
+.search span {
+  flex: 1;
+}
+
+.search kbd {
+  font: 400 var(--size-note)/1 var(--font);
+}
+
+.both {
+  display: flex;
+}
+
+.both > * {
+  min-width: max(var(--target), 36px);
+}
+
+@media (hover: hover) {
+  .line nav button:hover {
+    color: var(--text);
+  }
+
+  .search:hover {
+    background: var(--pressed);
+  }
+}
+
+/* A tablet upright, or half a window: the search is only its sign. */
+@container app (max-width: 62.5rem) {
+  .line {
+    padding: 0 var(--space-4);
+  }
+
+  .line nav button {
+    padding: 0 var(--space-8);
+  }
+
+  .home svg {
+    margin-right: var(--space-4);
+  }
+
+  .parts {
+    margin-left: var(--space-4);
+    padding-left: var(--space-4);
+  }
+
+  .search {
+    justify-content: center;
+    width: max(var(--target), 36px);
+    margin: 0;
+    padding: 0;
+    background: none;
+  }
+
+  .search span,
+  .search kbd {
+    display: none;
+  }
+}
+
+/* While the PC is locked, "Unlock mercy" needs the room of a word: the signs say which PC is which, and the button names the one that is open. */
+@container app (max-width: 54rem) {
+  .line:has(.parts):has([data-unlock]) .home span,
+  .line:has(.parts):has([data-unlock]) .names button:not(.home) > span:last-child {
+    display: none;
+  }
+
+  .line:has(.parts):has([data-unlock]) .home svg {
+    margin-right: 0;
+  }
+}
+
+/* A phone on its side: the logo is the way home, and only the PC that is open says its name. */
+@container app (max-width: 47rem) {
+  .line:has(.parts) .home span,
+  .line:has(.parts) .names button:not([aria-current]) span:last-child {
+    display: none;
+  }
+
+  .line:has(.parts) .home svg {
+    margin-right: 0;
+  }
+}
+
+@container app (max-width: 42rem) {
+  .line nav button {
+    padding: 0 var(--space-6);
+  }
+
+  .line:has(.parts) .both {
+    display: none;
+  }
+}

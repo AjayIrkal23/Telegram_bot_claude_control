@@ -21,7 +21,7 @@ def test_sessions_output_and_a_stop_that_needs_a_second_tap(two):
         await chat.command("/start")
         await chat.tap("mercy")
         await chat.tap("Sessions")
-        assert chat.labels() == ["● api", "○ old (ended)", "‹ mercy", "↻ Refresh"] and "1 running. Tap one." in chat.text()
+        assert chat.labels() == ["● api", "○ old (ended)", "Clear ended", "‹ mercy", "↻ Refresh"] and "1 running. Tap one." in chat.text()
         await chat.tap("● api")
         await chat.tap("Output")
         assert "<pre>&gt; hello\n⏺ Done.  right</pre>" in chat.messages[chat.panel_id].text   # no box lines, no wide gaps
@@ -39,6 +39,30 @@ def test_sessions_output_and_a_stop_that_needs_a_second_tap(two):
         assert two[0].did("stop") == [{"names": ["rc-api"]}] and "✓ Stopped." in chat.text() and chat.notes() == []
         await chat.press(f"s:mercy:{mark('rc-gone')}")       # a button of a session that has ended since
         assert chat.toasts[-1] == "That session has ended." and "Tap one." in chat.text()
+
+    asyncio.run(run())
+
+
+def test_clear_takes_what_has_ended_off_the_list_and_never_stops_one(two):
+    async def run():
+        ended = [{"name": f"rc-{n}", "folder": f"/r/{n}", "label": n, "dead": True} for n in ("old", "web")]
+        there = [SESSION, *ended]
+        two[0].answers |= {"running": lambda: list(there), "clear": lambda names: there.__setitem__(slice(None), [s for s in there if s["name"] not in names]),
+                           "session": lambda key: {**next(s for s in there if mark(s["name"]) == key), "since": 0, "url": None, "tail": ""}}
+        chat = Chat()
+        await chat.command("/start")
+        await chat.tap("mercy")
+        await chat.tap("Sessions")
+        await chat.tap("○ old")
+        old = chat.button("Clear").callback_data
+        await chat.tap("Clear")                              # this one alone
+        assert two[0].did("clear") == [{"names": ["rc-old"]}] and chat.labels()[:3] == ["● api", "○ web (ended)", "Clear ended"]
+        await chat.tap("Clear ended")
+        assert two[0].did("clear")[1:] == [{"names": ["rc-web"]}] and chat.labels() == ["● api", "‹ mercy", "↻ Refresh"]
+        there.append({**ended[0], "dead": False})            # the project was started again, and an old button is tapped
+        await chat.press(old)
+        assert two[0].did("clear")[2:] == [] and two[0].did("stop") == [] and chat.toasts[-1] == "It runs again, or is gone already."
+        assert "● old" in chat.labels()
 
     asyncio.run(run())
 

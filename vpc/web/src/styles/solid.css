@@ -1,0 +1,25 @@
+/* Nothing shines through where he has asked his device for less transparency, and on a phone that Telegram calls slow (`shell/theme.ts`). It has
+   to win over every theme of tokens.css, hence the selector. */
+@media (prefers-reduced-transparency: reduce) {
+  :root:root:root {
+    --card-ground: var(--card-solid);
+    --card-blur: none;
+    --bar-ground: var(--bar-solid);
+    --bar-blur: none;
+    --sheet-ground: var(--sheet-solid);
+    --sheet-blur: none;
+    --over-ground: var(--bar-solid);
+    --over-blur: none;
+  }
+}
+
+:root:root[data-slow] {
+  --card-ground: var(--card-solid);
+  --card-blur: none;
+  --bar-ground: var(--bar-solid);
+  --bar-blur: none;
+  --sheet-ground: var(--sheet-solid);
+  --sheet-blur: none;
+  --over-ground: var(--bar-solid);
+  --over-blur: none;
+}

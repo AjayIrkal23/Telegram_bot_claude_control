@@ -1,0 +1,220 @@
+/* The page of the editor: files, texts and terminal meet at lines that can be drawn. */
+.page {
+  /* What the editor takes for its text (editor/look.ts): 13 on a phone, the size of the terminal on a computer, lines of 20. */
+  --code-size: var(--size-note);
+  --code-line-height: 1.5;
+  --code-side: var(--space-6);
+
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--term-ground);
+}
+
+@media (pointer: fine) {
+  .page {
+    --code-size: var(--term-size);
+  }
+}
+
+/* Over the bars of the app: with the phone's keyboard open, and on a phone that lies on its side. */
+.page[data-covers] {
+  position: fixed;
+  z-index: 4;
+  inset: 0 auto auto 0;
+  width: 100%;
+  height: var(--height);
+  padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+  visibility: visible;
+}
+
+:global(#root):has(.page[data-covers]) {
+  visibility: hidden;
+}
+
+:global(#root):has(.page[data-covers]) :global([popover]) {
+  visibility: visible;
+}
+
+.body {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.aside {
+  flex: none;
+  max-width: 45%;
+  min-height: 0;
+  background: var(--ground);
+}
+
+.work {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.work[data-way='beside'] {
+  flex-direction: row;
+}
+
+.texts {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.texts[hidden],
+.terminal[hidden] {
+  display: none;
+}
+
+.terminal {
+  position: relative;
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.work[data-way] .terminal {
+  flex-grow: 0;
+  flex-shrink: 0;
+}
+
+.edge {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  background: var(--sep);
+  touch-action: none;
+}
+
+/* A line of one pixel that a finger can take hold of. */
+.edge::after {
+  position: absolute;
+  content: '';
+}
+
+.edge[data-along='x'] {
+  width: 1px;
+  cursor: col-resize;
+}
+
+.edge[data-along='x']::after {
+  inset: 0 calc(-1 * var(--space-6));
+}
+
+.edge[data-along='y'] {
+  height: 1px;
+  cursor: row-resize;
+}
+
+.edge[data-along='y']::after {
+  inset: calc(-1 * var(--space-6)) 0;
+}
+
+.edge:active,
+.edge:focus-visible {
+  outline: 1px solid var(--text);
+  outline-offset: 0;
+}
+
+.top {
+  flex: none;
+  border-bottom: var(--hairline);
+  background: var(--ground);
+}
+
+.panes {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.panes > :only-child {
+  flex: 1;
+}
+
+/* Where a tab lands that he holds over it now */
+.panes[data-half]::after {
+  position: absolute;
+  z-index: 3;
+  inset: 0 0 0 50%;
+  background: var(--pressed);
+  content: '';
+  pointer-events: none;
+}
+
+.foot {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-8);
+  padding: var(--space-4) var(--space-8);
+  border-top: var(--hairline);
+  background: var(--ground);
+}
+
+.foot > :last-child {
+  flex: 1;
+}
+
+.start {
+  flex: 1;
+  max-width: 45rem;
+  padding: var(--space-16);
+  overflow: auto;
+}
+
+/* In the sheets */
+.line {
+  display: flex;
+  gap: var(--space-8);
+}
+
+.line input {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--target);
+  padding: 0 var(--space-12);
+  border: var(--field-border);
+  border-radius: var(--corner);
+  background: var(--field-ground);
+  font-size: 1rem;
+}
+
+.four {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-8);
+  margin-bottom: var(--space-16);
+}
+
+.sizes {
+  display: flex;
+}
+
+.keyList div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 var(--space-16);
+  padding: var(--space-6) 0;
+}
+
+.keyList dd {
+  color: var(--hint);
+  font-family: var(--term);
+  font-size: var(--size-note);
+}

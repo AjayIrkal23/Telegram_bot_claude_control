@@ -1,0 +1,75 @@
+.part {
+  display: grid;
+  gap: var(--space-8);
+}
+
+.part + .part {
+  margin-top: var(--space-20);
+}
+
+.part label {
+  display: grid;
+  gap: var(--space-6);
+  color: var(--hint);
+  font-size: var(--size-label);
+}
+
+.part textarea {
+  width: 100%;
+  min-height: var(--row);
+  padding: var(--space-8) var(--space-12);
+  border: var(--field-border);
+  border-radius: var(--corner);
+  resize: none;
+  background: var(--field-ground);
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: var(--size-row);
+}
+
+.gestures {
+  display: grid;
+  margin-top: var(--space-12);
+}
+
+.gestures > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 var(--space-12);
+  padding: var(--space-8) 0;
+  border-bottom: var(--hairline);
+}
+
+.gestures > div:last-child {
+  border-bottom: 0;
+}
+
+.gestures dd {
+  color: var(--hint);
+}
+
+.controls {
+  display: grid;
+  gap: var(--space-20);
+}
+
+.group {
+  display: grid;
+  gap: var(--space-8);
+}
+
+.group h2 {
+  font-size: var(--size-row);
+  font-weight: 700;
+}
+
+.keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+}
+
+.keys > * {
+  flex: 1 0 auto;
+}

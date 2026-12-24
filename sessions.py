@@ -6,21 +6,24 @@ the user's own tmux. `remain-on-exit` keeps a crashed pane's output readable (sh
 from __future__ import annotations
 
 import asyncio
+import fcntl
 import hashlib
 import json
 import os
 import pwd
 import re
+import secrets
 import shlex
 import signal
 import subprocess
 import sys
 import tempfile
 import time
-from dataclasses import dataclass
+from contextlib import asynccontextmanager
+from dataclasses import dataclass, field
 from pathlib import Path
 
-SOCKET = "claude-rc"
+SOCKET = os.environ.get("CLAUDE_RC_SOCKET") or "claude-rc"   # another one only in tests
 URL_RE = re.compile(r"https://claude\.ai/code\S*")
 # a resumed chat first redraws its history (which may quote claude.ai/code links): only the status line counts
 RC_URL_RE = re.compile(r"remote-control is active.*?(https://claude\.ai/code/\S+)")
@@ -65,6 +68,9 @@ class Session:
     name: str      # tmux session name
     folder: str    # project folder (absolute path)
     dead: bool     # claude process exited
+    since: int = field(default=0, compare=False)              # when it was started
+    interactive: bool = field(default=False, compare=False)   # the TUI of a resumed chat
+    stopping: bool = field(default=False, compare=False)      # somebody is stopping it, in the chat or in the app
 
 
 def tmux_name(project: str) -> str:
@@ -83,10 +89,9 @@ def _base_path() -> str:
     return "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin"
 
 
-def in_login_shell(command: list[str]) -> list[str]:
-    """`command` as if typed in the user's terminal: a fresh login + interactive shell gives the full
-    PATH (nvm's npx for MCP servers, go, brew …) and aliases (`claude` = LEAN_CTX_AGENT=1 BASH_ENV=… claude).
-    Started from an empty env, so the bot's own secrets (.env: TELEGRAM_BOT_TOKEN …) never reach claude."""
+def login_env() -> dict[str, str]:
+    """What a login at this PC has before its rc files run, and nothing of the calling program: its own secrets
+    (the bot's .env: TELEGRAM_BOT_TOKEN …) never get in. The terminals of the app start with it too (vpc/agent/term)."""
     env = {k: os.environ[k] for k in ("HOME", "USER", "LOGNAME", "LANG") if k in os.environ}
     env["SHELL"] = os.environ.get("SHELL") or pwd.getpwuid(os.getuid()).pw_shell or "/bin/sh"
     runtime = Path(f"/run/user/{os.getuid()}")
@@ -100,7 +105,14 @@ def in_login_shell(command: list[str]) -> list[str]:
                 env["DISPLAY"] = ":0"
                 if auth := sorted(runtime.glob(".mutter-Xwaylandauth.*")):
                     env["XAUTHORITY"] = str(auth[-1])
-    env |= {"TERM": "tmux-256color", "COLORTERM": "truecolor", "PATH": _base_path()}  # rc files add the rest
+    return env | {"TERM": "tmux-256color", "COLORTERM": "truecolor", "PATH": _base_path()}  # rc files add the rest
+
+
+def in_login_shell(command: list[str]) -> list[str]:
+    """`command` as if typed in the user's terminal: a fresh login + interactive shell gives the full
+    PATH (nvm's npx for MCP servers, go, brew …) and aliases (`claude` = LEAN_CTX_AGENT=1 BASH_ENV=… claude).
+    It starts from login_env(), not from the environment of the bot."""
+    env = login_env()
     return ["env", "-i", *(f"{k}={v}" for k, v in env.items()), env["SHELL"], "-lic", shlex.join(command)]
 
 
@@ -115,16 +127,42 @@ async def _tmux(*args: str) -> tuple[int, str]:
 
 async def list_sessions() -> list[Session]:
     # @folder is ours (start()): tmux before 3.3 does not know pane_start_path, which sessions from before 2026-12-23 still need
-    code, out = await _tmux("list-panes", "-a", "-F", "#{session_name}\t#{?@folder,#{@folder},#{pane_start_path}}\t#{pane_dead}")
+    # tmux prints a folder's name as it is, line breaks too: a mark that nobody can know beforehand stands around it,
+    # else a folder could be called like the row of another session
+    mark = secrets.token_hex(16)
+    code, out = await _tmux("list-panes", "-a", "-F",
+                            "#{session_name}\t#{pane_dead}\t#{session_created}\t#{@interactive}\t#{@stopping}"
+                            f"{mark}#{{?@folder,#{{@folder}},#{{pane_start_path}}}}{mark}")
     if code:  # no server running = no sessions
         return []
+    parts = out.split(mark)
     found = []
-    for line in out.splitlines():  # name has no tabs, dead is last: a tab inside the folder name still parses
-        head, _, dead = line.rpartition("\t")
-        name, _, folder = head.partition("\t")
+    for own, folder in zip(parts[::2], parts[1::2]):
+        name, dead, since, interactive, asked = own.removeprefix("\n").split("\t")
         if name.startswith("rc-") and folder:
-            found.append(Session(name, os.path.normpath(folder), dead == "1"))
+            stopping = dead != "1" and time.time() - int(asked or 0) < GRACE + TERM_GRACE  # older: that stop died in the middle
+            found.append(Session(name, os.path.normpath(folder), dead == "1", int(since), interactive == "1", stopping))
     return found
+
+
+def link(s: Session, screen: str) -> str | None:
+    """The claude.ai link of a session, as far as its screen still has it."""
+    found = [] if s.dead else (RC_URL_RE if s.interactive else URL_RE).findall(screen)
+    return found[-1].rstrip(".,)") if found else None
+
+
+async def links(found: list[Session]) -> dict[str, str | None]:
+    """The link of every session that runs, with one look at tmux for all of them. A session that goes meanwhile ends that
+    line of commands, and the look goes on behind it."""
+    left, seen = [s for s in found if not s.dead], {}
+    while left:
+        mark = secrets.token_hex(16)
+        _, out = await _tmux(*[part for s in left for part in ("capture-pane", "-p", "-J", "-t", f"={s.name}:", "-S", "-200", ";",
+                                                               "display-message", "-p", mark, ";")][:-1])
+        screens = out.split(mark)[:-1]
+        seen |= {s.name: link(s, screen) for s, screen in zip(left, screens)}
+        left = left[len(screens) + 1:]
+    return seen
 
 
 async def find(folder: Path) -> Session | None:
@@ -280,28 +318,82 @@ async def _wait_gone(snapshot: dict[int, str | None], seconds: float) -> bool:
     return not _alive(snapshot)
 
 
+def _with_children(pid: int) -> dict[int, str | None]:
+    return {p: _started(p) for p in (pid, *_descendants(pid))}
+
+
+def _signal(snapshot: dict[int, str | None], number: int) -> None:
+    for p in _alive(snapshot):
+        try:
+            os.kill(p, number)
+        except ProcessLookupError:
+            pass
+
+
+async def end(name: str) -> None:
+    """Ends a login (account.py, github.py) at once and with everything it started: tmux only hangs up, and what ignores
+    that would stay for good. A session of claude is ended with stop()."""
+    _, info = await _tmux("display-message", "-p", "-t", f"={name}:", "#{pane_pid} #{pane_dead}")
+    pid, dead = (info.split() + ["", ""])[:2]
+    left = _with_children(int(pid)) if pid.isdigit() and dead == "0" else {}
+    await _tmux("kill-session", "-t", f"={name}")
+    for number in (signal.SIGTERM, signal.SIGKILL):
+        if await _wait_gone(left, 1):
+            return
+        _signal(left, number)
+
+
+@asynccontextmanager
+async def _alone(sid: str):
+    """One at a time for the session with this id ("$3"), over all processes: the chat and the app both stop with this module.
+    The lock goes with the process that holds it, however that one ends. Its empty file beside tmux's socket stays: with a new
+    file under the same name, a second one could get in."""
+    with open(f"/tmp/tmux-{os.getuid()}/{SOCKET}.stop{sid[1:]}", "w") as lock:
+        while True:
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except BlockingIOError:
+                await asyncio.sleep(0.2)
+        yield
+
+
 async def stop(name: str) -> None:
     """Ctrl-C (claude reads it as a key and shuts down cleanly: ends its chats, then marks itself
     offline on claude.ai), wait until it and everything it started are gone, SIGTERM whatever is left
     (MCP servers that ignore it all), and only then kill the tmux session: its SIGHUP makes claude
     exit at once, before the offline call — that is what left chats showing online.
-    The interactive TUI (resumed chats) only arms on the 1st Ctrl-C ("press again to exit"): send a 2nd."""
-    _, info = await _tmux("display-message", "-p", "-t", f"={name}:", "#{pane_pid} #{pane_dead} #{@interactive}")
-    pid, dead, interactive = (info.split() + ["", "", ""])[:3]
-    if pid.isdigit() and dead != "1":  # a dead pane's pid may already belong to an unrelated process
-        snapshot = {p: _started(p) for p in (int(pid), *_descendants(int(pid)))}
-        await _tmux("send-keys", "-t", f"={name}:", "C-c")
-        if interactive == "1":
-            await asyncio.sleep(0.3)
-            await _tmux("send-keys", "-t", f"={name}:", "C-c")
-        if not await _wait_gone(snapshot, GRACE):
-            for p in _alive(snapshot):
-                try:
-                    os.kill(p, signal.SIGTERM)
-                except ProcessLookupError:
-                    pass
-            await _wait_gone(snapshot, TERM_GRACE)
-    await _tmux("kill-session", "-t", f"={name}")
+    The interactive TUI (resumed chats) only arms on the 1st Ctrl-C ("press again to exit"): send a 2nd.
+    Who comes second joins: it waits, and then finds the session gone. When the first one has died in the middle, it goes
+    on from there: `@stopping` says when claude got its Ctrl-C, and it never gets another one meanwhile."""
+    _, sid = await _tmux("display-message", "-p", "-t", f"={name}:", "#{session_id}")
+    if not re.fullmatch(r"\$\d+", sid := sid.strip()):
+        return
+    async with _alone(sid):  # by its id from here on: under the same name a new one may have been started since
+        code, info = await _tmux("display-message", "-p", "-t", f"{sid}:", "#{pane_pid},#{pane_dead},#{@interactive},#{@stopping}")
+        if code:
+            return
+        pid, dead, interactive, since = info.strip().split(",")
+        if pid.isdigit() and dead != "1":  # a dead pane's pid may already belong to an unrelated process
+            snapshot, waited = _with_children(int(pid)), time.time() - int(since or 0)
+            if not 0 <= waited <= GRACE:
+                waited = 0
+                await _tmux("set-option", "-t", f"{sid}:", "@stopping", str(int(time.time())), ";", "send-keys", "-t", f"{sid}:", "C-c")
+                if interactive == "1":
+                    await asyncio.sleep(0.3)
+                    await _tmux("send-keys", "-t", f"{sid}:", "C-c")
+            if not await _wait_gone(snapshot, GRACE - waited):
+                _signal(snapshot, signal.SIGTERM)
+                await _wait_gone(snapshot, TERM_GRACE)
+        await _tmux("kill-session", "-t", sid)
+
+
+async def clear(names: list[str]) -> None:
+    """Takes those of `names` off the list whose claude has ended. tmux looks and removes in one step, so one that was
+    started anew a moment ago stays. The name stands in a tmux command here, and a folder name can forge a row."""
+    for s in await list_sessions():
+        if s.dead and s.name in names and re.fullmatch(r"rc-[A-Za-z0-9_-]+", s.name):
+            await _tmux("if-shell", "-F", "-t", f"={s.name}:", "#{pane_dead}", f"kill-session -t '={s.name}'")
 
 
 async def stop_all() -> None:

@@ -1,0 +1,181 @@
+.dialog {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  height: var(--height);
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  background: none;
+  color: var(--text);
+  container: sheet / size;
+}
+
+.dialog::backdrop {
+  background: var(--scrim);
+  animation: appear var(--move) both;
+}
+
+.dialog[data-closing]::backdrop {
+  opacity: 0;
+  transition: opacity var(--exit);
+}
+
+.dialog:focus-visible {
+  outline: none;
+}
+
+/* Glass above the page. A second line on it is the text at 78 %: --hint would be too weak over what shines through. */
+.panel {
+  --hint: color-mix(in srgb, var(--text) 78%, transparent);
+
+  position: absolute;
+  right: calc(8px + var(--safe-right));
+  bottom: calc(8px + var(--safe-bottom));
+  left: calc(8px + var(--safe-left));
+  display: flex;
+  flex-direction: column;
+  max-width: 560px;
+  max-height: calc(100% - var(--safe-top) - var(--safe-bottom) - 24px);
+  margin: 0 auto;
+  overflow: hidden;
+  border-radius: var(--radius-sheet);
+  background: var(--sheet-ground);
+  box-shadow: var(--sheet-edge);
+  backdrop-filter: var(--sheet-blur);
+  animation: rise var(--move) var(--ease) both;
+}
+
+.dialog[data-closing] .panel {
+  opacity: 0;
+  transform: translateY(16px);
+  transition: opacity var(--exit) ease-in, transform var(--exit) ease-in;
+}
+
+.head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-12);
+  min-height: 44px;
+  padding: var(--space-16) var(--space-16) 0;
+}
+
+.heads {
+  flex: 1;
+  min-width: 0;
+}
+
+.head h2 {
+  overflow-wrap: anywhere;
+  font-size: var(--size-figure);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.2728;
+  text-wrap: balance;
+}
+
+/* Above the keyboard, and on a phone on its side, the content needs the room more than a long title. A question stays whole: it ends with the PC. */
+@container sheet (max-height: 26rem) {
+  .head h2 {
+    font-size: var(--size-title);
+  }
+
+  .head h2[data-cut] {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+}
+
+.owner {
+  color: var(--hint);
+  font-size: var(--size-note);
+}
+
+.owner[data-danger] {
+  color: var(--danger);
+}
+
+.head > button:last-child {
+  align-self: flex-start;
+  margin-right: calc(-1 * var(--space-10));
+}
+
+.body {
+  flex: 1;
+  min-height: 0;
+  padding: var(--space-8) var(--space-16) var(--space-16);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.actions {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+  padding: 0 var(--space-16) var(--space-16);
+}
+
+.actions > * {
+  flex: 1 1 auto;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+
+@media (min-width: 600px) {
+  .panel {
+    right: auto;
+    bottom: auto;
+    top: 50%;
+    left: 50%;
+    width: min(440px, calc(100% - 48px));
+    max-width: none;
+    max-height: min(86%, 860px);
+    transform: translate(-50%, -50%);
+    animation-name: stand;
+  }
+
+  .dialog[data-wide] .panel {
+    width: min(70%, 1040px);
+    min-width: min(560px, calc(100% - 48px));
+    max-height: 80%;
+  }
+
+  .dialog[data-closing] .panel {
+    transform: translate(-50%, calc(-50% + 16px));
+  }
+
+  @keyframes stand {
+    from {
+      opacity: 0;
+      transform: translate(-50%, calc(-50% + 16px));
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panel {
+    animation-name: appear;
+  }
+
+  .dialog[data-closing] .panel {
+    transform: none;
+  }
+
+  @media (min-width: 600px) {
+    .dialog[data-closing] .panel {
+      transform: translate(-50%, -50%);
+    }
+  }
+}

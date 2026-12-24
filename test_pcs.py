@@ -144,8 +144,12 @@ class FakeUpdater:
         self.running = False
 
 
+async def nothing_waits(**_):
+    return ()
+
+
 def listener(here_first: bool):
-    app = SimpleNamespace(updater=FakeUpdater())
+    app = SimpleNamespace(updater=FakeUpdater(), bot=SimpleNamespace(get_updates=nothing_waits))
     return lead.Listener(app, [Pc(0, "mercy", here_first), Pc(1, "girni", not here_first)]), app.updater
 
 
@@ -224,7 +228,7 @@ def test_the_command_menu_is_set_when_the_bot_starts(monkeypatch):
 
     async def run():
         app = FakeApp()
-        app.bot = SimpleNamespace(set_my_commands=set_my_commands)
+        app.bot = SimpleNamespace(set_my_commands=set_my_commands, get_updates=nothing_waits)
         asyncio.get_running_loop().call_later(0.2, os.kill, os.getpid(), signal.SIGTERM)
         await lead.run(app, [Pc(0, "mercy", True)])
 

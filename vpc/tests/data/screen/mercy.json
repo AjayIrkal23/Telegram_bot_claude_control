@@ -1,0 +1,6 @@
+{"type": "ua((ssss)a(siiddada{sv})a{sv})a(iiduba(ssss)a{sv})a{sv}", "data": [1,
+ [[["DP-4", "SAM", "LS24C33xG", "S1"], [["1920x1080@75", 1920, 1080, 75.0, 1.0, [1.0, 2.0], {}], ["1920x1080@60.000", 1920, 1080, 60.0, 1.0, [1.0, 1.25], {"is-current": {"type": "b", "data": true}, "is-preferred": {"type": "b", "data": true}}]], {"is-builtin": {"type": "b", "data": false}, "display-name": {"type": "s", "data": "Samsung Electric Company 24\""}}],
+  [["HDMI-2", "GSM", "LG IPS FULLHD", "S2"], [["1920x1080@60.000", 1920, 1080, 60.0, 1.0, [1.0], {"is-current": {"type": "b", "data": true}}]], {"is-builtin": {"type": "b", "data": false}, "display-name": {"type": "s", "data": "LG Electronics 22\""}}],
+  [["HDMI-3", "TCL", "CRSM24FMDA029", " "], [["1920x1080@60.000", 1920, 1080, 60.0, 1.0, [1.0], {"is-current": {"type": "b", "data": true}}]], {"is-builtin": {"type": "b", "data": false}, "display-name": {"type": "s", "data": "Technical Concepts Ltd 24\""}}]],
+ [[3840, 0, 1.0, 0, false, [["HDMI-2", "GSM", "LG IPS FULLHD", "S2"]], {}], [1920, 0, 1.0, 0, true, [["DP-4", "SAM", "LS24C33xG", "S1"]], {}], [0, 0, 1.0, 0, false, [["HDMI-3", "TCL", "CRSM24FMDA029", " "]], {}]],
+ {"layout-mode": {"type": "u", "data": 1}, "supports-changing-layout-mode": {"type": "b", "data": true}}]}

@@ -8,15 +8,23 @@ from __future__ import annotations
 import asyncio
 import html
 import re
+import tempfile
+from datetime import datetime, timezone
+from pathlib import Path
 from types import SimpleNamespace
 
 from telegram import ReplyKeyboardRemove
 from telegram.error import BadRequest
 
 import bot
+import chatfiles
 import guard_ui
 from agent import mark
 from pcs import Offline
+
+# never what the live bot of this PC remembers; a test of files takes a folder of its own on top of this
+OWN = tempfile.TemporaryDirectory(prefix="fakechat-")
+chatfiles.BOOK, chatfiles.QUESTIONS, chatfiles.ALLOWED = (Path(OWN.name, name) for name in ("went.json", "files.json", "folders.json"))
 
 INFO = {"account": "me@example.com (Max)", "logged_in": True, "github": "octo", "sessions": 2, "free_gb": 19, "total_gb": 31, "busy": 12}
 FRESH = {**INFO, "account": "nobody (logged out)", "logged_in": False, "github": "", "sessions": 0}
@@ -134,6 +142,21 @@ class Chat:
     async def type(self, text: str) -> None:
         await bot.on_text(self._update(self._his(text)), self.ctx)
 
+    async def send(self, *files) -> None:
+        """An album, or files right after each other: the bot gets them side by side. A file is a name of a document, or (kind, name, bytes)."""
+        async def one(kind: str = "document", name: str | None = None, size: int | None = 1000):
+            message = self._his(name or kind)
+            got = SimpleNamespace(file_id=f"id-{message.message_id}", file_name=name, file_size=size)
+            message.date = datetime.fromtimestamp(1766460000, timezone.utc)
+            setattr(message, kind, [SimpleNamespace(file_id="small", file_size=1), got] if kind == "photo" else got)
+            await bot.on_files(self._update(message), self.ctx)
+        await asyncio.gather(*(one(name=file) if isinstance(file, str) else one(*file) for file in files))
+
+    def posted(self, *names: str) -> None:
+        """What a PC posts with sendMediaGroup or sendDocument, past the bot: messages without buttons under everything."""
+        for name in names:
+            self._add(name, old=False, fixed=True, mine=False, document=name, kw={})
+
     async def press(self, data: str, message_id: int | None = None, photo: bool = False) -> list[str]:
         """A tap on a button with `data`, on the panel unless told otherwise. Returns the popups that answered it."""
         ident = message_id or self.panel_id
@@ -190,6 +213,10 @@ class Chat:
 
     def button(self, label: str):
         return next(b for b in self.buttons() if label in b.text)
+
+    def opens(self, label: str) -> str:
+        """The address that a button opens as the app inside Telegram."""
+        return self.button(label).web_app.url
 
     def text(self, message_id: int | None = None) -> str:
         """As read on the phone: without the markup."""

@@ -1,0 +1,211 @@
+/* Order comes from alignment and distance: no card, and no line between two rows. */
+.section + .section {
+  margin-top: var(--between);
+}
+
+.heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-12);
+  min-height: 20px;
+}
+
+.heading h2 {
+  color: var(--hint);
+  font-size: var(--size-note);
+  font-weight: 400;
+}
+
+@container app (min-width: 37.5rem) {
+  .heading {
+    margin-bottom: var(--space-4);
+  }
+}
+
+.note {
+  padding-top: var(--space-4);
+  color: var(--hint);
+  font-size: var(--size-note);
+}
+
+/* What is pressed or chosen reaches a little over the column, so that its text stays in line with the others. */
+.row {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  margin: 0 calc(-1 * var(--space-12));
+  border-radius: var(--corner);
+}
+
+.main {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-12);
+  min-width: 0;
+  min-height: var(--row);
+  padding: var(--space-4) var(--space-12);
+  border-radius: var(--corner);
+}
+
+button.main:active {
+  background: var(--soft);
+}
+
+button.main:focus-visible,
+.options button:focus-visible {
+  outline-offset: -2px;
+}
+
+.row[data-selected] {
+  background: var(--soft);
+}
+
+.texts {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+.title {
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-size: var(--size-row);
+}
+
+.title[data-mono] {
+  font-family: var(--mono);
+  font-size: var(--size-mono);
+}
+
+.sub {
+  overflow-wrap: anywhere;
+  color: var(--hint);
+  font-size: var(--size-note);
+}
+
+.value {
+  flex: 0 1 auto;
+  max-width: 60%;
+  overflow: hidden;
+  color: var(--hint);
+  font-size: var(--size-note);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.end {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-4);
+  padding-right: var(--space-12);
+}
+
+.row[data-absent] .title {
+  color: var(--hint);
+}
+
+.row[data-danger] .title {
+  color: var(--danger);
+}
+
+@media (hover: hover) {
+  button.main:hover {
+    background: var(--softer);
+  }
+}
+
+.ring {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  border: 2px solid currentcolor;
+  border-top-color: transparent;
+  border-radius: 50%;
+  vertical-align: middle;
+  animation: spin var(--spin) linear infinite;
+}
+
+.switch {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: var(--target);
+  margin-right: -4px;             /* the track stands at the edge of the column */
+}
+
+.track {
+  display: block;
+  width: 36px;
+  height: 20px;
+  padding: 2px;
+  border-radius: 10px;
+  background: var(--switch-off);
+  transition: background-color var(--switch);
+}
+
+.knob {
+  display: block;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--page);
+  transition: transform var(--switch) var(--ease);
+}
+
+.switch[aria-checked='true'] .track {
+  background: var(--text);
+}
+
+.switch[aria-checked='true'] .knob {
+  transform: translateX(16px);
+}
+
+.knob[data-busy] {
+  border: 2px solid var(--page);
+  border-top-color: transparent;
+  background: none;
+}
+
+.switch[aria-checked='true'] .knob[data-busy] {
+  animation: spinOn var(--spin) linear infinite;
+}
+
+.switch[aria-checked='false'] .knob[data-busy] {
+  animation: spin var(--spin) linear infinite;
+}
+
+.switch:disabled {
+  opacity: 0.45;
+}
+
+/* A word, not a plate. */
+.badge {
+  color: var(--hint);
+  font-size: var(--size-note);
+  white-space: nowrap;
+}
+
+.badge[data-tone='line'] {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.badge[data-tone='danger'] {
+  color: var(--danger);
+}
+
+/* The working ring keeps its place at the right end. */
+@keyframes spinOn {
+  from {
+    transform: translateX(16px);
+  }
+
+  to {
+    transform: translateX(16px) rotate(1turn);
+  }
+}

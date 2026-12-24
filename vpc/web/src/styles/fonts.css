@@ -1,0 +1,73 @@
+/*
+ * All OFL 1.1, see `fonts/LICENSE.txt`.
+ * Hanken Grotesk to read. Iosevka for the terminal and code, and as IosevkaPlain, with a zero without a slash (his wish), for paths and figures.
+ */
+@font-face {
+  font-family: Hanken;
+  src: url('./fonts/hanken.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: Iosevka;
+  src: url('./fonts/iosevka-400.woff2') format('woff2');
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: Iosevka;
+  src: url('./fonts/iosevka-700.woff2') format('woff2');
+  font-weight: 700;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: IosevkaPlain;
+  src: url('./fonts/iosevka-400.woff2') format('woff2');
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: IosevkaPlain;
+  src: url('./fonts/iosevka-500.woff2') format('woff2');
+  font-weight: 500;
+  font-display: swap;
+}
+
+/* After the whole face, so that it wins for this one sign. */
+@font-face {
+  font-family: IosevkaPlain;
+  src: url('./fonts/iosevka-zero-400.woff2') format('woff2');
+  font-weight: 400;
+  font-display: swap;
+  unicode-range: U+30;
+}
+
+@font-face {
+  font-family: IosevkaPlain;
+  src: url('./fonts/iosevka-zero-500.woff2') format('woff2');
+  font-weight: 500;
+  font-display: swap;
+  unicode-range: U+30;
+}
+
+/* Dots, arrows and ticks: Iosevka draws them two cells wide, a terminal gives them one. */
+@font-face {
+  font-family: CellsNarrow;
+  src: url('./fonts/cells.woff2') format('woff2');
+  size-adjust: 83.33%;
+  font-display: swap;
+  unicode-range: U+25CF, U+2190-2193, U+2713, U+2717, U+2026;
+}
+
+/* Signs of Claude Code that Iosevka does not have. */
+@font-face {
+  font-family: SignsNarrow;
+  src: url('./fonts/signs.woff2') format('woff2');
+  size-adjust: 83.33%;
+  font-display: swap;
+  unicode-range: U+23BF, U+273B, U+273D;
+}

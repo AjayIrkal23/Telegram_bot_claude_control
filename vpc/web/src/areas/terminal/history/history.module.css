@@ -1,0 +1,133 @@
+.history {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--card-solid);
+  container: history / inline-size;
+}
+
+.bar {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  padding: var(--space-4) var(--space-4) var(--space-4) var(--space-8);
+  border-bottom: var(--hairline);
+}
+
+.field {
+  display: flex;
+  flex: 1 1 12rem;
+  align-items: center;
+  gap: var(--space-8);
+  min-width: 0;
+  min-height: var(--target);
+  padding: 0 var(--space-12);
+  border: var(--field-border);
+  border-radius: var(--corner);
+  background: var(--field-ground);
+  color: var(--hint);
+}
+
+.field:focus-within {
+  outline: 2px solid var(--line);
+  outline-offset: 1px;
+}
+
+.field input {
+  flex: 1;
+  min-width: 4rem;
+  min-height: var(--target);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font-size: max(16px, var(--size-row));
+  outline: none;
+  appearance: none;
+}
+
+.field input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.count {
+  flex: none;
+  font-size: var(--size-note);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.body {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+.lines {
+  position: absolute;
+  inset: 0;
+  padding: 0 var(--space-8);
+  overflow: auto;
+  overscroll-behavior: contain;
+  font-family: var(--term);
+  font-size: var(--size-note);
+  line-height: 1.35;
+  scrollbar-width: thin;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.lines:focus-visible {
+  outline-offset: -2px;
+}
+
+.measure {
+  position: absolute;
+  visibility: hidden;
+  white-space: pre;
+}
+
+.sheet {
+  width: max-content;
+  min-width: 100%;
+}
+
+.row {
+  white-space: pre;
+}
+
+.row[data-prompt] {
+  box-shadow: inset 2px 0 0 var(--line);
+  font-weight: 700;
+}
+
+.row mark {
+  background: color-mix(in srgb, var(--line) 28%, transparent);
+  color: inherit;
+}
+
+.row mark[data-now] {
+  background: var(--fill);
+  color: var(--on-fill);
+}
+
+.foot {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-8);
+  padding: var(--space-6) var(--space-8);
+  border-top: var(--hairline);
+}
+
+.note {
+  flex: 1;
+  min-width: min-content;
+  color: var(--hint);
+  font-size: var(--size-note);
+}

@@ -12,11 +12,13 @@ import json
 import re
 import shlex
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 
 import sessions
 
 NAME = "auth-login"
 CLAUDE = "claude"
+WAITS = 3600   # seconds until a login that nobody finishes ends: he may just leave the page, and nothing says so here
 CONFIG = Path.home() / ".claude.json"
 LINK_RE = re.compile(r"https://\S+/oauth/authorize\?\S+")
 EMAIL_RE = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
@@ -43,9 +45,10 @@ def current(config: Path = CONFIG) -> str:
 async def start(email: str) -> str | None:
     """Start `claude auth login --email <email>`, replacing any unfinished one (its link dies with it).
     The sign-in link, or None if claude printed none (its screen: sessions.tail(NAME))."""
-    await sessions._tmux("kill-session", "-t", f"={NAME}")
-    # BROWSER=true: no sign-in tab pops up on the office desktop; `&&`: on success the pane ends with the new account
-    script = (f"BROWSER=true {CLAUDE} auth login --email {shlex.quote(email)}"
+    await sessions.end(NAME)
+    # BROWSER=true: no sign-in tab pops up on the office desktop; `&&`: on success the pane ends with the new account;
+    # --foreground: else it could not read the code from the terminal
+    script = (f"BROWSER=true timeout --foreground -k 5 {WAITS} {CLAUDE} auth login --email {shlex.quote(email)}"
               f" && {CLAUDE} auth status --text")
     cmd = sessions.in_login_shell(["sh", "-c", script])
     code, out = await sessions._tmux("new-session", "-d", "-s", NAME, "-c", str(Path.home()) + "/",
@@ -60,11 +63,29 @@ async def screen(lines: int = 12) -> str:
     return "\n".join(ln for ln in (await sessions.tail(NAME, lines)).splitlines() if not LINK_RE.search(ln))
 
 
-async def submit(code: str, timeout: float = 30.0) -> str:
+def state_of(link: str) -> str:
+    """The `state` of a sign-in link, which tells one login from another. "": it has none."""
+    return parse_qs(urlsplit(link).query).get("state", [""])[0]
+
+
+def outdated(code: str, seen: str | None, shown: str) -> bool:
+    """Whether `code` would only end a newer login. Both have to be so: another login waits on the screen than the one that its
+    sender had `seen` (its state_of), and what stands behind the # is not the state of the one that waits. A state that merely
+    differs proves nothing, because nobody has seen yet that claude's page gives it back: claude itself judges such a code.
+    A link that the screen has cut off counts by what is left of it."""
+    links, mark = LINK_RE.findall(shown), code.partition("#")[2]
+    waits = state_of(links[-1]) if links else ""
+    if not (seen and waits and mark) or waits.startswith(seen) or seen.startswith(waits):
+        return False
+    return not mark.startswith(waits)
+
+
+async def submit(code: str, seen: str | None = None, timeout: float = 30.0) -> str:
     """Paste `code` into the waiting login: "ok" (logged in), "failed" (claude exited with an error),
-    "pending" (still running: claude asked again, or is slow) or "gone" (no login waiting)."""
+    "pending" (still running: claude asked again, or is slow) or "gone" (no login waiting, or a newer one took
+    its place, in the chat or in the app). `seen`: the state of the login that the sender has begun."""
     rc, dead = await sessions._tmux("display-message", "-p", "-t", f"={NAME}:", "#{pane_dead}")
-    if rc or dead.strip() == "1":
+    if rc or dead.strip() == "1" or outdated(code, seen, await sessions.output(NAME)):
         return "gone"
     await sessions._tmux("send-keys", "-t", f"={NAME}:", "-l", "--", code)  # -l: typed as text, never key names
     await sessions._tmux("send-keys", "-t", f"={NAME}:", "Enter")

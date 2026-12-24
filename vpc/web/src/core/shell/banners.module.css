@@ -1,0 +1,160 @@
+/* A line over the whole width: something is not as he expects it. */
+.banner {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-12);
+  min-height: max(var(--target), 36px);
+  padding: 0 var(--space-8) 0 var(--edge);
+  background: var(--note-ground);
+  color: var(--note-text);
+  animation: appear var(--switch);
+}
+
+.banner p {
+  flex: 1;
+  min-width: 0;
+}
+
+.banner button {
+  color: inherit;
+}
+
+.banner button:hover:not(:disabled) {
+  background: none;
+  color: inherit;
+}
+
+/* What runs, above the tabs on a phone and above the line of state on a computer. */
+.job {
+  display: block;
+  width: 100%;
+  padding: var(--space-12) var(--edge) var(--space-4);
+}
+
+.job p {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-12);
+}
+
+.job b,
+.job small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.job b {
+  flex: 1;
+  font-weight: 600;
+}
+
+.job p span {
+  flex: none;
+  color: var(--hint);
+  font-variant-numeric: tabular-nums;
+}
+
+.done {
+  display: block;
+  height: 2px;
+  margin-top: var(--space-4);
+  overflow: hidden;
+  border-radius: 1px;
+  background: var(--unlit);
+}
+
+.done i {
+  display: block;
+  width: var(--done);
+  height: 100%;
+  background: var(--text);
+}
+
+.job small {
+  display: block;
+  padding-top: var(--space-8);
+  color: var(--hint);
+  font-size: var(--size-note);
+}
+
+@container app (min-width: 37.5rem) {
+  .job {
+    display: flex;
+    align-items: center;
+    gap: var(--space-16);
+    min-height: 44px;
+    padding: 0 var(--edge);
+    border-top: var(--hairline);
+  }
+
+  .job p {
+    flex: none;
+    max-width: 40%;
+  }
+
+  .job .done {
+    flex: 1;
+    order: 2;
+    margin: 0;
+  }
+
+  .job small {
+    flex: 0 1 auto;
+    min-width: 0;
+    padding: 0;
+  }
+}
+
+.toasts {
+  position: fixed;
+  z-index: 5;
+  right: 0;
+  bottom: calc(100% - var(--height) + 16px + var(--under, 0px));
+  left: 0;
+  display: grid;
+  justify-items: center;
+  gap: var(--space-8);
+  width: auto;
+  height: auto;
+  margin: 0;
+  padding: 0 var(--space-16);
+  border: 0;
+  inset-block-start: auto;
+  overflow: visible;
+  background: none;
+  pointer-events: none;
+}
+
+.toast {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  max-width: min(480px, 100%);
+  padding: var(--space-12) var(--space-16);
+  border-radius: var(--corner-card);
+  background: var(--note-ground);
+  color: var(--note-text);
+  overflow-wrap: anywhere;
+  animation: toast var(--move) var(--ease);
+}
+
+@container app (min-width: 37.5rem) {
+  .toasts {
+    bottom: calc(100% - var(--height) + 48px + var(--under, 0px));
+  }
+}
+
+@keyframes toast {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast {
+    animation-name: appear;
+  }
+}

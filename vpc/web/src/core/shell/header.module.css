@@ -1,0 +1,67 @@
+.header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-8);
+  min-height: var(--head);
+  padding: 0 var(--space-4) 0 var(--edge);
+}
+
+.name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--size-title);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.switch {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--target);
+  height: var(--target);
+  margin-left: calc(-1 * var(--space-8));
+  border-radius: var(--corner);
+}
+
+.switch:active {
+  background: var(--soft);
+}
+
+.unlock {
+  display: grid;
+  flex: none;
+  place-items: center;
+  min-height: 44px;
+  margin-right: var(--space-4);
+}
+
+.unlock span {
+  display: grid;
+  place-items: center;
+  min-height: 32px;
+  padding: 0 var(--space-12);
+  border-radius: var(--corner);
+  background: var(--button-ground);
+  box-shadow: var(--button-edge);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.unlock:active span {
+  background: var(--pressed);
+}
+
+/* With a large font on a small phone: the sign and "Unlock mercy" say which PC, the tab bar says which part. */
+@container app (max-width: 19.5rem) {
+  .header:has(.unlock) .name {
+    display: none;
+  }
+
+  .header .unlock {
+    margin-left: auto;
+  }
+}

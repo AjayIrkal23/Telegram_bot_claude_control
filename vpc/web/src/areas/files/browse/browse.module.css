@@ -1,0 +1,90 @@
+/* What every view of a folder shares; its line is in head.module.css, its rows are in list.module.css */
+.folder {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.folder[data-over]::after {
+  position: absolute;
+  z-index: 2;
+  inset: var(--space-4);
+  border: 2px dashed var(--text);
+  border-radius: var(--corner-card);
+  pointer-events: none;
+  content: '';
+}
+
+.body {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+.body[data-plain] {
+  padding: 0 var(--edge);
+  overflow: auto;
+}
+
+.strip {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-8);
+  padding: var(--space-4) var(--space-8) var(--space-4) var(--edge);
+  border-top: var(--hairline);
+  font-size: var(--size-note);
+}
+
+.strip p {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.bar {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-8);
+  padding: var(--space-8) var(--edge);
+}
+
+.bar > button {
+  flex: 1 1 auto;
+}
+
+.finder {
+  display: grid;
+  flex: none;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-8);
+  padding: var(--space-8) var(--edge);
+}
+
+/* It brings its own room at the sides */
+.body > .finder {
+  margin: 0 calc(-1 * var(--edge));
+}
+
+.query {
+  display: flex;
+  gap: var(--space-4);
+}
+
+.share {
+  position: relative;
+  height: var(--space-2);
+  margin-top: var(--space-4);
+  overflow: hidden;
+  border-radius: var(--space-2);
+  background: var(--unlit);
+}
+
+.share i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--text);
+}

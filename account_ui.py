@@ -1,7 +1,7 @@
 """The chat side of the Claude login: which account a PC uses, and the switch to another one (`account.py` does it there).
 
-`panel.login` holds a running switch: ["email", pc] waits for the address, ["code", pc, email] for the code of the page.
-It is saved, and so is the tmux pane that waits for the code, so a restart of the bot in between loses nothing.
+`panel.login` holds a running switch: ["email", pc] waits for the address, ["code", pc, email, state] for the code of the page
+(`state` tells this login from one that is begun after it, in the app: `account.outdated`). It is saved, and so is the tmux pane that waits for the code, so a restart of the bot in between loses nothing.
 """
 from __future__ import annotations
 
@@ -37,7 +37,7 @@ async def typed(screen: Screen, text: str) -> None:
     elif step[0] == "email":
         await _email(screen, pc, text)
     else:
-        await _code(screen, pc, step[2], text)
+        await _code(screen, pc, step[2], step[3] if len(step) > 3 else None, text)  # a step saved before 23 December has no state
 
 
 async def _email(screen: Screen, pc: Pc, email: str) -> None:
@@ -52,17 +52,17 @@ async def _email(screen: Screen, pc: Pc, email: str) -> None:
     if not started["url"]:
         panel.login = None
         return await screen.show(login_views.no_link(pc.name, started["screen"]))
-    panel.login, panel.link = ["code", pc.name, email], started["url"]
+    panel.login, panel.link = ["code", pc.name, email, account.state_of(started["url"])], started["url"]
     panel.save()
     await screen.show(login_views.code_step(pc.name, email, panel.link))
 
 
-async def _code(screen: Screen, pc: Pc, email: str, code: str) -> None:
+async def _code(screen: Screen, pc: Pc, email: str, seen: str | None, code: str) -> None:
     panel = screen.panel
     if not account.CODE_RE.fullmatch(code):
         return await screen.show(login_views.code_step(pc.name, email, panel.link, wrong=True))
     await screen.show(login_views.checking(pc.name))
-    answer = await pc.call("login_code", 50, code=code)
+    answer = await pc.call("login_code", 50, code=code, seen=seen)
     result = answer["result"]
     log.info("login code on %s → %s", pc.name, result)
     if result != "pending":

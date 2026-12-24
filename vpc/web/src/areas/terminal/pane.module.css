@@ -1,0 +1,99 @@
+.scope {
+  position: relative;
+  height: 100%;
+  min-height: 0;
+}
+
+.pane {
+  --frame: 3px;
+
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--ground);
+}
+
+.pane[hidden] {
+  display: none;
+}
+
+/* Over the bars of the app: with the phone's keyboard open, and on a phone that lies on its side. */
+.pane[data-covers] {
+  position: fixed;
+  z-index: 4;
+  inset: 0 auto auto 0;
+  width: 100%;
+  height: var(--height);
+  padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+  visibility: visible;
+}
+
+/* What lies under it is not there for a keyboard and a screen reader either, as under the live screen. Only the short messages of the app stay. */
+:global(#root):has(.pane[data-covers]) {
+  visibility: hidden;
+}
+
+:global(#root):has(.pane[data-covers]) :global([popover]) {
+  visibility: visible;
+}
+
+/* The picture in the frame that says whose it is */
+.picture {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  margin: 0 0 var(--space-4);
+  border: var(--frame) solid var(--line);
+}
+
+/* xterm.js paints its own ground: where no whole letter fits any more, the same one has to be. Until a new size has reached the PC its picture is larger. */
+.ground {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: var(--term-ground, black);
+}
+
+.host {
+  position: absolute;
+  inset: var(--space-4);
+  touch-action: none;
+  -webkit-touch-callout: none;
+}
+
+.host[data-old] {
+  opacity: 0.6;
+}
+
+.typing {
+  flex: none;
+  padding-bottom: var(--space-4);
+}
+
+.typing[hidden] {
+  display: none;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.row > :last-child {
+  flex: 1;
+}
+
+.mode {
+  flex: none;
+  min-width: var(--target);
+  min-height: var(--target);
+  margin-left: var(--space-8);
+  padding: 0 var(--space-10);
+  border-radius: var(--corner);
+  background: var(--tint);
+  color: var(--line);
+  font-size: var(--size-label);
+  font-weight: 600;
+}

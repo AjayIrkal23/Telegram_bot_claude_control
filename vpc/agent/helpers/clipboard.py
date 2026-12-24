@@ -1,0 +1,31 @@
+#!/usr/bin/python3
+"""The clipboard of an X11 desktop (girni). There is no clipboard manager there, so whoever puts a text in has to stay.
+
+    get      {"text": "…"} on stdout, and ends
+    hold     reads {"text": "…"} from stdin, takes the clipboard, says "ok" and stays until another takes it"""
+import json
+import sys
+
+import gi
+
+gi.require_version("Gtk", "3.0")
+gi.require_version("Gdk", "3.0")
+from gi.repository import Gdk, GLib, Gtk  # noqa: E402
+
+
+def main() -> None:
+    board = Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD)
+    if sys.argv[1:] == ["hold"]:
+        text = json.loads(sys.stdin.readline())["text"]
+        board.set_text(text, -1)
+        Gdk.Display.get_default().sync()
+        # our own taking of it is announced too: only another text ends this program
+        board.connect("owner-change", lambda *_: board.wait_for_text() == text or Gtk.main_quit())
+        GLib.idle_add(lambda: print("ok", flush=True))
+        Gtk.main()
+        return
+    json.dump({"text": board.wait_for_text() or ""}, sys.stdout)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,182 @@
+/* The list of a folder: one line for each, name left, size and date in columns at the right (design2/pages/w-files) */
+.row,
+.columns {
+  --size-width: 4.25rem;
+  --when-width: 3.5rem;
+
+  display: flex;
+  align-items: stretch;
+  height: 100%;
+  margin: 0 var(--space-4);
+}
+
+.row {
+  border-radius: var(--corner);
+}
+
+.row[data-wide],
+.columns {
+  --size-width: 4.75rem;
+  --when-width: 4.25rem;
+
+  margin: 0 var(--space-12);
+}
+
+/* Selected rows that lie together are one patch */
+.row[data-chosen] {
+  border-radius: 0;
+  background: var(--soft);
+}
+
+.row[data-chosen][data-first] {
+  border-top-left-radius: var(--corner);
+  border-top-right-radius: var(--corner);
+}
+
+.row[data-chosen][data-last] {
+  border-bottom-right-radius: var(--corner);
+  border-bottom-left-radius: var(--corner);
+}
+
+/* Files that he holds over it would go into this folder */
+.row[data-aimed] {
+  outline: 2px dashed var(--text);
+  outline-offset: -2px;
+}
+
+.row[data-hidden] .name,
+.row[data-hidden] .mark {
+  opacity: 0.75;
+}
+
+.mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--target);
+  color: var(--hint);
+}
+
+.mark[aria-checked='true'] {
+  color: var(--text);
+}
+
+.open {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-12);
+  min-width: 0;
+  padding: 0 var(--space-12) 0 0;
+  text-align: left;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+}
+
+/* For a mouse the target is narrower: its icon begins where the head of the column does */
+.row[data-wide] .mark {
+  width: calc(20px + 2 * var(--space-12));
+}
+
+.open:focus-visible,
+.mark:focus-visible,
+.columns button:focus-visible {
+  outline-offset: -2px;
+}
+
+.name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--size-row);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.size,
+.when {
+  flex: none;
+  color: var(--hint);
+  font-family: var(--mono);
+  font-size: var(--size-mono);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.size {
+  width: var(--size-width);
+}
+
+.when {
+  width: var(--when-width);
+}
+
+/* What each column is, and by which it is sorted */
+.columns {
+  flex: none;
+  gap: var(--space-12);
+  height: auto;
+  padding: 0 var(--space-12);
+}
+
+.columns button {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  min-height: max(var(--target), 28px);
+  color: var(--hint);
+  font-size: var(--size-note);
+  white-space: nowrap;
+}
+
+.columns button:first-child {
+  flex: 1;
+  justify-content: flex-start;
+}
+
+.columns button:nth-child(2) {
+  width: var(--size-width);
+}
+
+.columns button:nth-child(3) {
+  width: var(--when-width);
+}
+
+.columns button[aria-pressed='true'] {
+  color: var(--text);
+}
+
+@media (hover: hover) {
+  .row:not([data-chosen]):hover {
+    background: var(--softer);
+  }
+}
+
+.pending {
+  display: flex;
+  align-items: center;
+  gap: var(--space-24);
+  height: 100%;
+  padding: 0 var(--edge);
+}
+
+.pending i {
+  width: 40%;
+  height: var(--space-12);
+  border-radius: var(--space-4);
+  background: var(--soft);
+}
+
+.pending i:last-child {
+  width: 15%;
+  margin-left: auto;
+}
+
+/* The last rows can be brought above the bar of the selection */
+.above {
+  scroll-padding-bottom: 8rem;
+  padding-bottom: 8rem;
+}

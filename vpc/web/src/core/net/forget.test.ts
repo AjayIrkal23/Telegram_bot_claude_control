@@ -1,0 +1,58 @@
+import { afterEach, beforeEach, expect, inject, test, vi } from 'vitest';
+import { fakeNet, paired } from '../testing/fakeNet.ts';
+import { forgetKept } from './forget.ts';
+
+const [mercy, girni] = inject('registry').pcs;
+const PLACES = ['vpc-code:', 'vpc-term:', 'vpc-screen:', 'vpc-files:', 'vpc.no-passkey.', 'vpc-an-area-of-tomorrow:'];
+
+beforeEach(() => { vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ['setTimeout', 'clearTimeout'] }); });
+afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
+
+function fill(): void {
+  for (const { name, host } of [mercy, girni]) {
+    PLACES.forEach((place) => localStorage.setItem(place + name, '{"files":[]}'));
+    localStorage.setItem(`vpc.seen.${host}`, '1');
+    sessionStorage.setItem(`vpc-claude-login:${name}`, '{}');
+  }
+  localStorage.setItem('vpc-term:font', '15');
+  localStorage.setItem('vpc-sent-to', JSON.stringify({ pc: 'mercy', folders: { mercy: ['/home/mercy/a'], girni: ['/data'] } }));
+  localStorage.setItem('another-app:mercy', 'x');
+}
+const left = (storage: Storage) => Object.keys(storage).sort();
+
+test('everything that is kept for a PC goes, also of an area that nobody told the core about; the other PC and the rest stay', () => {
+  fill();
+  forgetKept(mercy);
+  expect(left(localStorage)).toEqual(['another-app:mercy', 'vpc-sent-to', 'vpc-term:font', `vpc.seen.${girni.host}`, ...PLACES.map((place) => `${place}girni`)].sort());
+  expect(left(sessionStorage)).toEqual(['vpc-claude-login:girni']);
+  expect(JSON.parse(localStorage.getItem('vpc-sent-to')!)).toEqual({ folders: { girni: ['/data'] } });
+});
+
+test('what a closing page still writes goes as well', async () => {
+  forgetKept(mercy);
+  localStorage.setItem('vpc-code:mercy', '{}');
+  await vi.advanceTimersByTimeAsync(1100);
+  expect(localStorage.getItem('vpc-code:mercy')).toBeNull();
+});
+
+test('the databases of that PC go, and the drafts also where the browser does not list them', async () => {
+  const deleteDatabase = vi.fn();
+  vi.stubGlobal('indexedDB', { deleteDatabase, databases: async () => [{ name: 'vpc' }, { name: 'vpc-share' }, { name: 'vpc-drafts-mercy' }, { name: 'vpc-drafts-girni' }, { name: 'vpc-notes-mercy' }] });
+  forgetKept(mercy);
+  await vi.waitFor(() => expect(deleteDatabase.mock.calls.flat().sort()).toEqual(['vpc-drafts-mercy', 'vpc-notes-mercy']));
+  deleteDatabase.mockClear();
+  vi.stubGlobal('indexedDB', { deleteDatabase });
+  forgetKept(girni);
+  await vi.waitFor(() => expect(deleteDatabase.mock.calls).toEqual([['vpc-drafts-girni']]));
+});
+
+test('a PC that took this device off its list is forgotten that way', async () => {
+  vi.useRealTimers();
+  const net = await fakeNet();
+  const link = await paired(net, 'mercy');
+  fill();
+  net.pcs.mercy.devices.clear();
+  await link.connect();
+  await vi.waitFor(() => expect(localStorage.getItem('vpc-code:mercy')).toBeNull());
+  expect(localStorage.getItem('vpc-code:girni')).not.toBeNull();
+});

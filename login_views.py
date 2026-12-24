@@ -54,7 +54,7 @@ def login_stands(pc: str, result: str, screen: str) -> tuple[str, list]:
     """A code that did not log in: "pending" (claude still waits), "failed" or "gone"."""
     t = tag(pc)
     line = {"pending": "◐ Claude is still busy with it. Send the code again.", "failed": "✕ Login failed. Nothing was changed.",
-            "gone": "○ No login is waiting any more."}[result]
+            "gone": "○ This login is over: it has ended, or a newer one took its place."}[result]
     text = f"{title(pc, CLAUDE)}\n{line}" + (f"\n{quote(screen)}" if screen.strip() and result != "gone" else "")
     if result == "pending":
         return text, [[button("Cancel", f"a:{t}")]]

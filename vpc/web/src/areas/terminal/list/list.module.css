@@ -1,0 +1,81 @@
+.list[data-stale] {
+  opacity: 0.6;
+}
+
+.title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  width: 0;
+  min-width: 100%;
+}
+
+/* As wide as the row leaves them, however long they are. */
+.says {
+  width: 0;
+  min-width: 100%;
+}
+
+.name,
+.says {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.name {
+  font-weight: 600;
+}
+
+.dot {
+  flex: none;
+  width: var(--space-10);
+  height: var(--space-10);
+  border: 2px solid var(--line);
+  border-radius: 50%;
+}
+
+.dot[data-busy] {
+  background: var(--line);
+}
+
+.dot[data-dead] {
+  border-color: var(--hint);
+  border-radius: 0;
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+  margin: var(--space-16) 0 var(--space-20);
+}
+
+.buttons > * {
+  flex: 1 1 auto;
+}
+
+.form {
+  display: grid;
+  gap: var(--space-12);
+  margin-bottom: var(--space-16);
+}
+
+.form label {
+  display: grid;
+  gap: var(--space-4);
+  font-size: var(--size-label);
+  font-weight: 600;
+}
+
+.form input {
+  width: 100%;
+  min-height: var(--target);
+  padding: 0 var(--space-12);
+  border: var(--field-border);
+  border-radius: var(--corner);
+  background: var(--field-ground);
+  font-size: max(16px, var(--size-row));
+  font-weight: 400;
+}

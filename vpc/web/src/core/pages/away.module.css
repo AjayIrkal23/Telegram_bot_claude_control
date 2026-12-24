@@ -1,0 +1,35 @@
+.state h1 {
+  font-size: var(--size-figure);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.2728;
+}
+
+.state p {
+  color: var(--hint);
+  font-variant-numeric: tabular-nums;
+  text-wrap: pretty;
+}
+
+.buttons {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(7.5rem, 100%), 1fr));
+  gap: var(--space-8);
+  max-width: 26rem;
+  padding-top: var(--space-12);
+}
+
+.buttons:empty {
+  display: none;
+}
+
+.last {
+  margin-top: var(--between);
+  color: var(--hint);
+}
+
+.last h2 {
+  font-size: var(--size-note);
+  font-weight: 400;
+  line-height: 20px;
+}

@@ -1,0 +1,203 @@
+/* One go: it lies on the page itself, like every group of rows */
+.card {
+  display: grid;
+  gap: var(--space-4);
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-8);
+  align-items: center;
+  min-height: var(--target);
+}
+
+.head h2 {
+  color: var(--hint);
+  font-size: var(--size-label);
+  font-weight: 500;
+}
+
+.head > svg {
+  flex: none;
+  color: var(--hint);
+}
+
+.where {
+  min-width: 0;
+}
+
+.folder {
+  min-width: var(--target);
+  min-height: var(--target);
+  color: var(--hint);
+  font-family: var(--mono);
+  font-size: var(--size-note);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.figures {
+  margin-left: auto;
+  color: var(--hint);
+  font-size: var(--size-note);
+  font-variant-numeric: tabular-nums;
+}
+
+/* With buttons the first line has the PCs and these, the second the folder and how far it is */
+.head[data-buttons]::after {
+  flex: 1 0 100%;
+  order: 1;
+  content: '';
+}
+
+.head[data-buttons] .where {
+  order: 2;
+}
+
+.head[data-buttons] .figures {
+  order: 3;
+}
+
+/* Where there is room for one line it is one */
+@container app (min-width: 37.5rem) {
+  .head[data-buttons]::after {
+    display: none;
+  }
+
+  .head[data-buttons] .where,
+  .head[data-buttons] .figures {
+    order: 0;
+  }
+
+  .head[data-buttons] .figures + .buttons {
+    margin-left: 0;
+  }
+}
+
+.lines {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4) var(--space-8);
+  align-items: center;
+  min-height: var(--target);
+  padding: var(--space-6) 0;
+}
+
+.what {
+  flex: 1;
+  min-width: 9rem;
+}
+
+.name {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+}
+
+.note,
+.detail {
+  display: block;
+  color: var(--hint);
+  font-size: var(--size-note);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.note svg {
+  margin-right: var(--space-4);
+  vertical-align: text-bottom;
+}
+
+.line[data-tone='wrong'] .note {
+  color: var(--danger);
+}
+
+.line[data-tone='asks'] .note,
+.says[data-asks] {
+  color: var(--warn);
+}
+
+.buttons {
+  display: flex;
+  flex: none;
+  gap: var(--space-8);
+  margin-left: auto;
+}
+
+.line > [role='progressbar'] {
+  flex: 1 0 100%;
+}
+
+.answers {
+  display: flex;
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+  padding-bottom: var(--space-6);
+}
+
+.says,
+.more {
+  color: var(--hint);
+  font-size: var(--size-note);
+  overflow-wrap: anywhere;
+}
+
+.more {
+  padding-bottom: var(--space-6);
+}
+
+.left summary {
+  display: flex;
+  align-items: center;
+  min-height: var(--target);
+  color: var(--hint);
+  font-size: var(--size-note);
+  cursor: pointer;
+}
+
+.left ul,
+.names {
+  margin: 0;
+  padding: 0 0 var(--space-8) var(--space-16);
+  color: var(--hint);
+  font-size: var(--size-note);
+  overflow-wrap: anywhere;
+}
+
+/* Sheets, and the pages that ask him something */
+.asks {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-16);
+}
+
+.all {
+  display: flex;
+  gap: var(--space-12);
+  align-items: center;
+  justify-content: space-between;
+  min-height: var(--row);
+  margin-top: var(--space-8);
+}
+
+.all > button {
+  flex: none;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+}
+

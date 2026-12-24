@@ -82,6 +82,21 @@ def test_nasty_folder_names(tmp_path: Path):
     assert not list(tmp_path.rglob("PWNED*")) and not list(Path.cwd().glob("PWNED*"))
 
 
+def test_the_name_of_a_folder_cannot_forge_a_session(tmp_path: Path):
+    """tmux prints it as it is, tabs and line breaks too: here it looks like the row of a session `rc-other` in /srv."""
+    forging, plain = tmp_path / "a\nrc-other\t" / "srv\t0\nz", tmp_path / "plain"
+    forging.mkdir(parents=True), plain.mkdir()
+
+    async def run():
+        for folder in (forging, plain):
+            await sessions.start(folder, URL_CMD)
+        assert {(s.name, s.folder, s.dead) for s in await sessions.list_sessions()} == {
+            ("rc-srv_0_z", str(forging), False), ("rc-plain", str(plain), False)}
+        assert (await sessions.find(forging)).name == "rc-srv_0_z"
+
+    asyncio.run(run())
+
+
 def test_start_replaces_dead_session(tmp_path: Path):
     async def run():
         dead = await sessions.start(tmp_path, ["false"])
@@ -480,3 +495,46 @@ def test_account_login_against_fake_claude(tmp_path: Path, monkeypatch):
         assert "invalid code" in await account.screen()
 
     asyncio.run(run())
+
+
+@pytest.mark.parametrize("mark, replaced, result", [
+    ("own", False, "ok"),       # the usual login
+    ("own", True, "ok"),        # another login was begun since, and the code is one of that
+    ("other", False, "ok"),     # nobody has seen that claude's page gives the state back: a wrong guess must never lock him out
+    ("other", True, "gone"),    # a code of the login that was replaced would end the one that waits now
+])
+def test_only_a_code_of_a_replaced_login_is_not_typed(tmp_path: Path, monkeypatch, mark, replaced, result):
+    import account
+    fake = tmp_path / "claude"              # it takes a code with any state
+    fake.write_text(FAKE_CLAUDE.replace("login_hint=$4", "login_hint=$4&state=state.$4")
+                    .replace(f"""[ "$code" = '{GOOD_CODE}' ]""", 'case "$code" in -good_code#*) ;; *) false ;; esac'))
+    fake.chmod(0o755)
+    monkeypatch.setattr(account, "CLAUDE", str(fake))
+
+    async def begin(email: str) -> str:
+        url = await account.start(email)
+        while "Paste code here" not in await sessions.output(account.NAME):
+            await asyncio.sleep(0.05)
+        return account.state_of(url)
+
+    async def run():
+        seen = await begin("first@example.com")
+        waiting = await begin("second@example.com") if replaced else seen
+        assert seen == "state.first@example.com"
+        code = f"-good_code#{waiting if mark == 'own' else 'state.first@example.com' if replaced else 'something-else'}"
+        assert await account.submit(code, seen) == result
+        if result == "gone":
+            assert "good_code" not in await sessions.output(account.NAME)
+            assert await account.submit(f"-good_code#{waiting}", waiting) == "ok"            # it waits as before
+
+    asyncio.run(run())
+
+
+def test_when_a_login_counts_as_replaced():
+    from account import outdated
+    link = "https://claude.com/cai/oauth/authorize?code=true&code_challenge=x&state="
+    assert outdated("code#abc", "abc", f"visit: {link}xyz\nPaste code here") and outdated("code#abc", "abc", f"{link}abc\n{link}xyz")
+    for code, seen, shown in (("code#abc", None, f"{link}xyz"), ("code#abc", "", f"{link}xyz"),        # nobody knows what he had seen
+                              ("code", "abc", f"{link}xyz"), ("code#abc", "abc", "no link any more"), ("code#abc", "abc", link[:-7]),
+                              ("code#other", "abc", f"{link}ab"), ("code#other", "ab", f"{link}abc")):  # a link that a screen has cut off
+        assert not outdated(code, seen, shown), (code, seen, shown)

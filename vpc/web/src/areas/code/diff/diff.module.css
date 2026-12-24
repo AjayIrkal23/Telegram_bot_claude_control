@@ -1,0 +1,45 @@
+.diff {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--term-ground);
+}
+
+.head {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  padding: 0 var(--space-4) 0 var(--space-16);
+  border-bottom: var(--hairline);
+}
+
+.head h2 {
+  flex: 1 1 7rem;
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--size-row);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.head small {
+  margin-left: var(--space-8);
+  color: var(--hint);
+  font-size: var(--size-note);
+  font-weight: 400;
+}
+
+.both {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.both :global(.cm-mergeView) {
+  min-height: 100%;
+}

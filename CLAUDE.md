@@ -20,6 +20,9 @@ without a login, restarts on crash.
 (`lead.py`). So girni needs no access to mercy, and mercy's changing address does not matter. mercy runs an action on girni as
 `python agent.py` through ssh: one JSON request, one JSON answer, only the functions in `agent.OPS` (`pcs.py`).
 
+**Files.** What he sends to the bot goes into a folder of the PC he taps ("From Telegram" until he allows another in the app); files of a
+PC come into the chat only while he allows that in the app Docketrun Assist (`vpc/`), for an hour at most.
+
 How the chat looks and words things, and what the owner sent back: [`DESIGN.md`](DESIGN.md).
 
 ## Key files
@@ -27,21 +30,25 @@ How the chat looks and words things, and what the owner sent back: [`DESIGN.md`]
 | File | Role |
 |------|------|
 | `agent.py` | every action of one PC as plain JSON in and out; called directly for the own PC, through ssh for the other. A new action goes here and into `OPS`. `mark(name)` is the short hash a button carries; `find` / `session` look it up again, `stop_older(before)` stops what ran before an account switch |
-| `pcs.py`, `lead.py` | the PCs (`PCS`, `PC_NAME` in `.env`) and the ssh call, `Offline` when nobody answers; who listens to Telegram. `lead.run` calls `post_init` itself (the "/" menu) |
+| `pcs.py`, `lead.py` | the PCs (`PCS`, `PC_NAME` in `.env`) and the ssh call, `Offline` when nobody answers; who listens to Telegram. `lead.run` calls `post_init` itself (the "/" menu, files that wait). Before mercy listens, `keep_files` reads what was sent while nobody did: files go on to the handlers, old taps and commands are dropped |
 | `bot.py` | the router: `ROUTES` maps the kind of a button to a page; commands, typed words (login step, else search on the PC he is on; his message is removed), `guarded()` turns Offline and errors into pages. `allowed()` is the first line of every handler |
 | `panel.py` | the one message: `Screen` (only the newest request may draw), one popup per tap, flood waits, "not modified", a new panel when the old one cannot be edited, notes beside the panel, the saved state `~/.cache/claude-rc-bot.panel.json` (panel id, PC, half-done login) |
 | `views.py`, `project_views.py`, `session_views.py`, `login_views.py` | every page as `(HTML, button rows)`, pure functions, no I/O. Symbols ● ○ ◐ ✓ ✕ ‹ ↻; blue = the next step, green = ready to open, red = ends something |
 | `home_ui.py`, `project_ui.py`, `session_ui.py`, `account_ui.py`, `github_ui.py`, `guard_ui.py` | the flows: fetch from the PC, draw. `session_ui` joins a second tap onto the start / stop already running |
 | `guard_ui.py` | mercy only (`FACE_GUARD_URL` is empty on girni). The panel page and the daemon's alerts share `fg:lock` / `fg:unlock` / `fg:status`; only the panel keyboard has a way back (`m:<PC>`), which is how the two are told apart. `on_guard_button` is registered BEFORE `on_button` (first match wins): an alert is edited (a photo alert gets a new status message; daemon down → one line), the learning photo's `fg:ok:<12 hex>` / `fg:no:<id>` approve or forget and drop the buttons; anything not matching the full regex is ignored, so no path is built from junk |
+| `files_ui.py`, `files_kept.py` | files he sends: `take` gathers what comes within 2 s into one question, `ask` draws it, `put` brings them in the background, `wake` goes on after a start. The questions lie in `~/.cache/claude-rc-bot.files.json`; girni gets a copy of mercy's |
+| `files_out_ui.py`, `files_views.py`, `assist.py` | files of a PC for the chat (the agent of the app decides at each request); the pages; the address of the app |
+| `chatfiles.py` | what a PC does with files: `targets`, `receive` (limits, never over a file, the same file of the same message only once), `send_files`; the book of what went through, `~/.cache/claude-rc-bot.went.json`. Uses `vpc/common/files` (names, saving, the Bot API over urllib) |
 | `github.py`, `github_ui.py` | `gh auth login` in tmux session `auth-github`; the page has the one-time code with a copy button and changes when he has entered it |
 | `deploy.sh`, `requirements.txt` | brings girni to the state of this folder and restarts both bots |
-| `account.py` | `claude auth login` in tmux session `auth-login` (bot socket; not `rc-*`, so `list_sessions`/`stop_all` never see it): `start(email)` kills an unfinished one, runs `sh -c 'BROWSER=true claude auth login --email <q> && claude auth status --text'` in `in_login_shell` with `remain-on-exit`, returns the `LINK_RE` link via `wait_for_url`; `submit(code)` = `send-keys -l -- <code>` + Enter, polls `#{pane_dead} #{pane_dead_status}` ≤30 s → `ok`/`failed`/`pending`/`gone`; `screen()` = pane tail minus the link; `current()` = `~/.claude.json` `oauthAccount` email (+ `planDisplayName`) |
+| `account.py` | `claude auth login` in tmux session `auth-login` (bot socket; not `rc-*`, so `list_sessions`/`stop_all` never see it): `start(email)` kills an unfinished one, runs `sh -c 'BROWSER=true claude auth login --email <q> && claude auth status --text'` in `in_login_shell` with `remain-on-exit`, returns the `LINK_RE` link via `wait_for_url`; `submit(code, seen)` = `gone` without typing only when both are so (`outdated`): a newer login than the one the sender had `seen` waits (begun in the chat or in the app), and the code's `#<state>` is not that of its link. A state that merely differs is typed: nobody has seen yet that claude's page gives it back, and a wrong guess would lock him out of every login. Else `send-keys -l -- <code>` + Enter, polls `#{pane_dead} #{pane_dead_status}` ≤30 s → `ok`/`failed`/`pending`/`gone`; `screen()` = pane tail minus the link; `current()` = `~/.claude.json` `oauthAccount` email (+ `planDisplayName`) |
 | `face_guard.py` | client for the face-guard daemon (`FACE_GUARD_URL`, default `http://127.0.0.1:8765`, spec `~/CODE_FILES/face_detect/plan-2026-10-08-face-guard.md`): `call(method, path)` = `httpx.AsyncClient`, 5 s timeout, header `X-Face-Guard: 1`; connect/timeout/HTTP-error/non-JSON → `Unreachable(reason)`; `status_text` renders state, reason, since (local time), paused-until, camera, seen faces |
 | `history.py` | `list_chats(folder)`: `~/.claude/projects/<path, non-alnum→'-'>/*.jsonl`, newest first, max 50; skips files with no prompt and other folders whose path encodes the same (`cwd` check); title = customTitle > agentName > aiTitle > summary > first prompt |
 | `projects.py` | `list_projects` (visible dirs only), `resolve_project` (direct child of root only — no `..`/slash/symlink escape) |
-| `sessions.py` | tmux on its own socket `-L claude-rc`: `in_login_shell` (terminal-identical env, see Gotchas), `start` (reuses a live session per folder, replaces a dead one, `remain-on-exit on`, duplicate/name-clash safe), `list_sessions`, `find`, `wait_for_url` (also answers remote-control's `Trust …? [y/N]`), `output`/`tail`, `trust`, `stop` (Ctrl-C → wait ≤`GRACE` 60 s for the pane process + descendants → SIGTERM survivors → wait ≤15 s → kill-session), `stop_all`; `python sessions.py shutdown` = the unit's ExecStop |
+| `sessions.py` | tmux on its own socket `-L claude-rc`: `in_login_shell` (terminal-identical env, see Gotchas), `start` (reuses a live session per folder, replaces a dead one, `remain-on-exit on`, duplicate/name-clash safe), `list_sessions`, `find`, `wait_for_url` (also answers remote-control's `Trust …? [y/N]`), `output`/`tail`, `trust`, `stop` (Ctrl-C → wait ≤`GRACE` 60 s for the pane process + descendants → SIGTERM survivors → wait ≤15 s → kill-session), `clear` (only sessions that have ended; a button "Clear" never goes through `stop`, which would end one that runs again), `stop_all`; `python sessions.py shutdown` = the unit's ExecStop |
 | `test_core.py`, `test_pcs.py`, `test_agent.py` | pytest: real tmux with fake commands on a per-run socket (never `claude-rc`), nasty folder names, stop semantics, env/secrets, trust races, Claude and GitHub login against fake `claude` / `gh`, ssh and who listens |
 | `test_panel.py`, `test_flows.py`, `test_sessions_ui.py`, `test_logins.py`, `test_github_ui.py`, `test_guard.py` | the chat, driven by button labels against `fakechat.py` (a chat that refuses what Telegram refuses). `conftest.py` gives every test its own tmux socket and panel state file |
+| `test_send_ui.py`, `test_send_again_ui.py`, `test_send_out_ui.py`, `test_chatfiles.py`, `test_lead_files.py` | files: into a PC, when something breaks, out of a PC (all three with the PCs of `fakefiles.py`), the disk and a Bot API of the test's own, what was sent while the bot was down |
 | `claude-rc-bot.service` | system unit — source of the copy installed with `sudo install -m 644 claude-rc-bot.service /etc/systemd/system/` (re-copy + `sudo systemctl daemon-reload` after editing it); `Restart=always`, `KillMode=process`, `ExecStop` (stops sessions cleanly only when the system is shutting down), `OOMPolicy=continue` |
 | `.env` (0600, gitignored) | `TELEGRAM_BOT_TOKEN`, `ALLOWED_USER_IDS`, `DENY_TEXT`, `PROJECTS_ROOT`, `CLAUDE_CMD`, optional `FACE_GUARD_URL` — template `.env.example` |
 
@@ -52,7 +59,8 @@ How the chat looks and words things, and what the owner sent back: [`DESIGN.md`]
 - First setup of a PC: tmux, Claude Code, this folder, `python3 -m venv .venv` and `requirements.txt`, `.env` (0600) with its `PC_NAME`, the unit with
   its user and paths. girni: folder `~/Documents/CODE_FILES/Telegram_bot_claude_control`, projects in `~/Documents/CODE_FILES` and `~/Documents`.
 - See the sessions yourself: `tmux -L claude-rc ls` · attach `tmux -L claude-rc attach -t rc-<name>`.
-- Tests: `.venv/bin/python -m pytest -q`; run them on girni too, its tmux (3.2a), Python (3.10) and shell (bash) differ.
+- Tests: `.venv/bin/python -m pytest -q test_*.py` (those below `vpc/` have a venv of their own); run them on girni too, its tmux (3.2a), Python (3.10) and shell (bash) differ.
+  Never `monkeypatch.undo()` in them: it brings back the socket `claude-rc`, and `conftest.py` then ends that server with every real session. `with monkeypatch.context()` is safe.
 
 ## Gotchas
 
@@ -69,6 +77,11 @@ How the chat looks and words things, and what the owner sent back: [`DESIGN.md`]
   panel loses its buttons instead. A reply keyboard can only be removed by sending a message.
 - After a takeover by the other listener, a panel of the first one stays in the chat until removed by hand (each PC
   keeps its own panel id). Its buttons still work.
+- `agent.py` imports `chatfiles.py`, and that `vpc.common`: without `vpc/__init__.py` and `vpc/common/` in this folder the bot does not start, on either PC.
+- `agent.py` and `chatfiles.py` also run without python-telegram-bot (as the program that the app starts from `/opt/vpc`): nothing of the chat is imported there.
+- The bot token stands in the address of every request to Telegram, and urllib keeps that address in its errors. `vpc/common/files/telegram.py` says each error
+  in its own words, outside the `except`; inside, the new one would carry the old one along.
+- Telegram gives a bot files of at most 20 MB and takes 50 MB in one message. What is larger is named, with a button into the app.
 - claude is launched via `sessions.in_login_shell` (`env -i … zsh -lic '<claude cmd>'`), so it gets
   exactly the terminal's env: base PATH from `/etc/environment` (like PAM: `/snap/bin` …) + the rc files
   (nvm `npx` — without it every npx MCP server fails to start), the `claude` alias (`LEAN_CTX_AGENT=1

@@ -1,0 +1,25 @@
+/* The terminals of the project, beside or below the texts. Their tabs look like those of the files (frame/bars.module.css). */
+.shells {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.row {
+  display: flex;
+  flex: none;
+  align-items: center;
+  background: var(--ground);
+}
+
+.row > :first-child {
+  flex: 1 1 0;
+}
+
+.shell {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}

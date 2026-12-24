@@ -1,0 +1,154 @@
+.page {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  height: 100%;
+  overflow: auto;
+}
+
+.back {
+  position: absolute;
+  top: 2px;
+  left: 4px;
+}
+
+.box {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-20);
+  width: min(100%, 420px);
+  margin: auto;
+  padding: 56px var(--space-24) var(--space-32);
+}
+
+.head {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-12);
+  text-align: center;
+}
+
+.app {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  font-weight: 600;
+}
+
+.head h1 {
+  font-size: var(--size-figure);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.2728;
+  text-wrap: balance;
+}
+
+.head p {
+  text-wrap: pretty;
+}
+
+.how {
+  color: var(--hint);
+  text-align: center;
+  text-wrap: pretty;
+}
+
+.how code {
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: var(--size-mono);
+  white-space: nowrap;
+}
+
+.how b {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.form {
+  display: grid;
+  gap: var(--space-12);
+}
+
+.form textarea {
+  width: 100%;
+  padding: var(--space-12) var(--space-16);
+  border: var(--field-border);
+  border-radius: var(--corner);
+  background: var(--field-ground);
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: var(--size-title);
+  line-height: 1.5;
+  resize: none;
+}
+
+.form textarea::placeholder {
+  color: var(--hint);
+  font-family: var(--font);
+  opacity: 1;
+}
+
+.error {
+  color: var(--danger);
+  text-align: center;
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+}
+
+.buttons > * {
+  flex: 1 1 8rem;
+}
+
+.number {
+  font-size: var(--size-code);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.left {
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.kinds {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-8);
+}
+
+.kinds button {
+  display: grid;
+  align-content: start;
+  gap: var(--space-4);
+  min-height: 72px;
+  padding: var(--space-12);
+  border-radius: var(--corner);
+  background: var(--softer);
+  box-shadow: inset 0 0 0 1px transparent;
+}
+
+.kinds button[aria-checked='true'] {
+  background: var(--soft);
+  box-shadow: inset 0 0 0 1.5px var(--text);
+}
+
+.kinds b {
+  font-weight: 600;
+}
+
+.kinds span {
+  color: var(--hint);
+  font-size: var(--size-note);
+}
+
+.other {
+  display: grid;
+}

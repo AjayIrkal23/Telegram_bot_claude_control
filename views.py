@@ -121,7 +121,8 @@ def home(pcs: list[tuple], note: str = "") -> tuple[str, list]:
     return "\n\n".join(blocks), rows
 
 
-def pc_page(pc: str, info: dict, guard: bool) -> tuple[str, list]:
+def pc_page(pc: str, info: dict, guard: bool, files: bool = False) -> tuple[str, list]:
+    """`guard`: Face Guard runs on this PC; `files`: its app runs, so files can be taken out of it."""
     t, n, total = tag(pc), info["sessions"], info["total_gb"]
     used, no_claude, no_github = total - info["free_gb"], not info["logged_in"], info["github"] == ""
     email, _, plan = info["account"].partition(" (")
@@ -133,11 +134,12 @@ def pc_page(pc: str, info: dict, guard: bool) -> tuple[str, list]:
         ("Log in to Claude", f"al:{t}", "primary", no_claude), ("Log in to GitHub", f"gl:{t}", None, no_github)) if wanted]
     logins = [button(label, data) for label, data, offered in (
         ("Claude login", f"a:{t}", no_claude), ("GitHub", f"g:{t}", no_github)) if not offered]
+    more = [*([button("Face Guard", f"gd:{t}")] if guard else []), *([button("Files", f"fl:{t}")] if files else [])]
     rows = [*offers,
             [button("Projects", f"l:{t}:0", None if no_claude else "primary")],
             [button("Sessions", f"ss:{t}:0"), button("Claude at ~", f"p:{t}:~")],
             *([logins] if logins else []),
-            *([[button("Face Guard", f"gd:{t}")]] if guard else []),
+            *([more] if more else []),
             # The virtual PC (a web_app button), its terminal and quick switches get their rows here.
             [button("‹ PCs", "h"), button("↻ Refresh", f"m:{t}")]]
     return text, rows

@@ -1,0 +1,199 @@
+/* The room around the picture; the picture itself is in `picture.module.css`. */
+.live {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--ground);
+}
+
+/* Over the bars of the app: full screen, with the phone's keyboard open, and on a phone that lies on its side. */
+.live[data-covers] {
+  position: fixed;
+  z-index: 4;
+  inset: 0 auto auto 0;
+  width: 100%;
+  height: var(--height);
+  padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+  visibility: visible;
+}
+
+/* What lies under it is not there for a keyboard and a screen reader either. Only the short messages of the app stay. */
+:global(#root):has(.live[data-covers]) {
+  visibility: hidden;
+}
+
+:global(#root):has(.live[data-covers]) :global([popover]) {
+  visibility: visible;
+}
+
+.middle {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.column {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.split {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.split[data-sideways-split] {
+  flex-direction: row;
+}
+
+/* The mouse area of a phone: below the picture, sideways at its right */
+.areaBox {
+  position: relative;
+  flex: 0 0 calc(var(--part) * 100%);
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.area {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: var(--card-ground);
+  color: var(--hint);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.area svg {
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+/* Too low for moving and for the two buttons: then it is for moving, and a tap clicks (`useSplit`). */
+.split[data-flat='true'] .area + div {
+  display: none;
+}
+
+/* How far the edge, which is `--target` thick to a finger, reaches into the picture: the small map keeps away from it. */
+.split[data-area] {
+  --edge-below: calc(var(--target) / 2);
+}
+
+.split[data-area][data-closed='true'] {
+  --edge-below: var(--target);
+}
+
+.split[data-area][data-sideways-split] {
+  --edge-below: initial;
+  --edge-beside: calc(var(--target) / 2);
+}
+
+.split[data-area][data-sideways-split][data-closed='true'] {
+  --edge-beside: var(--target);
+}
+
+.split > [role='separator'] {
+  bottom: max(0px, calc(var(--part) * 100% - var(--target) / 2));
+}
+
+.split[data-sideways-split] > [role='separator'] {
+  right: max(0px, calc(var(--part) * 100% - var(--target) / 2));
+  bottom: 0;
+}
+
+/* Closed: only the grip is left, at the very edge. */
+.split[data-closed='true'] > [role='separator'] {
+  place-items: end center;
+}
+
+.split[data-closed='true'][data-sideways-split] > [role='separator'] {
+  place-items: center end;
+}
+
+.split[data-closed='true'] > [role='separator']::before {
+  content: none;
+}
+
+/* The panel of a computer */
+.panel {
+  position: relative;
+  flex: none;
+  width: var(--panel);
+}
+
+.panel > [role='separator'] {
+  left: 0;
+}
+
+.scroll {
+  height: 100%;
+  padding: var(--space-12) var(--space-16) var(--space-24) var(--space-24);
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.badge {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-8);
+  min-height: var(--space-32);
+  color: var(--hint);
+  font-size: var(--size-note);
+  font-weight: 600;
+}
+
+.badge::before {
+  flex: none;
+  width: var(--space-8);
+  height: var(--space-8);
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 2px currentcolor;
+  content: '';
+}
+
+.badge[data-on] {
+  color: var(--line);
+}
+
+.badge[data-on]::before {
+  background: currentcolor;
+}
+
+.middle + .badge {
+  padding: 0 var(--space-12);
+}
+
+.scroll .badge {
+  margin-bottom: var(--space-8);
+}
+
+/* Which PC it is on a computer's whole display, and the way to the controls. It stands where the top bar of a desktop is empty. */
+.live[data-covers] > .chip {
+  position: absolute;
+  z-index: 3;
+  top: 0;
+  left: 25%;
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  min-height: var(--target);
+  padding: 0 var(--space-12);
+  border-radius: 0 0 var(--corner) var(--corner);
+  background: var(--bar-ground);
+  box-shadow: var(--bar-edge);
+  backdrop-filter: var(--bar-blur);
+  font-size: var(--size-note);
+  font-weight: 600;
+}

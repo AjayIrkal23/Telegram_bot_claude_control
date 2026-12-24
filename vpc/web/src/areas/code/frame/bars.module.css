@@ -1,0 +1,185 @@
+/* What stands around the texts: the name of the file, the tabs (those of the terminals too) and the status line */
+.head {
+  display: flex;
+  align-items: center;
+  min-height: var(--target);
+  padding: 0 var(--space-6) 0 0;
+}
+
+.grow {
+  flex: 1;
+}
+
+.what {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--target);
+  text-align: left;
+}
+
+/* Without a button in front of it */
+.alone {
+  padding-left: var(--space-16);
+}
+
+.which {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.which b {
+  overflow: hidden;
+  font-size: var(--size-title);
+  font-weight: 600;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.what small {
+  display: block;
+  overflow: hidden;
+  color: var(--hint);
+  font-size: var(--size-note);
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.what small[data-bad],
+.status > .saved[data-bad] {
+  color: var(--danger);
+}
+
+.asRoot {
+  color: var(--danger);
+  font-size: var(--size-note);
+  font-weight: 600;
+}
+
+.tabs {
+  display: flex;
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.tab {
+  position: relative;
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+}
+
+.tabs [role='tab'] {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  max-width: 15rem;
+  min-height: var(--target);
+  padding: 0 0 0 var(--space-12);
+  color: var(--hint);
+  font-size: var(--size-row);
+  white-space: nowrap;
+}
+
+/* In the row of the terminals a tab has no cross of its own. */
+.tabs > [role='tab'] {
+  flex: 0 0 auto;
+  padding-right: var(--space-12);
+}
+
+.tabs [role='tab'][aria-selected='true'],
+.tab[data-shown] [role='tab'] {
+  color: var(--text);
+}
+
+.tabs [role='tab'][aria-selected='true'] {
+  font-weight: 600;
+}
+
+.tabs [role='tab']:focus-visible,
+.shut:focus-visible {
+  outline-offset: -3px;
+}
+
+.label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dot {
+  flex: none;
+  width: var(--space-6);
+  height: var(--space-6);
+  border-radius: 50%;
+  background: var(--text);
+}
+
+.shut {
+  display: grid;
+  place-items: center;
+  min-width: var(--target);
+  min-height: var(--target);
+  color: var(--hint);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .shut svg {
+    opacity: 0;
+  }
+
+  .tab:hover .shut svg,
+  .tab[data-current] .shut svg,
+  .shut:focus-visible svg {
+    opacity: 1;
+  }
+}
+
+.status {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-20);
+  min-height: 1.75rem;
+  padding: 0 var(--space-12);
+  border-top: var(--hairline);
+  overflow: hidden;
+  background: var(--ground);
+  color: var(--hint);
+  font-size: var(--size-note);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.status > * {
+  flex: none;
+}
+
+.status > .branch,
+.status > .about {
+  flex: 0 1 auto;
+  min-width: 3rem;
+  max-width: 14rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.status > .saved {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text);
+  text-overflow: ellipsis;
+}
+
+.about {
+  margin-left: auto;
+  cursor: pointer;
+}

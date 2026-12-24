@@ -1,0 +1,72 @@
+.desk {
+  position: relative;
+  width: 100%;
+  aspect-ratio: var(--ratio);
+}
+
+.place {
+  position: absolute;
+  top: var(--y);
+  left: var(--x);
+  width: var(--w);
+  height: var(--h);
+  padding: var(--space-2);
+}
+
+/* On an upright phone three monitors side by side would be as large as stamps. */
+@media (orientation: portrait) {
+  @container page (max-width: 37.5rem) {
+    .desk[data-piles] {
+      display: grid;
+      aspect-ratio: auto;
+    }
+
+    .desk[data-piles] .place {
+      position: static;
+      width: 100%;
+      height: auto;
+      aspect-ratio: var(--shape);
+    }
+  }
+}
+
+.map {
+  display: grid;
+  gap: var(--space-8);
+}
+
+.monitor,
+.all {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-width: var(--target);
+  min-height: var(--target);
+  padding: 0 var(--space-6);
+  border-radius: var(--corner);
+  background: var(--soft);
+  font-size: var(--size-note);
+  font-weight: 600;
+}
+
+.monitor {
+  height: 100%;
+}
+
+.monitor span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.monitor:active,
+.all:active {
+  background: var(--pressed);
+}
+
+.monitor[aria-pressed='true'],
+.all[aria-pressed='true'] {
+  background: var(--fill);
+  color: var(--on-fill);
+}

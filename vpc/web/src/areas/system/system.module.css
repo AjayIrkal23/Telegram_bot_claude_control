@@ -1,0 +1,245 @@
+/* Lists that fill their page, and what stands around them. Colours, corners and times are the tokens of the core. */
+.filters {
+  display: grid;
+  gap: var(--space-8);
+}
+
+.line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  min-width: 0;
+}
+
+.grow {
+  flex: 1;
+  min-width: 0;
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+  padding: var(--space-12) var(--space-16);
+}
+
+.buttons > * {
+  flex: 1 1 auto;
+}
+
+.block {
+  margin-top: var(--space-20);
+}
+
+.pad {
+  padding: 0 var(--space-16) var(--space-10);
+}
+
+.note {
+  padding: var(--space-8) var(--space-16) 0;
+  color: var(--hint);
+  font-size: var(--size-note);
+}
+
+/* While he types on a low screen (a keyboard, a phone on its side), the second row of filters makes room for the list. */
+@media (max-height: 30rem) {
+  .filters:has(input:focus) > .more {
+    display: none;
+  }
+}
+
+.why {
+  padding: var(--space-4) 0 var(--space-8);
+  overflow-wrap: anywhere;
+}
+
+.command {
+  padding: var(--space-8) var(--space-16);
+  overflow-wrap: anywhere;
+  color: var(--hint);
+  font-family: var(--mono);
+  font-size: var(--size-note);
+  white-space: pre-wrap;
+}
+
+.listBox {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  overflow: auto;
+}
+
+.listBox [role='list'] {
+  flex: 1;
+  min-height: var(--row);
+}
+
+.listBox > :not([role='list']) {
+  flex: none;
+}
+
+/* A wrapper that only holds a reference: the list inside lays out as if it stood there itself. */
+.passing {
+  display: contents;
+}
+
+.listBox[data-stale],
+.scroll[data-stale] {
+  color: var(--hint);
+}
+
+.scroll {
+  height: 100%;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: var(--space-4) var(--space-16) var(--space-24);
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+  width: 100%;
+  height: 100%;
+  padding: 0 var(--space-16);
+  border-bottom: var(--hairline);
+  text-align: left;
+}
+
+.item:active {
+  background: var(--soft);
+}
+
+.item:focus-visible,
+.log:focus-visible {
+  outline-offset: -2px;
+}
+
+.texts {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+.name,
+.sub {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.name svg {
+  margin-right: var(--space-4);
+  color: var(--line, var(--text));
+  vertical-align: -2px;
+}
+
+.sub,
+.figures > span {
+  color: var(--hint);
+  font-size: var(--size-note);
+}
+
+.figures {
+  display: grid;
+  flex: none;
+  justify-items: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.figures b {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.figures[data-failed] b {
+  color: var(--danger);
+}
+
+.dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: var(--space-4);
+  border: 2px solid var(--line, var(--text));
+  border-radius: 50%;
+}
+
+.figures[data-failed] .dot {
+  border-color: var(--danger);
+}
+
+.dot[data-on] {
+  background: var(--line, var(--text));
+}
+
+.log {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: var(--space-4) var(--space-12);
+  border-bottom: var(--hairline);
+  font-family: var(--mono);
+  font-size: var(--size-note);
+  line-height: 1.35;
+  text-align: left;
+}
+
+.log > span {
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.log[data-bad] {
+  color: var(--danger);
+}
+
+.meta {
+  color: var(--hint);
+}
+
+.skipped {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  color: var(--hint);
+  font-size: var(--size-note);
+}
+
+.part {
+  padding: var(--space-8) 0;
+  overflow-wrap: anywhere;
+}
+
+.part h3 {
+  font-size: var(--size-label);
+}
+
+.part[data-danger] h3 {
+  color: var(--danger);
+}
+
+.form {
+  display: grid;
+  gap: var(--space-12);
+  padding: var(--space-8) 0;
+}
+
+.form label {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.form input {
+  min-height: var(--target);
+  padding: 0 var(--space-12);
+  border: var(--field-border);
+  border-radius: var(--corner);
+  background: var(--field-ground);
+  color: var(--text);
+  font-size: var(--size-row);
+}

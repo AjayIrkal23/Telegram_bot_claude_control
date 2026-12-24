@@ -1,0 +1,41 @@
+import type { Pc } from '../types/pc.ts';
+
+const CLOSING_MS = 1000;
+
+/**
+ * Deletes whatever this device keeps for one PC, without knowing what the areas keep: every entry and database of ours whose name ends in the name or
+ * the address of the PC ("vpc-code:mercy", "vpc.seen.pc.docketrun.in", "vpc-drafts-mercy"), and its part of a record about several PCs.
+ */
+export function forgetKept(pc: Pc): void {
+  const clear = () => [() => localStorage, () => sessionStorage].forEach((storage) => {
+    try { clearStorage(storage(), pc); } catch { /* a page without storage keeps nothing */ }
+  });
+  clear();
+  window.setTimeout(clear, CLOSING_MS);                          // a page that is closing now may write once more
+  void clearDatabases(pc);
+}
+
+const isOf = (key: string, { name, host }: Pc): boolean => key.startsWith('vpc') && [name, host].some((one) => [':', '.', '-'].some((before) => key.endsWith(before + one)));
+
+function clearStorage(storage: Storage, pc: Pc): void {
+  for (const key of Object.keys(storage).filter((one) => one.startsWith('vpc'))) {
+    if (isOf(key, pc)) { storage.removeItem(key); continue; }
+    const text = storage.getItem(key)!;
+    if (!text.startsWith('{') || !text.includes(`"${pc.name}"`)) continue;
+    try { storage.setItem(key, JSON.stringify(without(JSON.parse(text), pc.name))); } catch { storage.removeItem(key); }
+  }
+}
+
+/** `{pc: 'mercy', folders: {mercy: […], girni: […]}}` loses both of the first. */
+function without(value: unknown, name: string): unknown {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return value;
+  return Object.fromEntries(Object.entries(value).filter(([key, inside]) => key !== name && inside !== name).map(([key, inside]) => [key, without(inside, name)]));
+}
+
+async function clearDatabases(pc: Pc): Promise<void> {
+  try {
+    const known = await indexedDB.databases?.().catch(() => []) ?? [];                  // an older browser does not list them: then at least the drafts
+    const names = known.flatMap(({ name }) => (name && isOf(name, pc) ? [name] : []));
+    for (const name of new Set([`vpc-drafts-${pc.name}`, ...names])) indexedDB.deleteDatabase(name);
+  } catch { /* a page without a database has none */ }
+}

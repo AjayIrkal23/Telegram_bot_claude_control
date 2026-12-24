@@ -1,0 +1,22 @@
+#!/bin/bash
+# A stand-in for GitHub's gh, for tests.
+#   ~/fake/gh-user      who is logged in; without it nobody
+#   ~/fake/gh-entered   what happens to the one-time code: "ok" or "no"; until it is there, gh waits
+#   ~/fake/gh-mode      "dies": no code comes
+#   ~/fake/gh-ran       one line for each start
+fake=$HOME/fake
+mkdir -p "$fake"
+echo "$*" >> "$fake/gh-ran"
+case "$1 $2" in
+  "api user") [ -f "$fake/gh-user" ] || { echo "To get started, run: gh auth login" >&2; exit 4; }; cat "$fake/gh-user" ;;
+  "auth login")
+    [ "$(cat "$fake/gh-mode" 2>/dev/null)" = dies ] && { echo "error connecting to github.com"; exit 1; }
+    n=$(grep -c '^auth login' "$fake/gh-ran")
+    echo "! First copy your one-time code: AB12-000$n"
+    echo "Open this URL to continue in your web browser: https://github.com/login/device"
+    while [ ! -f "$fake/gh-entered" ]; do sleep 0.1; done
+    if [ "$(cat "$fake/gh-entered")" != ok ]; then echo "failed to authenticate via web browser: access_denied"; exit 1; fi
+    echo octo > "$fake/gh-user" ;;
+  "auth setup-git") ;;
+  *) echo "not known here: $*"; exit 1 ;;
+esac

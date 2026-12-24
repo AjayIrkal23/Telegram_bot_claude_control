@@ -1,0 +1,249 @@
+.app {
+  display: flex;
+  flex-direction: column;
+  height: var(--height);
+  padding: var(--safe-top) var(--safe-right) 0 var(--safe-left);
+  overflow: hidden;
+  background: var(--ground);
+  container: app / inline-size;
+}
+
+.app:not([data-size='phone']) {
+  padding-bottom: var(--safe-bottom);
+}
+
+.main {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.page {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+/* What lies above the end of the page. The page goes on below its glass, and `--under` (state/size.ts) is how much of it is covered. */
+.under {
+  position: absolute;
+  z-index: 2;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  pointer-events: none;
+}
+
+.under > * {
+  pointer-events: auto;
+}
+
+.mainBar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+  max-width: 560px;
+  margin: 0 auto;
+  padding: var(--space-8) var(--edge);
+}
+
+.mainBar > * {
+  flex: 1 1 auto;
+}
+
+/* A page that covers the window (`data-covers`: full screen, a phone's keyboard) hides the bars, but never a question that goes back by itself.
+   The question stands below that page, and `--height` gives the page the room that is left. */
+.main:has([data-covers]) .dock {
+  display: none;
+}
+
+.main:has([data-covers]) .under {
+  position: fixed;
+  z-index: 5;
+  inset: calc(var(--height) - var(--under, 0px)) auto auto 0;
+  width: 100%;
+  padding: 0 var(--safe-right) 0 var(--safe-left);
+  background: var(--page);
+  visibility: visible;
+}
+
+.main:has([data-covers]) .page {
+  --height: calc(var(--visible, var(--view)) - var(--under, 0px));
+}
+
+.main:has([data-covers]):has([data-bars]) .page {
+  --safe-bottom: 0px;
+}
+
+.main:has([data-covers]) .under > [data-bars] {
+  padding-bottom: calc(var(--space-8) + var(--safe-bottom));
+}
+
+.dock {
+  padding-bottom: var(--safe-bottom);
+  border-radius: var(--corner-card) var(--corner-card) 0 0;
+  background: var(--bar-ground);
+  box-shadow: var(--bar-edge);
+  backdrop-filter: var(--bar-blur);
+  view-transition-name: dock;
+}
+
+.tabs {
+  display: flex;
+  min-height: var(--bar);
+  padding: 0 var(--space-4);
+}
+
+.tabs button {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: var(--hint);
+  font-size: var(--size-tab);
+  text-align: center;
+  white-space: nowrap;
+}
+
+.tabs button[aria-current] {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.tabs button:active {
+  color: var(--text);
+}
+
+.tabs button:focus-visible {
+  outline-offset: -4px;
+}
+
+/* With a large font on a narrow phone the words are as large as they can be. */
+@container app (max-width: 19.5rem) {
+  .tabs button {
+    font-size: calc(var(--size-tab) * 0.86);
+  }
+}
+
+/* On Home, above the search. */
+.going {
+  margin: 0 var(--space-12) var(--space-8);
+  overflow: hidden;
+  border-radius: var(--corner-card);
+  background: var(--bar-ground);
+  box-shadow: var(--bar-edge);
+  backdrop-filter: var(--bar-blur);
+}
+
+.going:empty {
+  display: none;
+}
+
+/* One layer of glass is enough. */
+.dock > section,
+.going > section {
+  background: none;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+
+.find {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  width: calc(100% - var(--space-24));
+  min-height: var(--bar);
+  margin: 0 var(--space-12) max(var(--space-12), var(--safe-bottom));
+  padding: 0 var(--space-16);
+  border-radius: var(--corner-card);
+  background: var(--bar-ground);
+  box-shadow: var(--bar-edge);
+  backdrop-filter: var(--bar-blur);
+  color: var(--hint);
+}
+
+.find:active {
+  color: var(--text);
+}
+
+/* With a large font the pictures stand one below the other and pass behind it. */
+@container app (max-width: 21rem) {
+  .find {
+    background: var(--bar-solid);
+    backdrop-filter: none;
+  }
+}
+
+.pc {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  container: page / inline-size;
+}
+
+/* A page with a title brings its own line (kit/Screen.tsx). */
+.pc:has([data-titled]) > header {
+  display: none;
+}
+
+.body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+/* On a computer the four groups of the settings stand in two columns, in a narrower window in one. */
+.list {
+  flex: none;
+  width: min(21rem, 44%);
+  border-right: var(--hairline);
+}
+
+@container app (min-width: 62.5rem) {
+  .list {
+    width: min(42rem, 52%);
+  }
+}
+
+.detail {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  container: page / inline-size;
+}
+
+.detail > :last-child {
+  flex: 1;
+  min-height: 0;
+}
+
+.unstarted {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: var(--space-4);
+  height: var(--height);
+  padding: var(--space-24) 48px 96px;
+  text-align: center;
+}
+
+.unstarted svg {
+  margin-bottom: var(--space-16);
+  color: var(--hint);
+}
+
+.unstarted b {
+  font-size: var(--size-title);
+  font-weight: 600;
+}
+
+.unstarted p {
+  margin-bottom: var(--space-16);
+  color: var(--hint);
+}
+
+.unstarted button {
+  min-width: 10.5rem;
+}

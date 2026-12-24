@@ -1,0 +1,162 @@
+.code {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-12);
+  text-align: center;
+}
+
+.letters {
+  max-width: 21ch;
+  font-family: var(--mono);
+  font-size: var(--size-title);
+  line-height: 1.5;
+  user-select: all;
+  -webkit-user-select: all;
+}
+
+.hint {
+  color: var(--hint);
+  font-size: var(--size-note);
+  font-variant-numeric: tabular-nums;
+}
+
+.approve {
+  display: grid;
+  gap: var(--space-12);
+  max-width: 420px;
+}
+
+.approve input {
+  width: 100%;
+  min-height: 72px;
+  padding: 0 var(--space-16);
+  border: var(--field-border);
+  border-radius: var(--corner);
+  background: var(--field-ground);
+  color: var(--text);
+  font-size: var(--size-code);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  text-align: center;
+}
+
+.approve input::placeholder {
+  color: color-mix(in srgb, var(--hint) 60%, var(--card));
+  opacity: 1;
+}
+
+.error {
+  color: var(--danger);
+}
+
+.honest {
+  display: grid;
+  gap: var(--space-8);
+  padding-top: var(--space-4);
+  text-wrap: pretty;
+}
+
+.keys {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--space-8) var(--space-24);
+  align-items: baseline;
+  padding-top: var(--space-4);
+}
+
+.keys kbd {
+  color: var(--hint);
+  font: 400 var(--size-mono)/1.5 var(--mono);
+  white-space: nowrap;
+}
+
+.job {
+  padding: var(--space-8) 0;
+}
+
+.jobTop {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+}
+
+.jobTop > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.jobTop p {
+  overflow-wrap: anywhere;
+}
+
+.jobTop p + p {
+  color: var(--hint);
+  font-size: var(--size-note);
+}
+
+.progress {
+  height: 2px;
+  margin-top: var(--space-8);
+  overflow: hidden;
+  border-radius: 1px;
+  background: var(--unlit);
+}
+
+.progress i {
+  display: block;
+  width: var(--done);
+  height: 100%;
+  background: var(--text);
+}
+
+.day {
+  padding-top: var(--space-20);
+  color: var(--hint);
+  font-size: var(--size-note);
+  font-weight: 400;
+}
+
+section:first-of-type > .day {
+  padding-top: 0;
+}
+
+.more {
+  display: grid;
+  justify-items: center;
+  padding: var(--space-16) 0;
+}
+
+/* The settings: on a computer two groups in each of two columns, with a line between them. */
+.groups > div + div {
+  margin-top: var(--between);
+}
+
+@container app (min-width: 62.5rem) {
+  .groups {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: calc(2 * var(--edge));
+  }
+
+  .groups > div + div {
+    margin: 0;
+  }
+
+  .groups::before {
+    position: absolute;
+    top: calc(-1 * var(--space-16));
+    bottom: calc(-1 * var(--space-24));
+    left: 50%;
+    width: 1px;
+    min-height: calc(var(--height) - var(--head) - 28px);          /* from the line at the top to the line of state */
+    background: var(--sep);
+    content: '';
+  }
+}
+
+@media (pointer: fine) {
+  .groups {
+    --row: 34px;
+  }
+}

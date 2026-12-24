@@ -1,0 +1,133 @@
+/* `--under` (shell) is what the bars at the bottom cover: the page goes on below their glass, and its end can be brought above them. */
+.screen {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.title {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-8);
+  width: 100%;
+  max-width: 45rem;
+  min-height: 44px;
+  padding: var(--space-12) var(--edge) var(--space-4);
+}
+
+.title h1 {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--size-figure);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.2728;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.title > button:first-child {
+  margin-left: calc(-1 * var(--space-10));
+}
+
+/* On a phone the title of a page is the line at the top itself: the way back, the sign, the page and the name of the PC. */
+.line {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-8);
+  min-height: var(--head);
+  padding: 0 var(--space-4) 0 var(--edge);
+}
+
+.line > button:first-child {
+  margin: 0 calc(-1 * var(--space-4)) 0 calc(-1 * var(--space-12));
+}
+
+.names {
+  flex: 1;
+  min-width: 0;
+}
+
+.names h1,
+.names p {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.names h1 {
+  font-size: var(--size-title);
+  font-weight: 600;
+  line-height: 1.1765;
+}
+
+.names p {
+  color: var(--hint);
+  font-size: var(--size-note);
+  line-height: 1.2308;
+}
+
+.top {
+  flex: none;
+  width: 100%;
+  max-width: 45rem;
+  padding: 0 var(--edge) var(--space-8);
+}
+
+/* What is brought into view, by the keyboard too, stops above the bars. */
+.scroll {
+  flex: 1;
+  min-height: 0;
+  scroll-padding-bottom: calc(var(--space-8) + var(--under, 0px));
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.content {
+  max-width: 45rem;
+  padding: var(--space-12) var(--edge) calc(var(--space-24) + var(--under, 0px));
+}
+
+.filled {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  margin-bottom: var(--under, 0px);
+}
+
+.bottom {
+  flex: none;
+  margin-bottom: var(--under, 0px);
+  padding: var(--space-8) var(--edge);
+  border-top: var(--hairline);
+}
+
+.screen:has(> .bottom) .scroll {
+  scroll-padding-bottom: 0;
+}
+
+.screen:has(> .bottom) .content {
+  padding-bottom: var(--space-24);
+}
+
+@container app (min-width: 37.5rem) {
+  .title {
+    padding-top: var(--space-20);
+    padding-bottom: 0;
+  }
+
+  .content {
+    padding-top: var(--space-16);
+  }
+}
+
+.screen[data-wide] .title,
+.screen[data-wide] .top,
+.screen[data-wide] .content {
+  max-width: none;
+}

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 
+import assist
 import face_guard
 import views
 from panel import SOON, Screen, soon
@@ -33,5 +34,5 @@ async def home(screen: Screen, at_once: bool = False, note: str = "") -> None:
 
 
 async def pc_page(screen: Screen, pc: Pc) -> None:
-    info = await soon(screen, pc.call("info", ASK), views.waiting(pc.name))
-    await screen.show(views.pc_page(pc.name, info, guard=pc.here and bool(face_guard.URL)))
+    info, app = await soon(screen, asyncio.gather(pc.call("info", ASK), assist.pages(pc)), views.waiting(pc.name))
+    await screen.show(views.pc_page(pc.name, info, guard=pc.here and bool(face_guard.URL), files=(app[pc.name] or {}).get("up", False)))

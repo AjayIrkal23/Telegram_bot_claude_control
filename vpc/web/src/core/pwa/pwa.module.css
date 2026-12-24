@@ -1,0 +1,132 @@
+.text {
+  display: grid;
+  gap: var(--space-8);
+  padding: var(--space-4) 0 var(--space-12);
+}
+
+.lead {
+  text-wrap: pretty;
+}
+
+.calm {
+  margin-top: var(--space-12);
+  color: var(--hint);
+  font-size: var(--size-note);
+}
+
+.news {
+  display: grid;
+  gap: var(--space-8);
+}
+
+.news li {
+  text-wrap: pretty;
+}
+
+.steps {
+  display: grid;
+  gap: var(--space-8);
+  counter-reset: step;
+}
+
+.lead + .steps {
+  margin-top: var(--space-16);
+}
+
+.steps li {
+  position: relative;
+  padding-left: var(--space-24);
+  counter-increment: step;
+}
+
+.steps li::before {
+  position: absolute;
+  left: 0;
+  color: var(--hint);
+  font-variant-numeric: tabular-nums;
+  content: counter(step);
+}
+
+/* Under the words of the row above. */
+.under {
+  padding: var(--space-4) 0 var(--space-12);
+}
+
+.times {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--space-8) var(--space-12);
+  padding-bottom: var(--space-12);
+}
+
+.times div {
+  display: grid;
+  flex: 0 1 9rem;
+  gap: var(--space-4);
+}
+
+.times input {
+  width: 100%;
+  min-height: var(--target);
+  padding: 0 var(--space-12);
+  border: var(--field-border);
+  border-radius: var(--corner);
+  background: var(--field-ground);
+  color: var(--text);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
+.times label {
+  color: var(--hint);
+  font-size: var(--size-note);
+}
+
+.test {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-8);
+  padding: var(--space-8) 0;
+}
+
+.test p {
+  color: var(--hint);
+  text-wrap: pretty;
+}
+
+.test p:empty {
+  display: none;
+}
+
+.broken {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: var(--space-16);
+  height: var(--height);
+  padding: var(--space-24);
+  text-align: center;
+}
+
+.broken h1 {
+  font-size: var(--size-title);
+  font-weight: 600;
+}
+
+.broken > a {
+  display: grid;
+  place-content: center;
+  min-width: 10.5rem;
+  min-height: 44px;
+  padding: 0 var(--space-24);
+  border-radius: var(--corner);
+  background: var(--text);
+  color: var(--page);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.broken p a {
+  color: var(--link);
+}
