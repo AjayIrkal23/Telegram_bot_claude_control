@@ -1,5 +1,6 @@
 """How the bot's own program is run for the app (contracts 21): with what, with which environment, and what of its errors
 reaches the page."""
+# ruff: noqa: F811 - `home` is a fixture: pytest finds it by the name of the argument
 import asyncio
 import json
 import os

@@ -39,7 +39,6 @@ async def user(timeout: float = 5.0) -> str | None:
     finally:
         if p.returncode is None:
             p.kill()
-            await p.wait()
     if p.returncode == 0:
         return out.decode().strip()
     return "" if p.returncode == 4 or b"401" in err or b"gh auth login" in err else None

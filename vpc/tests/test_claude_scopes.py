@@ -23,7 +23,7 @@ AGENT = textwrap.dedent("""
 
 
 def systemctl(*args: str) -> str:
-    return subprocess.run(["systemctl", "--user", *args], capture_output=True, text=True, timeout=60).stdout
+    return subprocess.run(["systemctl", "--user", *args], capture_output=True, text=True, timeout=60, check=False).stdout
 
 
 def cgroup(pid: str) -> str:
@@ -49,7 +49,7 @@ def test_it_outlives_the_agent(home):  # noqa: F811
         agent.kill()
         agent.wait()
     assert os.path.exists(f"/proc/{pane}")
-    asked = subprocess.run([sys.executable, "-E", "-s", "-B", str(bot.PROGRAM)], input='{"op": "running", "args": {}}', text=True, capture_output=True,
+    asked = subprocess.run([sys.executable, "-E", "-s", "-B", str(bot.PROGRAM)], input='{"op": "running", "args": {}}', text=True, capture_output=True, check=True,
                            env={"HOME": str(home.path), "PATH": "/usr/bin:/bin", "CLAUDE_RC_SOCKET": home.socket}, timeout=20)
     row, = json.loads(asked.stdout)["ok"]
     assert (row["name"], row["folder"], row["dead"], row["url"]) == ("rc-GO_UDP", folder, False, started["url"])

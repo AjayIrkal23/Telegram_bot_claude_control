@@ -91,6 +91,17 @@ def test_a_folder_mounted_inside_itself_ends_the_walk(tmp_path, monkeypatch):
     assert (tmp_path / "d" / "again").exists()
 
 
+def test_an_empty_folder_without_the_x_right_is_copied_and_deleted(tmp_path):
+    (tmp_path / "d" / "shut").mkdir(parents=True)
+    (tmp_path / "d" / "shut").chmod(0o600)                  # listed, but nothing in it can be reached
+    (tmp_path / "dest").mkdir()
+    transfer.run([str(tmp_path / "d")], str(tmp_path / "dest"), False, False, print)
+    assert stat.S_IMODE((tmp_path / "dest" / "d" / "shut").stat().st_mode) == 0o600
+    files.zip_to(io.BytesIO().write, [str(tmp_path / "d")])
+    files.delete([str(tmp_path / "d"), str(tmp_path / "dest")], typed="d")
+    assert os.listdir(tmp_path) == []
+
+
 def test_a_deep_tree_is_given_rights_and_deleted(deep):
     files.chmod([str(deep)], "750", recursive=True, typed="deep")
     assert stat.S_IMODE(bottom(deep).st_mode) == 0o750

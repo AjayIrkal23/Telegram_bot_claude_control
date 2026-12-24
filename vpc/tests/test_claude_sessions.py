@@ -1,5 +1,6 @@
 """Projects, past chats and sessions of Claude in the app (contracts 10.3, 10.4, 21), through the real agent, the bot's real
 program and a real tmux of the test's own."""
+# ruff: noqa: F811 - `home` is a fixture: pytest finds it by the name of the argument
 import asyncio
 import time
 

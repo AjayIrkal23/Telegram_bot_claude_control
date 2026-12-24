@@ -1,5 +1,6 @@
 """The logins of Claude and GitHub from the app (contracts 21), against the fake `claude` and `gh`: from the first tap to the
 end, broken off, taken over by the chat, and what of them is written down."""
+# ruff: noqa: F811 - `home` is a fixture: pytest finds it by the name of the argument
 import asyncio
 import functools
 import json
