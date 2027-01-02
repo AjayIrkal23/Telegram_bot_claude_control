@@ -121,6 +121,70 @@ async def test_the_last_administrator_stays(lab, act, args):
         assert len(runs(it)) == 1
 
 
+@pytest.mark.parametrize("act, args", [("user.delete", {"remove_files": False}), ("user.admin", {"on": False})])
+@scenario
+async def test_an_account_of_the_system_is_no_other_administrator(lab, act, args):
+    """root and daemon may stand in the group sudo, but nobody can log in as them and use it."""
+    async with lab(answers=pc("root,daemon,anna")) as it:
+        await refused(it.verb(act, {"name": "anna", **args}), "refused")
+        assert runs(it) == []
+
+
+@scenario
+async def test_an_administrator_by_his_first_group_counts(lab):
+    """`useradd -g sudo`: he does not stand in the list of the group, and has the rights all the same."""
+    known = PASSWD.replace(f"web:x:{ME + 2}:{ME + 2}:", f"web:x:{ME + 2}:27:")
+    async with lab(answers=[{"argv": ["getent", "passwd"], "out": known}, *pc("anna")]) as it:
+        await it.verb("user.admin", {"name": "anna", "on": False})
+        assert runs(it) == [["gpasswd", "--delete=anna", "--", "sudo"]]
+    async with lab(answers=[{"argv": ["getent", "passwd"], "out": known}, *pc("")]) as it:
+        await refused(it.verb("user.delete", {"name": "web", "remove_files": False}), "refused")
+        assert runs(it) == []
+
+
+@scenario
+async def test_a_full_name_with_a_strange_sign_hides_nobody(lab, monkeypatch):
+    """U+2028 is no end of a line in /etc/passwd. Read as one, guest is not at home in the folder of anna."""
+    monkeypatch.setattr(users, "HOMES", "/home")
+    known = PASSWD.replace("Guest:/home/tester", "Gu\u2028est:/home/anna")
+    async with lab(answers=[{"argv": ["getent", "passwd"], "out": known}, *pc()]) as it:
+        await refused(it.verb("user.delete", {"name": "anna", "remove_files": True}), "refused")
+        assert runs(it) == []
+
+
+@scenario
+async def test_a_neighbour_whose_name_begins_the_same(lab, monkeypatch):
+    monkeypatch.setattr(users, "HOMES", "/home")
+    known = PASSWD.replace("/srv/web", "/home/anna2")
+    async with lab(answers=[{"argv": ["getent", "passwd"], "out": known}, *pc()]) as it:
+        await it.verb("user.delete", {"name": "anna", "remove_files": True})
+        assert runs(it) == [["userdel", "-r", "--", "anna"]]
+
+
+@scenario
+async def test_files_in_which_somebody_else_lives(lab, monkeypatch):
+    """userdel -r takes the whole folder, and with it the home of another user that lies inside."""
+    monkeypatch.setattr(users, "HOMES", "/home")
+    inside = PASSWD.replace("/srv/web", "/home/anna/site")
+    async with lab(answers=[{"argv": ["getent", "passwd"], "out": inside}, *pc()]) as it:
+        error = await refused(it.verb("user.delete", {"name": "anna", "remove_files": True}), "refused")
+        assert "/home/anna" in error.msg and runs(it) == []
+        await it.verb("user.delete", {"name": "anna", "remove_files": False})
+        assert runs(it) == [["userdel", "--", "anna"]]
+
+
+@pytest.mark.parametrize("name", ["anna.b", "Anna", "anna@office", "7up"])
+@scenario
+async def test_a_name_that_this_app_would_not_give(lab, name):
+    """The page Users shows such an account, so it is not "no such user". The name comes from the PC's own list."""
+    known = [{"argv": ["getent", "passwd"], "out": PASSWD.replace("anna", name)}, *pc()]
+    async with lab(answers=known) as it:
+        await it.verb("user.admin", {"name": name, "on": True})
+        await it.verb("user.password", {"name": name}, {"password": SECRET})
+        await it.verb("user.delete", {"name": name, "remove_files": False})
+        assert runs(it) == [["gpasswd", f"--add={name}", "--", "sudo"], ["chpasswd"], ["userdel", "--", name]]
+
+
 @pytest.mark.parametrize("on, word", [(True, "add"), (False, "delete")])
 @scenario
 async def test_administrator_rights(lab, on, word):

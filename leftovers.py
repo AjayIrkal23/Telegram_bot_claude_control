@@ -8,7 +8,7 @@ import sys
 import time
 from pathlib import Path
 
-import sessions
+import processes
 
 
 def programs(home: Path) -> dict[int, str]:
@@ -16,7 +16,7 @@ def programs(home: Path) -> dict[int, str]:
     found = {}
     for folder in Path("/proc").glob("[0-9]*"):
         try:
-            if f"HOME={home}".encode() in (folder / "environ").read_bytes().split(b"\0") and sessions._started(int(folder.name)):
+            if f"HOME={home}".encode() in (folder / "environ").read_bytes().split(b"\0") and processes.started(int(folder.name)):
                 found[int(folder.name)] = (folder / "cmdline").read_bytes().replace(b"\0", b" ").decode(errors="replace")
         except OSError:  # it has just ended, or is somebody else's
             continue
@@ -26,15 +26,15 @@ def programs(home: Path) -> dict[int, str]:
 def end_server(socket: str) -> None:
     """Ends the tmux server `socket` and all that runs in it, also what ignores the hang-up."""
     asked = subprocess.run(["tmux", "-L", socket, "display-message", "-p", "#{pid}"], capture_output=True, text=True)
-    left = {pid: sessions._started(pid) for pid in sessions._descendants(int(asked.stdout))} if asked.stdout.strip().isdigit() else {}
+    left = {pid: processes.started(pid) for pid in processes.descendants(int(asked.stdout))} if asked.stdout.strip().isdigit() else {}
     subprocess.run(["tmux", "-L", socket, "kill-server"], capture_output=True)
     for n in range(40):
-        if not sessions._alive(left):
+        if not processes.alive(left):
             break
         if n == 10:
-            sessions._signal(left, signal.SIGKILL)
+            processes.signal_all(left, signal.SIGKILL)
         time.sleep(0.05)
-    for file in (socket, *(lock.name for lock in Path(f"/tmp/tmux-{os.getuid()}").glob(f"{socket}.stop*"))):
+    for file in (socket, *(lock.name for lock in Path(f"/tmp/tmux-{os.getuid()}").glob(f"{socket}.*.lock"))):
         Path(f"/tmp/tmux-{os.getuid()}/{file}").unlink(missing_ok=True)
 
 

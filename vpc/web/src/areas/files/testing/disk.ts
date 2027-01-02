@@ -25,7 +25,7 @@ export function diskOf(folders: Folders, more: Record<string, unknown> = {}) {
     if (verb === 'list') {
       const found = folders[path];
       if (!found) throw new VpcError('not_found', 'It is not there any more.', { reason: 'gone' });
-      const all = (typeof found === 'function' ? found() : found).filter(({ name }) => args.hidden || !name.startsWith('.'));
+      const all = (typeof found === 'function' ? found() : found).filter(({ name, kept }) => args.hidden || kept || !name.startsWith('.'));     // as the PC does
       const key = (one: Entry) => (args.sort === 'name' ? one.name.toLowerCase() : one[args.sort as 'size' | 'mtime']);
       const sorted = [...all].sort((a, b) => Number(b.type === 'dir') - Number(a.type === 'dir') || (key(a) < key(b) ? -1 : 1) * (args.desc ? -1 : 1));
       return { path: args.path_b ? '/home/mercy/caf\ufffd' : path, ...(args.path_b ? { path_b: args.path_b } : {}), parent: path === '/' ? null : path.replace(/\/[^/]*$/, '') || '/',

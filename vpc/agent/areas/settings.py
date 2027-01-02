@@ -1,6 +1,8 @@
 """The settings of the desktop: `settings.list`, `.index`, `.set` and `.reset`. The rows are data (settings_rows.py);
 a value is read when it is asked for and read back after it is written."""
+import asyncio
 import json
+import weakref
 
 from ..context import VpcError
 from ..desktop import custom, gs, read, read_info, read_look, read_system, write
@@ -9,6 +11,7 @@ from ..desktop.dynamic import FOR_PANEL
 from .settings_rows import ROWS
 
 WAIT = 60                                       # seconds until a `rev` row goes back by itself
+_turns: weakref.WeakKeyDictionary = weakref.WeakKeyDictionary()       # app -> the lock of its changes
 
 
 async def _carried(look, row, got) -> dict:
@@ -74,28 +77,36 @@ async def _change(ctx, env: dict, row, ops: list, got: list) -> dict | None:
     return {"change": await ctx.guard("rev-a", row.label, WAIT, save, apply, write.restore)}
 
 
+def _turn(ctx) -> asyncio.Lock:
+    """One change at a time: each reads, writes and reads back, and a second one in between would make the first look
+    refused, or mix two lists of shortcuts."""
+    return _turns.setdefault(ctx.app, asyncio.Lock())
+
+
 async def set_(ctx, args: dict) -> dict | None:
-    env = await ctx.env()
-    row = await _find(ctx, env, args["id"])
-    try:
-        value = json.loads(args["value"])
-    except (ValueError, RecursionError):
-        raise VpcError("bad_args", "The value cannot be read.") from None
-    view, got = await _now(ctx, env, row)
-    value = fits(row, view, value, next((one.get("type") for one in got if one["ok"]), None))
-    writer = write.WRITERS.get(row.via, write.plain)
-    ops = await writer(write.Job(ctx, env, row, value, got))
-    return await _change(ctx, env, row, ops, got) if ops else None
+    async with _turn(ctx):
+        env = await ctx.env()
+        row = await _find(ctx, env, args["id"])
+        try:
+            value = json.loads(args["value"])
+        except (ValueError, RecursionError):
+            raise VpcError("bad_args", "The value cannot be read.") from None
+        view, got = await _now(ctx, env, row)
+        value = fits(row, view, value, next((one.get("type") for one in got if one["ok"]), None))
+        writer = write.WRITERS.get(row.via, write.plain)
+        ops = await writer(write.Job(ctx, env, row, value, got))
+        return await _change(ctx, env, row, ops, got) if ops else None
 
 
 async def reset(ctx, args: dict) -> dict | None:
-    env = await ctx.env()
-    row = await _find(ctx, env, args["id"])
-    _, got = await _now(ctx, env, row)
-    ops = [gs.op("reset", one) for one, found in zip(row.keys, got) if found["ok"]]
-    if not ops:
-        raise VpcError("bad_args", "This one has no default to go back to.")
-    return await _change(ctx, env, row, ops, got)
+    async with _turn(ctx):
+        env = await ctx.env()
+        row = await _find(ctx, env, args["id"])
+        _, got = await _now(ctx, env, row)
+        ops = await write.defaults(ctx, env, row, got)
+        if not ops:
+            raise VpcError("bad_args", "This one has no default to go back to.")
+        return await _change(ctx, env, row, ops, got)
 
 
 HANDLERS = {"settings.list": listing, "settings.index": index, "settings.set": set_, "settings.reset": reset}

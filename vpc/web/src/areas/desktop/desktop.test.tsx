@@ -119,12 +119,13 @@ describe('the page Keyboard', () => {
     await press('Add');
     type('Name', 'Files');
     type('Command', 'nautilus');
+    await press('Super');                           // "e" alone is refused: nobody could type it at the PC any more
     type('Key', 'e');
     await press('Add keys');
     await press('Save');
     await waitFor(() => expect(ran(view.link, 'settings.set')).toHaveLength(1));
     expect(JSON.parse(ran(view.link, 'settings.set')[0].args.value)).toEqual([
-      { name: 'Calc', command: 'gnome-calculator', binding: '<Super>c' }, { name: 'Files', command: 'nautilus', binding: 'e' }]);
+      { name: 'Calc', command: 'gnome-calculator', binding: '<Super>c' }, { name: 'Files', command: 'nautilus', binding: '<Super>e' }]);
     type('Find a shortcut', 'overview');
     expect(screen.queryByText('Close window')).toBeNull();
     expect(screen.getByText('Show the overview')).toBeTruthy();
@@ -175,7 +176,7 @@ describe('the page Apps', () => {
     type('File or web address', '/home/x/notes.txt');
     await press('Open this');
     type('File or web address', 'https://example.org');
-    await press('Open this');
+    await press('Open in browser');                 // Calculator is not the browser, and only the browser gets an address
     await waitFor(() => expect(ran(view.link, 'apps.open')).toMatchObject([{ args: { target: 'https://example.org' } }]));
     expect(ran(view.link, 'apps.launch')).toMatchObject([{ args: { id: 'org.gnome.Calculator.desktop', paths: ['/home/x/notes.txt'] } }]);
   });

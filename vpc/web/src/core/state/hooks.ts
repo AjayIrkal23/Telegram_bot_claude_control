@@ -32,16 +32,20 @@ export function useLinkState(name?: PcName): LinkState {
   return useSyncExternalStore(link?.subscribe ?? nothing, link?.get ?? (() => unreachable));
 }
 
-export function useAllStates(): Map<PcName, LinkState> {
+const onAny = (draw: () => void) => {
+  const ends = getLinks().map((link) => link.subscribe(draw));
+  return () => ends.forEach((end) => end());
+};
+let states: Map<PcName, LinkState> = new Map();
+/** The same map for as long as nothing in it has changed. */
+function allStates(): Map<PcName, LinkState> {
   const links = getLinks();
-  const [, draw] = useState(0);
-  useEffect(() => {
-    const ends = links.map((link) => link.subscribe(() => draw((n) => n + 1)));
-    return () => ends.forEach((end) => end());
-  // The links are made once, when the app starts.
-  }, []);
-  return new Map(links.map((link) => [link.pc.name, link.get()]));
+  const same = links.length === states.size && links.every((link) => states.get(link.pc.name) === link.get());
+  if (!same) states = new Map(links.map((link) => [link.pc.name, link.get()]));
+  return states;
 }
+
+export const useAllStates = (): Map<PcName, LinkState> => useSyncExternalStore(onAny, allStates);
 
 export const useSession = (pc?: PcName): Session => useLinkState(pc);
 

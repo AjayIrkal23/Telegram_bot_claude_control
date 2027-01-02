@@ -20,6 +20,7 @@ if __package__ in (None, ""):               # started as a file: import from the
 
 from vpc.common.protocol import VpcError  # noqa: E402
 from vpc.root import store  # noqa: E402
+from vpc.root.verbs import nmcli  # noqa: E402
 
 NM = ["org.freedesktop.NetworkManager", "/org/freedesktop/NetworkManager", "org.freedesktop.NetworkManager"]
 TRIES, PAUSE = 3, 2
@@ -58,10 +59,11 @@ def _step(run, argv: list[str]) -> str:
             rc, out, err = run(argv, timeout=30)
             if rc == 0:
                 return ""
-            wrong = (err or out).strip().splitlines()[-1:] or [f"{argv[0]} ended with {rc}"]
-            wrong = wrong[0]
+            wrong = nmcli.why(err or out, f"{argv[0]} ended with {rc}")
         except VpcError as error:
             wrong = error.msg
+        except OSError as error:            # it could not even start: the other steps still have to run
+            wrong = error.strerror or type(error).__name__
         if left:
             time.sleep(PAUSE)
     return wrong[:200]
@@ -77,6 +79,12 @@ def _now(name: str) -> str | None:
 
 def nothing_left(data: dict) -> bool:
     return not any(data["undo"].values())
+
+
+def stays(data: dict | None) -> bool:
+    """Whether the note of a change that perform() has undone is kept: steps have failed, and the next start tries
+    them once more."""
+    return bool(data) and data["state"] == "failed" and not nothing_left(data) and not data.get("unsaved")
 
 
 def _put_back(undo: dict, run, wrong: list[str]) -> dict:
@@ -102,6 +110,8 @@ def perform(path: Path, run, again: bool = False) -> dict | None:
     again: also what could not be undone before."""
     try:
         data = store.read(path)
+        if data is not None and not {"what", "state", "boot", "checkpoint", "undo"} <= set(data):
+            raise store.Broken(path.name)
     except store.Broken:
         store.Store.set_aside(path)
         return {"state": "failed", "what": "A change", "msg": "its notes cannot be read", "undo": {}}

@@ -8,7 +8,6 @@ import panel
 import session_ui
 import sessions
 from fakechat import OPENED, SESSION, Chat, fill, folder, on_projects
-from pcs import PCS
 
 
 def test_a_project_starts_a_new_session_in_the_panel(two):
@@ -80,14 +79,19 @@ def test_a_button_stays_with_its_pc_and_its_folder_after_a_restart(two):
         fill(two[0])
         fill(two[1], names=("admin", "api", "cvat"))         # both PCs have an "api"
         chat = Chat()
+        two[1].here = True                                   # his taps have moved the chat to girni's bot
         await on_projects(chat, "girni")
         data = chat.button("api").callback_data
         await chat.tap("‹ girni")
         await chat.tap("‹ PCs")
-        await chat.tap("mercy")                              # from here on he is on mercy
+        two[0].here = True                                   # from here on he is on mercy
+        await chat.tap("mercy")
         chat.restart()                                       # and the bot forgets all it had in memory
         two[0].calls.clear()
         two[1].answers["projects"] = {"root": "/r", "names": ["aaa", "api", "cvat"]}   # the list has moved on
+        await chat.press(data)                               # mercy's bot never does girni's request
+        assert "girni\n✕ Does not answer." in chat.text() and two[0].calls == [] and two[1].did("open_chat") == []
+        two[1].here = True
         await chat.press(data)
         await chat.tap("New session")
         assert two[1].did("open_chat") == [{"path": "/r/api", "chat": None}] and two[0].calls == []
@@ -117,7 +121,8 @@ def test_commands_open_the_pages_of_the_pc_he_is_on(two):
         two[1].answers["running"] = []
         chat = Chat()
         await chat.command("/sessions")                      # no PC yet: which one first
-        assert "Which PC?" in chat.text()
+        assert "Your PCs" in chat.text()
+        two[1].here = True
         await chat.tap("girni")
         await chat.command("/projects")
         assert "girni › Projects" in chat.text()
@@ -146,7 +151,7 @@ def test_new_session_end_to_end_through_the_trust_prompt(mine, tmp_path: Path, m
     async def run():
         chat = Chat()
         await chat.command("/projects")
-        await chat.tap(PCS[0].name)
+        await chat.tap(mine.name)
         await chat.tap("Projects")
         await chat.tap("good")
         await chat.tap("New session")

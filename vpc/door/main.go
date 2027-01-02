@@ -64,16 +64,25 @@ func main() {
 	} else {
 		certs := newCerts(c)
 		secure = certs.tlsConfig()
-		go certs.keep(ctx, links.linked)
+		go certs.keep(ctx, links.standing)
+		if c.dns != nil {
+			go watchCAA(ctx, certs.accountAddress, func(ctx context.Context) ([]caaRecord, error) { return lookupCAA(ctx, c.dns(), c.Host) }, links.caa)
+		}
 	}
 	go func() { log.Fatal(web.server(secure).ServeTLS(guests, "", "")) }()
 	go func() { // the agent holds this pipe: when it ends, however it ends, the door closes
 		guests.hear(os.Stdin)
 		stop()
 	}()
+	go watchSleep(ctx, sinceStart, func() {
+		select {
+		case hangUp <- syscall.SIGHUP: // after a sleep the same as after a change of the network
+		default:
+		}
+	})
 
 	for ctx.Err() == nil {
-		// One round lasts until the agent says that the network has changed. Then nothing of the old one stays: no link, no visitor, no pause before
+		// One round lasts until the network has changed or the PC has slept. Then nothing of the old one stays: no link, no visitor, no pause before
 		// the next try. Go asks the DNS anew for every connection, so there is no answer to forget.
 		round, end := context.WithCancel(ctx)
 		ended := make(chan struct{})

@@ -1,7 +1,7 @@
 import { useEffect, useRef, type KeyboardEvent, type Ref } from 'react';
 import type { Stage } from '../stage.ts';
 import css from './input.module.css';
-import { difference, special } from './typing.ts';
+import { clean, difference, special } from './typing.ts';
 
 /** One character stays in the field, else Backspace would have nothing to take away and say nothing. */
 const REST = ' ';
@@ -28,8 +28,11 @@ export function KeysField({ stage, name, onPaste, onFocus, onBlur, ref }: {
     field.setSelectionRange(REST.length, REST.length);
   };
   const read = () => {
-    const { value } = own.current!;
-    stage?.type(difference(before.current, value));
+    const value = clean(own.current!.value);
+    const keys = difference(before.current, value);
+    // Many a keyboard has a clipboard of its own and says no `paste` for it, only the text. Several lines are shown first all the same, or a shell runs each.
+    if (/^[^\x7f]*\r./s.test(keys)) { rest(); onPaste(keys); return; }
+    stage?.type(keys);
     before.current = value;
     // While a word is put together the field belongs to the keyboard: writing into it makes it lose or double letters.
     if (!value || !composing.current) rest();

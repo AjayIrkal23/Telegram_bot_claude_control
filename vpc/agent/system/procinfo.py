@@ -1,4 +1,4 @@
-"""What a program is, beside its figures: name, owner, unit, container, command line (read once and kept), whether it is
+"""What a program is, beside its figures: name, owner, unit, container, command line (kept for 30 s), whether it is
 protected, and whether systemd would start it again. A verdict costs a look at the whole process table (20 ms), so it is
 asked at most every 10 s, at once for a search; the PC asks it anew before it signals anything."""
 import os
@@ -8,13 +8,16 @@ import time
 from functools import lru_cache
 
 from ...common import mask, protect
+from ..context import VpcError
 from . import sysfs
 
 _CMD = 2000                             # characters of a command line
+_INFO_FOR = 30                          # seconds: a program can put another in its place, or be moved to a unit
 _JUDGE_FOR = 30                         # seconds a protection verdict is shown before it is asked again
 _JUDGE_EVERY = 10                       # seconds between two looks for verdicts, unless one is searched for
 _RESTART_FOR = 60
 _DOCKER = re.compile(r"docker[-/]([0-9a-f]{64})")
+_KERNEL = "That is a part of the kernel. It cannot be ended."        # as vpc-root says it, before anybody tries
 
 known: dict[tuple[int, int], dict] = {}             # (pid, start) -> what `info` read
 _judged: dict[tuple[int, int, str], tuple] = {}
@@ -53,7 +56,9 @@ def _name(comm: str, argv: list[str]) -> str:
 
 
 def info(pid: int, comm: str, start: int) -> dict:
-    if found := known.get((pid, start)):
+    """`comm`: the kernel's name, read at every look. `exec` keeps number and start, but gives another name."""
+    found, now = known.get((pid, start)), time.monotonic()
+    if found and found["comm"] == comm and now - found["at"] < _INFO_FOR:
         return found
     try:
         with open(sysfs.proc(pid, "cmdline"), "rb") as file:
@@ -68,8 +73,10 @@ def info(pid: int, comm: str, start: int) -> dict:
     unit = next((part for part in reversed(path.split("/"))
                  if part.endswith((".service", ".scope")) and part != "init.scope"), "")
     box = _DOCKER.search(path)
-    found = known[(pid, start)] = {"argv": argv, "uid": uid, "name": _name(comm, argv), "unit": unit,
-                                   "user_unit": "/user@" in path, "box": box[1] if box else None}
+    # whose systemd keeps it: "" the PC's, "mine", or another user's, which this app cannot ask
+    manager = "mine" if f"/user@{os.getuid()}.service/" in path else "other" if "/user@" in path else ""
+    found = known[(pid, start)] = {"argv": argv, "uid": uid, "name": _name(comm, argv), "unit": unit, "comm": comm,
+                                   "at": now, "manager": manager, "box": box[1] if box else None}
     return found
 
 
@@ -93,7 +100,9 @@ def verdicts(rows: list[dict], pc: str, searched: bool) -> None:
             if row["pid"] in stale:
                 _judged[(row["pid"], row["start"], pc)] = (now, found.get(row["pid"]))
     for row in rows:
-        if verdict := _judged.get((row["pid"], row["start"], pc), (0, None))[1]:
+        if 2 in (row["pid"], row["ppid"]):          # kthreadd and its threads: no signal does anything to them
+            row["protect"] = ["refuse", _KERNEL]
+        elif verdict := _judged.get((row["pid"], row["start"], pc), (0, None))[1]:
             row["protect"] = list(verdict)
 
 
@@ -114,9 +123,12 @@ async def restarting(ctx, rows: list[dict]) -> None:
     """Marks the rows of a service that systemd starts again, so that the app offers to stop the service instead."""
     services = {}
     for row in rows:
-        unit = row["unit"]
-        if unit.endswith(".service") and not unit.startswith(("user@", "user-runtime-dir@")):
-            services[row["pid"]] = (unit, bool(known.get((row["pid"], row["start"]), {}).get("user_unit")))
+        unit, manager = row["unit"], known.get((row["pid"], row["start"]), {}).get("manager", "other")
+        if manager != "other" and unit.endswith(".service") and not unit.startswith(("user@", "user-runtime-dir@")):
+            mine = manager == "mine"
+            # A Claude session in the bot's service may be ended, its service may not: no offer that the PC would refuse.
+            if (protect.check("user_unit" if mine else "unit", unit, "stop", ctx.pc) or ("",))[0] != "refuse":
+                services[row["pid"]] = (unit, mine)
     now = time.monotonic()
     for mine in (False, True):
         units = sorted({unit for unit, user_unit in services.values() if user_unit == mine
@@ -124,7 +136,10 @@ async def restarting(ctx, rows: list[dict]) -> None:
         if not units:
             continue
         argv = ["systemctl", *(["--user"] if mine else []), "show", "-p", "Id,Restart", "--", *units]
-        rc, out, _ = await ctx.run(argv, env=await ctx.env() if mine else None, timeout=10)
+        try:
+            rc, out, _ = await ctx.run(argv, env=await ctx.env() if mine else None, timeout=10)
+        except VpcError:                    # a busy systemd: the list stands without the mark
+            continue
         found = {}
         for block in out.split("\n\n") if rc == 0 else []:
             props = dict(line.split("=", 1) for line in block.splitlines() if "=" in line)

@@ -1,0 +1,76 @@
+/* The lines of the journal and of a container: two rows each at most, in the type of a terminal. */
+.log {
+  display: flex;                      /* from the top: the times stand at the same distance, whether a line takes one row or two */
+  align-items: flex-start;
+  width: 100%;
+  max-width: 45rem;                   /* the right edge of the filters above */
+  height: 100%;
+  padding: var(--space-4) var(--edge);
+  font-family: var(--mono);
+  font-size: var(--size-note);
+  line-height: 1.35;
+  text-align: left;
+}
+
+.log:focus-visible {
+  outline-offset: -2px;
+}
+
+.log > span {
+  display: -webkit-box;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.log[data-bad] {
+  color: var(--warn);
+}
+
+/* The time and a long name of a unit, cut in its middle, take the first row at most, so that the second one is the message's. */
+.meta {
+  display: inline-flex;
+  max-width: 100%;
+  color: var(--hint);
+  vertical-align: bottom;
+  white-space: pre;
+}
+
+/* A short name of a unit gets its "…" here; a long one is cut in its middle (FileName). */
+.tag {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.skipped {
+  display: grid;
+  place-items: center;
+  max-width: 45rem;
+  height: 100%;
+  color: var(--hint);
+  font-size: var(--size-note);
+}
+
+/* A line that is half scrolled away fades out at the top of the box instead of being cut through its letters; only while something
+   lies above. */
+@supports (animation-timeline: scroll()) {
+  .box [role='list'] {
+    animation: above linear both;
+    animation-timeline: scroll(self block);
+    animation-range: 0 2px;
+  }
+}
+
+@keyframes above {
+  from {
+    mask-image: none;
+  }
+
+  to {
+    mask-image: linear-gradient(to bottom, transparent, #000 var(--space-16));
+  }
+}

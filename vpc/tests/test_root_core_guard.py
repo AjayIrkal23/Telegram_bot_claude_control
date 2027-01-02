@@ -98,7 +98,7 @@ async def test_without_keep_it_goes_back_after_sixty_seconds(lab):
         ]
         assert it.argvs().count(UNDO["run"][0]) == 1
         await it.settle(lambda: any("went back" in t for t in it.telegram.texts()))
-        assert it.telegram.texts()[-1] == "<b>mercy</b>\nWi-Fi off on mercy went back after 60 s."
+        assert it.telegram.texts()[-1] == "<b>mercy</b>\nWi-Fi off on mercy went back after 60\u00a0s."
         await phone.auth()
         await refused(phone.act("change.keep_root", {"id": change["id"]}), "not_found")
 

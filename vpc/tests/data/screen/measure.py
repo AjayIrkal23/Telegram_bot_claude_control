@@ -5,8 +5,8 @@ figures.
         [kbit=1500] [line=800] [moving] [turns=40]
 
 `late`: seconds that everything takes in each direction, as through the server. `line`: kbit/s that the way to the
-browser carries. `moving`: the pointer moves all the time. Needs the installed Chrome (without a window) and about 1 GB
-for half a minute."""
+browser carries. `moving`: the pointer moves all the time. Needs Chrome (installed, or the one that Playwright has
+fetched; it runs without a window) and about 1 GB for half a minute."""
 import asyncio
 import json
 import os
@@ -22,7 +22,17 @@ from aiohttp import web
 
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE.parents[1]), str(HERE.parents[3])]
+from test_screen_rtc import PARTS  # noqa: E402
 from test_screen_world import CHILD, H264, PYTHON, XVFB, Desktop, until  # noqa: E402
+
+
+def browser() -> str:
+    fetched = sorted(Path.home().glob(".cache/ms-playwright/chromium-*/chrome-linux*/chrome"),
+                     key=lambda path: path.stat().st_mtime)
+    found = shutil.which("google-chrome") or shutil.which("chromium") or (str(fetched[-1]) if fetched else None)
+    if not found:
+        sys.exit("measure.py: no Chrome here")
+    return found
 
 given = dict(one.split("=") for one in sys.argv[1:] if "=" in one)
 x11, direct = "x11" in sys.argv, "direct" in sys.argv
@@ -81,7 +91,7 @@ async def measure(desk, window) -> dict:
     site = web.TCPSite(runner, "127.0.0.1", 0)
     await site.start()
     port, profile = runner.addresses[0][1], tempfile.mkdtemp(prefix="vpcchrome")
-    chrome = subprocess.Popen(["google-chrome", "--headless=new", f"--user-data-dir={profile}", "--no-first-run",
+    chrome = subprocess.Popen([browser(), "--headless=new", f"--user-data-dir={profile}", "--no-first-run",
                                "--disable-extensions", "--disable-gpu", "--disable-background-networking",
                                f"http://127.0.0.1:{port}/?turns={given.get('turns', 40)}{'&rtc=1' if direct else ''}"
                                f"{'&moving=1' if 'moving' in sys.argv else ''}"],
@@ -96,9 +106,12 @@ async def measure(desk, window) -> dict:
 
 
 def main():
-    with Desktop(**{"x11": XVFB, "screen": "1920x1080"} if x11 else {"monitors": ["1920x1080"]}) as desk:
+    how = {"x11": XVFB, "screen": "1920x1080"} if x11 else {"monitors": ["1920x1080"]}
+    with tempfile.TemporaryDirectory() as cache, Desktop(env=PARTS | {"GST_REGISTRY": f"{cache}/gst"}, **how) as desk:
         window = desk.window()
         until(lambda: window.lines(ev="ready"))
+        # as the agent does when it starts: GStreamer looks through all its parts once, which is no part of a viewer's wait
+        subprocess.run([PYTHON, "-I", "-B", str(CHILD), "--rtc"], env=desk.env, capture_output=True, timeout=60)
         found = asyncio.run(measure(desk, window))
         print(json.dumps({"how": sys.argv[1:]} | {name: round(value, 1) if isinstance(value, float) else value
                                                  for name, value in found.items() if name != "t"}))

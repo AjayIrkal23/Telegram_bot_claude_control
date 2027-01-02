@@ -2,25 +2,39 @@
 desktop's environment is read for each call, so a new login is seen at once. Nothing is cached: what the app shows is
 what holds at this moment."""
 import json
+import logging
 from pathlib import Path
 
 from ..context import VpcError
 
+log = logging.getLogger("vpc.agent")
+
 PYTHON = ["/usr/bin/python3", "-I", "-B"]
 HELPERS = Path(__file__).resolve().parents[1] / "helpers"
 TIMEOUT = 20
+# What he reads when a helper does not answer: never the name of a program, which the log keeps.
+ASKS = {"gsettings.py": "The settings", "apps.py": "The apps", "wnck.py": "The windows", "extension.py": "The desktop",
+        "clipboard.py": "The clipboard"}
 
 
 async def helper(ctx, program: str, request: dict, env: dict | None = None):
     env = env or await ctx.env()
-    rc, out, err = await ctx.run([*PYTHON, str(HELPERS / program)], stdin=json.dumps(request), timeout=TIMEOUT, env=env)
+    silent = f"{ASKS[program]} of {ctx.pc} did not answer."
+    try:
+        rc, out, err = await ctx.run([*PYTHON, str(HELPERS / program)], stdin=json.dumps(request), timeout=TIMEOUT, env=env)
+    except VpcError as error:
+        if error.code != "timeout":
+            raise
+        log.warning("%s did not answer within %g s", program, TIMEOUT)
+        raise VpcError("timeout", silent) from None
     try:
         if rc != 0:
             raise ValueError
         return json.loads(out)
     except ValueError:
         line = err.strip().splitlines()[-1][:200] if err.strip() else ""
-        raise VpcError("failed", line or f"{program} did not answer.") from None
+        log.warning("%s ended with %s: %s", program, rc, line or "no answer")
+        raise VpcError("failed", line or silent) from None
 
 
 async def batch(ctx, ops: list, env: dict | None = None) -> list:

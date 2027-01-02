@@ -22,5 +22,6 @@ export async function roomFor({ pc, dir, root, size, batch }: { pc: string; dir:
   const others = batches.filter((other) => other.id !== batch && other.pc === pc && other.state === 'open' && disks.get(other.id) === found.total);
   const before = items.filter((item) => underWay(item) && others.some(({ id }) => id === item.batch)).reduce((sum, item) => sum + item.size - item.sent, 0);
   const wants = size + before;
-  return wants > found.free ? `Not enough room on ${pc}: ${formatBytes(wants)} to send, ${formatBytes(found.free)} free.` : null;
+  // Folders alone need none, however much the others still want.
+  return size && wants > found.free ? `Not enough room on ${pc}: ${formatBytes(wants)} to send, ${formatBytes(found.free)} free.` : null;
 }

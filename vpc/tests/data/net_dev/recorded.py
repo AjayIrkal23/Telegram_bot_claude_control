@@ -102,7 +102,6 @@ SCAN = (":486F6D65:92:WPA2:5180 MHz\n"
         ":4F70656E:40::2412 MHz\n"
         "::99:WPA2:2462 MHz\n"
         ":4E6F7468FF:33:--:5745 MHz\n")
-IN_USE = "*:Home:75:2417 MHz\n:Other:40:5180 MHz\n"
 IW_LINK = """Connected to aa:bb:cc:dd:ee:ff (on wlp13s0)
 \tSSID: Home
 \tfreq: 2417.0

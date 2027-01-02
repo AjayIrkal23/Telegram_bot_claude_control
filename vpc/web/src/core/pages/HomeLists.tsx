@@ -1,13 +1,14 @@
 import type { CSSProperties, ReactNode } from 'react';
-import { formatTime } from '../lib/format.ts';
+import { formatTime, formatWhen } from '../lib/format.ts';
 import { getLinks } from '../state/app.ts';
 import { useAllStates } from '../state/hooks.ts';
 import { go } from '../state/nav.ts';
-import type { Facts } from '../types/home.ts';
+import type { Facts, Need } from '../types/home.ts';
 import type { Pc } from '../types/pc.ts';
 import { auditText } from './auditText.ts';
 import { figuresOf } from './Figures.tsx';
 import css from './homeLists.module.css';
+import figures from './load.module.css';
 
 type All = { pc: Pc; facts: Facts }[];
 
@@ -18,28 +19,32 @@ const List = ({ title, children }: { title: string; children: ReactNode }) => (
   <section className={css.list} aria-label={title}><h2>{title}</h2><ul>{children}</ul></section>
 );
 
-/** What waits for him on any PC. `brief`: beside the figures of each PC its name is enough. */
-export function Needs({ all, brief }: { all: All; brief: boolean }) {
-  const needs = all.flatMap(({ facts }) => facts.needs).sort((a, b) => Number(b.warn) - Number(a.warn));
+/** What waits for him on any PC. `brief`: beside the figures of each PC its name is enough. `more`: what is about all of them. */
+export function Needs({ all, brief, more = [] }: { all: All; brief: boolean; more?: Need[] }) {
+  const needs = [...more, ...all.flatMap(({ facts }) => facts.needs)].sort((a, b) => Number(b.warn) - Number(a.warn));
   if (!needs.length) return null;
   return (
     <List title="Needs you">
-      {needs.map(({ pc, text, note, warn, path }) => (
-        <li key={`${pc}${text}${note}`}>
-          <button type="button" onClick={() => go(path)}><b data-warn={warn || undefined}>{text}</b><span data-cut>{brief ? pc : note}</span></button>
+      {needs.map((need) => (
+        <li key={`${need.pc}${need.text}${need.note}`}>
+          <button type="button" title={`${need.text}: ${need.note}`} onClick={() => go(need.path)}>
+            <b data-warn={need.warn || undefined}>{need.text}</b><span className={css.about}>{brief && !more.includes(need) ? need.pc : need.note}</span>
+          </button>
         </li>
       ))}
     </List>
   );
 }
 
-/** The three figures of every PC side by side, each column under the picture of its PC. */
-export function Load({ all }: { all: All }) {
+/** The three figures of every PC: of one or two side by side, each column under the picture of its PC, else a row for each. `cards`: how many pictures there are. */
+export function Load({ all, cards }: { all: All; cards: number }) {
   const shown = all.filter(({ facts }) => facts.live);
   if (!shown.length) return null;
   const tables = shown.map(({ pc, facts }) => ({ pc, old: facts.stale, at: facts.at, rows: figuresOf(facts).filter(({ label }) => ['CPU', 'Memory', 'Network'].includes(label)) }));
+  // Columns for any number of PCs would lie over each other on a phone.
+  if (all.length > 2) return <LoadRows tables={tables} />;
   return (
-    <table className={css.load} style={{ '--pcs': tables.length } as CSSProperties}>
+    <table className={figures.load} data-first={(cards > 1 && shown.length === 1 && shown[0] === all[0]) || undefined} style={{ '--pcs': tables.length } as CSSProperties}>
       <thead><tr><th scope="col"><span className="vh">Figure</span></th>{tables.map(({ pc, old, at }, i) => (
         <th key={pc.name} scope="col">{i === 0 && <span aria-hidden="true">Load</span>}{pc.name}{old && at !== null && ` at ${formatTime(at / 1000)}`}</th>
       ))}</tr></thead>
@@ -57,6 +62,24 @@ export function Load({ all }: { all: All }) {
   );
 }
 
+type LoadTable = { pc: Pc; old: boolean; at: number | null; rows: ReturnType<typeof figuresOf> };
+
+function LoadRows({ tables }: { tables: LoadTable[] }) {
+  return (
+    <table className={figures.many}>
+      <thead><tr><th scope="col">Load</th>{tables[0].rows.map(({ label }) => <th key={label} scope="col">{label}</th>)}</tr></thead>
+      <tbody>
+        {tables.map(({ pc, old, at, rows }) => (
+          <tr key={pc.name}>
+            <th scope="row">{pc.name}{old && at !== null && ` at ${formatTime(at / 1000)}`}</th>
+            {rows.map(({ label, value, path }) => <td key={label} data-old={old || undefined}><button type="button" onClick={() => go([pc.name, ...path])}><i>{value}</i></button></td>)}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
 export function Terminals({ all }: { all: All }) {
   const open = all.flatMap(({ facts }) => facts.terminals);
   if (!open.length) return null;
@@ -64,8 +87,8 @@ export function Terminals({ all }: { all: All }) {
     <List title="Terminals">
       {open.slice(0, MOST).map(({ pc, id, title, root, folder, says }) => (
         <li key={`${pc}${id}`}>
-          <button type="button" onClick={() => go([pc, 'terminal', id])}>
-            <b data-cut>{title}</b>{root && <em>root</em>}<code data-cut>{pc} {folder}</code><span>{says}</span>
+          <button type="button" title={`${title}: ${pc} ${folder}`} onClick={() => go([pc, 'terminal', id])}>
+            <span className={css.what}><b>{title}</b><span>{root && <em>root</em>}<code>{pc}</code><code>{folder}</code></span></span><span>{says}</span>
           </button>
         </li>
       ))}
@@ -83,7 +106,7 @@ export function Running() {
       {jobs.map(({ pc, job }) => (
         <li key={`${pc.name}${job.id}`} className={css.job}>
           <button type="button" onClick={() => go([pc.name, 'settings', 'activity'])}>
-            <span><b data-cut>{job.title} on {pc.name}</b>{job.progress !== null && <span>{Math.round(job.progress * 100)} %</span>}</span>
+            <span><b>{job.title} on {pc.name}</b>{job.progress !== null && <span>{Math.round(job.progress * 100)} %</span>}</span>
             {job.progress !== null && <i style={{ '--done': `${job.progress * 100}%` } as CSSProperties} />}
           </button>
         </li>
@@ -105,7 +128,7 @@ export function Lately({ all }: { all: All }) {
         const { title, what } = auditText(row, states.get(pc.name)!.actions);
         return (
           <li key={`${pc.name}${row.seq}`}>
-            <button type="button" title={[title, what, pc.name].filter(Boolean).join(' · ')} onClick={() => go([pc.name, 'settings', 'activity'])}><span data-cut>{title}</span><time>{formatTime(row.ts)}</time></button>
+            <button type="button" title={[title, what, pc.name].filter(Boolean).join(' · ')} onClick={() => go([pc.name, 'settings', 'activity'])}><span>{title}</span>{all.length > 1 && <small>{pc.name}</small>}<time>{formatWhen(row.ts)}</time></button>
           </li>
         );
       })}

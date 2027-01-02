@@ -14,7 +14,8 @@ export type Saved = {
   uuid: string; name: string; type: 'wifi' | 'ethernet' | 'vpn' | 'wireguard'; autoconnect: boolean; priority: number; active: boolean; device: string | null;
   metered: string; ipv4: { method: string; address?: string; prefix?: number; gateway?: string; dns: string[]; auto_dns: boolean }; ipv6: { method: string }; mac: string;
 };
-export type SavedList = { rows: Saved[]; hosts: { ip: string; name: string }[] };
+/** `hosts_more`: how many entries of the hosts file the PC left out, because a message holds only so many. */
+export type SavedList = { rows: Saved[]; hosts: { ip: string; name: string }[]; hosts_more?: number };
 
 export type Rule = { op: 'allow' | 'deny'; port: number | string; proto: string; from: string };
 export type Firewall = {

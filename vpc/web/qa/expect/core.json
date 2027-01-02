@@ -1,0 +1,423 @@
+{
+  "src/core/act/ask.tsx#Hold/HoldButton.onHold[0]": [
+    null,
+    { "pc": "mercy", "id": "vpc.off", "args": {} },
+    { "pc": "mercy", "id": "auth.pin.change", "args": {} },
+    { "pc": "mercy", "id": "vpc.login.set", "args": {} },
+    { "pc": "mercy", "id": "vpc.login.off", "args": {} },
+    { "pc": "mercy", "id": "vpc.login.get", "args": {} },
+    { "pc": "mercy", "id": "vpc.login.control", "args": { "way": "pin" } },
+    { "pc": "mercy", "id": "vpc.login.trust", "args": { "host": "pc.docketrun.in", "key": "k", "on": true } },
+    { "pc": "attic", "id": "vpc.login.trust", "args": { "host": "pc.docketrun.in", "key": "k", "on": true } },
+    { "pc": "mercy", "id": "vpc.pair.code", "args": {} },
+    { "pc": "mercy", "id": "vpc.web.approve", "args": { "number": "5456 7992" } },
+    { "pc": "girni", "id": "vpc.off", "args": {} }
+  ],
+  "src/core/kit/Button.tsx#HoldButton/button.onPointerLeave[0]": [
+    null,
+    { "pc": "mercy", "id": "vpc.off", "args": {} },
+    { "pc": "girni", "id": "vpc.off", "args": {} },
+    { "pc": "mercy", "id": "auth.pin.change", "args": {} },
+    { "pc": "mercy", "id": "vpc.login.set", "args": {} },
+    { "pc": "mercy", "id": "vpc.login.off", "args": {} },
+    { "pc": "mercy", "id": "vpc.login.get", "args": {} },
+    { "pc": "mercy", "id": "vpc.login.control", "args": { "way": "pin" } },
+    { "pc": "attic", "id": "vpc.login.trust", "args": { "host": "pc.docketrun.in", "key": "k", "on": true } },
+    { "pc": "mercy", "id": "vpc.login.show", "args": { "host": "attic.example.in", "root_pub": "*" } },
+    { "pc": "mercy", "id": "vpc.pair.code", "args": {} },
+    { "pc": "mercy", "id": "vpc.web.approve", "args": { "number": "5456 7992" } },
+    { "pc": "mercy", "id": "job.cancel", "args": { "id": "*" } },
+    { "pc": "mercy", "id": "job.cancel_root", "args": { "id": "*" } }
+  ],
+  "src/core/kit/Button.tsx#Button/button.onClick[0]": [
+    null,
+    { "pc": "mercy", "id": "vpc.audit", "args": { "limit": 100 } },
+    { "pc": "mercy", "id": "vpc.lock_all", "args": {} },
+    { "pc": "girni", "id": "vpc.lock_all", "args": {} },
+    { "pc": "mercy", "id": "term.folders", "args": {} },
+    { "pc": "girni", "id": "term.folders", "args": {} },
+    { "pc": "mercy", "id": "files.places", "args": {} },
+    { "pc": "girni", "id": "files.places", "args": {} },
+    { "pc": "mercy", "id": "term.history", "args": { "id": "t00000001", "lines": 1000 } },
+    { "pc": "mercy", "id": "code.open", "args": { "path": "/home/mercy/CODE_FILES/face_detect" } }
+  ],
+  "src/core/kit/Sheet.tsx#Open/dialog.onClick[0]": [
+    null,
+    { "pc": "mercy", "id": "vpc.audit", "args": { "limit": 8 } },
+    { "pc": "girni", "id": "vpc.audit", "args": { "limit": 8 } },
+    { "pc": "mercy", "id": "settings.list", "args": { "panel": "mouse" } },
+    { "pc": "mercy", "id": "vpc.prefs.set", "args": { "key": "term.keys", "value": "*" } },
+    { "pc": "girni", "id": "vpc.prefs.set", "args": { "key": "term.keys", "value": "*" } },
+    { "pc": "mercy", "id": "term.folders", "args": {} },
+    { "pc": "mercy", "id": "code.open", "args": { "path": "/home/mercy/CODE_FILES/face_detect" } },
+    { "pc": "mercy", "id": "claude.account", "args": {} },
+    { "pc": "mercy", "id": "claude.projects", "args": {} },
+    { "pc": "mercy", "id": "auth.lock", "args": {} },
+    { "pc": "girni", "id": "auth.lock", "args": {} },
+    { "pc": "mercy", "id": "power.impact", "args": {} },
+    { "pc": "girni", "id": "power.impact", "args": {} },
+    { "pc": "mercy", "id": "vpc.devices.rename", "args": { "device": "*", "label": "Chrome on Android" } },
+    { "pc": "mercy", "id": "vpc.devices.rename", "args": { "device": "*", "label": "Chrome on Linux" } },
+    { "pc": "mercy", "id": "vpc.devices.remove", "args": { "device": "91b2c3d4e5f60719" } },
+    { "pc": "mercy", "id": "vpc.devices.remove", "args": { "device": "71b2c3d4e5f60720" } },
+    { "pc": "mercy", "id": "vpc.devices.remove", "args": { "device": "81b2c3d4e5f60721" } },
+    { "pc": "mercy", "id": "vpc.devices.remove", "args": { "device": "a1b2c3d4e5f60718" } },
+    { "pc": "girni", "id": "vpc.devices.remove", "args": { "device": "91b2c3d4e5f60719" } },
+    { "pc": "girni", "id": "vpc.devices.remove", "args": { "device": "71b2c3d4e5f60720" } },
+    { "pc": "girni", "id": "vpc.devices.remove", "args": { "device": "a1b2c3d4e5f60718" } },
+    { "pc": "mercy", "id": "vpc.devices.remove_browsers", "args": {} },
+    { "pc": "girni", "id": "vpc.devices.remove_browsers", "args": {} },
+    { "pc": "mercy", "id": "vpc.web.door", "args": { "open": false } },
+    { "pc": "girni", "id": "vpc.web.door", "args": { "open": false } },
+    { "pc": "mercy", "id": "vpc.lock_all", "args": {} },
+    { "pc": "girni", "id": "vpc.lock_all", "args": {} },
+    { "pc": "mercy", "id": "auth.signout", "args": {} },
+    { "pc": "mercy", "id": "auth.signout", "args": { "everywhere": true } },
+    { "pc": "mercy", "id": "auth.bio.remove", "args": {} },
+    { "pc": "mercy", "id": "vpc.login.allow", "args": {} },
+    { "pc": "mercy", "id": "vpc.login.get", "args": {} },
+    { "pc": "mercy", "id": "bt.answer", "args": { "ask": "a", "ok": false } },
+    { "pc": "mercy", "id": "bt.answer", "args": { "ask": "a", "ok": true } },
+    { "pc": "mercy", "id": "push.get", "args": {} },
+    { "pc": "girni", "id": "push.get", "args": {} },
+    { "pc": "mercy", "id": "push.set", "args": { "kinds": "*" } },
+    { "pc": "girni", "id": "push.set", "args": { "kinds": "*" } },
+    { "pc": "mercy", "id": "push.set", "args": { "kinds": "*", "quiet": "*" } },
+    { "pc": "mercy", "id": "settings.set", "args": { "id": "style", "value": "*" } },
+    { "pc": "mercy", "id": "settings.set", "args": { "id": "sources", "value": "*" } },
+    { "pc": "mercy", "id": "settings.reset", "args": { "id": "*" } },
+    { "pc": "girni", "id": "proc.nice_any", "args": { "pid": 1000, "start": 500, "nice": 5 } },
+    { "pc": "girni", "id": "proc.ionice", "args": { "pid": 1001, "start": 501, "class": "idle" } },
+    { "pc": "girni", "id": "svc.system", "args": { "unit": "ollama.service", "op": "stop" } },
+    { "pc": "mercy", "id": "term.history", "args": { "id": "t00000001", "lines": 10000 } },
+    { "pc": "mercy", "id": "term.new", "args": { "cols": "*", "rows": "*" } },
+    { "pc": "mercy", "id": "term.attach", "args": { "id": "t00000004", "cols": "*", "rows": "*" } },
+    { "pc": "mercy", "id": "job.cancel", "args": { "id": "j1" } }
+  ],
+  "src/core/kit/Fields.tsx#TextRow/form.onSubmit[0]": [
+    null,
+    { "pc": "mercy", "id": "vpc.devices.rename", "args": { "device": "*", "label": "*" } },
+    { "pc": "girni", "id": "vpc.devices.rename", "args": { "device": "*", "label": "*" } },
+    { "pc": "mercy", "id": "settings.set", "args": { "id": "*", "value": "*" } }
+  ],
+  "src/core/kit/Quick.tsx#QuickSwitch/button.onClick[0]": [
+    null,
+    { "pc": "mercy", "id": "claude.account", "args": {} },
+    { "pc": "mercy", "id": "claude.projects", "args": {} },
+    { "pc": "mercy", "id": "settings.list", "args": { "panel": "power" } }
+  ],
+  "src/core/kit/Quick.tsx#QuickSwitch/button.onClick[1]": [
+    null,
+    { "pc": "mercy", "id": "settings.list", "args": { "panel": "notifications" } },
+    { "pc": "mercy", "id": "settings.list", "args": { "panel": "displays" } }
+  ],
+  "src/core/kit/Quick.tsx#QuickSwitch/button.onClick[2]": [
+    null,
+    { "pc": "mercy", "id": "settings.set", "args": { "id": "dnd", "value": "true" } },
+    { "pc": "mercy", "id": "settings.set", "args": { "id": "night.on", "value": "false" } },
+    { "pc": "mercy", "id": "sound.mute", "args": { "kind": "sink", "ref": "s1", "on": true } },
+    { "pc": "mercy", "id": "bt.power", "args": { "on": false } }
+  ],
+  "src/core/kit/Quick.tsx#QuickSwitch/Button.onClick[0]": [
+    null,
+    { "pc": "mercy", "id": "power.screen_off", "args": {} },
+    { "pc": "mercy", "id": "power.lock", "args": {} }
+  ],
+  "src/core/kit/Screen.tsx#Screen/div.onScroll[0]": [
+    null,
+    { "pc": "mercy", "id": "vpc.lock_all", "args": {} },
+    { "pc": "girni", "id": "vpc.lock_all", "args": {} },
+    { "pc": "mercy", "id": "vpc.login.get", "args": {} }
+  ],
+  "src/core/kit/Rows.tsx#Row/button.onClick[0]": [null, { "pc": "mercy", "id": "vpc.audit", "args": { "limit": 100 } }],
+  "src/core/kit/Slider.tsx#SliderRow/input.onKeyUp[0]": [
+    null,
+    { "pc": "mercy", "id": "sound.volume", "args": { "kind": "sink", "ref": "s1", "value": "*" } },
+    { "pc": "mercy", "id": "settings.set", "args": { "id": "night.warmth", "value": "*" } }
+  ],
+  "src/core/pages/HomeLists.tsx#Lately/button.onClick[0]": [{ "pc": "mercy", "id": "vpc.audit", "args": { "limit": 100 } }, { "pc": "girni", "id": "vpc.audit", "args": { "limit": 100 } }],
+  "src/core/pages/HomeLists.tsx#Running/button.onClick[0]": [{ "pc": "mercy", "id": "vpc.audit", "args": { "limit": 100 } }, { "pc": "girni", "id": "vpc.audit", "args": { "limit": 100 } }],
+  "src/core/pages/HomeLists.tsx#Terminals/button.onClick[0]": [
+    { "pc": "mercy", "id": "term.attach", "args": { "id": "t2", "cols": "*", "rows": "*" } },
+    { "pc": "mercy", "id": "term.root.attach", "args": { "id": "t1", "cols": "*", "rows": "*" } }
+  ],
+  "src/core/pages/PcColumn.tsx#PcColumn/button.onClick[1]": [
+    { "pc": "mercy", "id": "settings.list", "args": { "panel": "power" } },
+    { "pc": "girni", "id": "settings.list", "args": { "panel": "power" } }
+  ],
+  "src/core/pages/SettingsList.tsx#SettingsList/Row.onClick[0]": [
+    null,
+    { "pc": "mercy", "id": "vpc.audit", "args": { "limit": 100 } },
+    { "pc": "girni", "id": "vpc.audit", "args": { "limit": 100 } },
+    { "pc": "mercy", "id": "push.get", "args": {} },
+    { "pc": "girni", "id": "push.get", "args": {} },
+    { "pc": "mercy", "id": "vpc.login.get", "args": {} }
+  ],
+  "src/core/pages/SettingsList.tsx#group/Row.onClick[0]": [
+    null,
+    { "pc": "mercy", "id": "settings.list", "args": { "panel": "*" } },
+    { "pc": "girni", "id": "settings.list", "args": { "panel": "*" } }
+  ],
+  "src/core/pwa/Started.tsx#top/a.href[0]": [null, { "pc": "mercy", "id": "push.get", "args": {} }, { "pc": "girni", "id": "push.get", "args": {} }],
+  "src/core/pages/ThisApp.tsx#ThisApp/Button.onClick[0]": [null, { "pc": "mercy", "id": "push.get", "args": {} }, { "pc": "girni", "id": "push.get", "args": {} }],
+  "src/core/pages/Paired.tsx#Devices/Row.onClick[0]": [null, { "pc": "mercy", "id": "vpc.lock_all", "args": {} }, { "pc": "girni", "id": "vpc.lock_all", "args": {} }],
+  "src/core/pages/Paired.tsx#Devices/Row.onClick[3]": [
+    null,
+    { "pc": "mercy", "id": "vpc.devices.remove_browsers", "args": {} },
+    { "pc": "girni", "id": "vpc.devices.remove_browsers", "args": {} }
+  ],
+  "src/core/pages/Activity.tsx#Jobs/Button.onClick[0]": [null, { "pc": "mercy", "id": "job.cancel_root", "args": { "id": "j1" } }, { "pc": "mercy", "id": "job.cancel", "args": { "id": "*" } }],
+  "src/core/pages/ThisApp.tsx#Quicker/Toggle.onChange[0]": [null, { "pc": "mercy", "id": "auth.bio.remove", "args": {} }],
+  "src/core/shell/JobStrip.tsx#JobStrip/button.onClick[0]": [{ "pc": "mercy", "id": "vpc.audit", "args": { "limit": 100 } }],
+  "src/core/shell/Boundary.tsx#NotLoaded/Button.onClick[0]": [null, { "pc": "mercy", "id": "files.places", "args": {} }],
+  "src/core/shell/PcPage.tsx#Missing/Button.onClick[0]": [{ "pc": "mercy", "id": "settings.list", "args": { "panel": "power" } }],
+  "src/core/shell/PcPage.tsx#Missing/Button.onClick[1]": [
+    null,
+    { "pc": "mercy", "id": "vpc.audit", "args": { "limit": 8 } },
+    { "pc": "girni", "id": "vpc.audit", "args": { "limit": 8 } }
+  ],
+  "src/core/shell/TopLine.tsx#TopLine/button.onClick[0]": [
+    null,
+    { "pc": "mercy", "id": "vpc.audit", "args": { "limit": 8 } },
+    { "pc": "girni", "id": "vpc.audit", "args": { "limit": 8 } }
+  ],
+  "src/core/login/LoginSection.tsx#LoginSection/Loading.onRetry[0]": [{ "pc": "mercy", "id": "vpc.login.get", "args": {} }],
+  "src/core/login/LoginSection.tsx#LoginSection/Button.onClick[1]": [{ "pc": "mercy", "id": "vpc.login.get", "args": {} }],
+  "src/core/login/LoginSection.tsx#LoginSection/Button.onClick[7]": [
+    null,
+    { "pc": "mercy", "id": "vpc.login.allow", "args": {} },
+    { "pc": "mercy", "id": "vpc.login.get", "args": {} }
+  ],
+  "src/core/search/SearchPage.tsx#Open/dialog.onClick[0]": [
+    null,
+    { "pc": "mercy", "id": "vpc.prefs.set", "args": { "key": "*", "value": "*" } },
+    { "pc": "girni", "id": "vpc.prefs.set", "args": { "key": "*", "value": "*" } },
+    { "pc": "mercy", "id": "settings.list", "args": { "panel": "*" } },
+    { "pc": "girni", "id": "settings.list", "args": { "panel": "*" } },
+    { "pc": "mercy", "id": "settings.set", "args": { "id": "a.motion", "value": "*" } },
+    { "pc": "girni", "id": "settings.set", "args": { "id": "a.motion", "value": "*" } }
+  ],
+  "src/areas/terminal/desk/Desk.tsx#Desk/TerminalPane.onFocus[0]": [
+    null,
+    { "pc": "mercy", "id": "term.attach", "args": { "id": "t2", "cols": "*", "rows": "*" } },
+    { "pc": "mercy", "id": "term.root.attach", "args": { "id": "t1", "cols": "*", "rows": "*" } }
+  ],
+  "src/areas/terminal/desk/Desk.tsx#Desk/TerminalPane.onGone[0]": [
+    { "pc": "mercy", "id": "term.close", "args": { "id": "t00000001", "everything": false } },
+    { "pc": "mercy", "id": "term.attach", "args": { "id": "t00000004", "cols": "*", "rows": "*" } },
+    { "pc": "mercy", "id": "term.folders", "args": {} }
+  ],
+  "src/core/act/ask.tsx#Tap/Button.onClick[0]": [
+    null,
+    { "pc": "mercy", "id": "vpc.lock_all", "args": {} },
+    { "pc": "girni", "id": "vpc.lock_all", "args": {} },
+    { "pc": "mercy", "id": "vpc.devices.remove", "args": { "device": "91b2c3d4e5f60719" } },
+    { "pc": "mercy", "id": "vpc.devices.remove", "args": { "device": "71b2c3d4e5f60720" } },
+    { "pc": "mercy", "id": "vpc.devices.remove", "args": { "device": "81b2c3d4e5f60721" } },
+    { "pc": "girni", "id": "vpc.devices.remove", "args": { "device": "91b2c3d4e5f60719" } },
+    { "pc": "mercy", "id": "vpc.devices.remove_browsers", "args": {} },
+    { "pc": "mercy", "id": "auth.signout", "args": {} },
+    { "pc": "mercy", "id": "auth.signout", "args": { "everywhere": true } },
+    { "pc": "mercy", "id": "auth.bio.remove", "args": {} },
+    { "pc": "mercy", "id": "vpc.login.allow", "args": {} },
+    { "pc": "mercy", "id": "vpc.login.get", "args": {} },
+    { "pc": "mercy", "id": "job.cancel", "args": { "id": "j1" } }
+  ],
+  "src/core/act/ChangeBar.tsx#Waiting/Button.onClick[0]": [
+    { "pc": "mercy", "id": "change.undo_root", "args": { "id": "c1" } },
+    { "pc": "mercy", "id": "change.undo_root", "args": { "id": "c9" } }
+  ],
+  "src/core/act/ChangeBar.tsx#Waiting/Button.onClick[1]": [
+    { "pc": "mercy", "id": "change.keep_root", "args": { "id": "c1" } },
+    { "pc": "mercy", "id": "change.keep_root", "args": { "id": "c9" } }
+  ],
+  "src/core/act/ChangeBar.tsx#Waiting/Button.onClick[2]": [{ "pc": "girni", "id": "power.cancel", "args": {} }],
+  "src/core/act/AskSheet.tsx#AskSheet/Button.onClick[0]": [{ "pc": "mercy", "id": "bt.answer", "args": { "ask": "a", "ok": false } }],
+  "src/core/act/AskSheet.tsx#AskSheet/Button.onClick[1]": [{ "pc": "mercy", "id": "bt.answer", "args": { "ask": "a", "ok": true } }],
+  "src/core/act/Welcome.tsx#Name/form.onSubmit[0]": [
+    null,
+    { "pc": "mercy", "id": "vpc.devices.rename", "args": { "device": "*", "label": "Chrome on Android" } },
+    { "pc": "mercy", "id": "vpc.devices.rename", "args": { "device": "*", "label": "Chrome on Linux" } },
+    { "pc": "mercy", "id": "vpc.devices.rename", "args": { "device": "*", "label": "Laptop at home" } }
+  ],
+  "src/core/login/Browsers.tsx#Browsers/Button.onClick[0]": [null, { "pc": "mercy", "id": "vpc.devices.remove", "args": { "device": "b1" } }, { "pc": "mercy", "id": "vpc.devices.remove", "args": { "device": "b2" } }],
+  "src/core/login/Browsers.tsx#Browsers/Row.onClick[0]": [null, { "pc": "mercy", "id": "auth.signout", "args": { "everywhere": true } }, { "pc": "girni", "id": "auth.signout", "args": { "everywhere": true } }],
+  "src/core/pages/ThisApp.tsx#ThisApp/Row.onClick[2]": [null, { "pc": "mercy", "id": "vpc.lock_all", "args": {} }, { "pc": "girni", "id": "vpc.lock_all", "args": {} }],
+  "src/core/login/LoginPage.tsx#Form/form.onSubmit[0]": [null, { "pc": "mercy", "id": "vpc.audit", "args": { "limit": 8 } }, { "pc": "girni", "id": "vpc.audit", "args": { "limit": 8 } }],
+  "src/core/login/LoginSection.tsx#LoginSection/Choice.onChange[0]": [null, { "pc": "mercy", "id": "vpc.login.get", "args": {} }],
+  "src/core/login/LoginSection.tsx#LoginSection/Button.onClick[6]": [null, { "pc": "mercy", "id": "vpc.login.get", "args": {} }],
+  "src/core/login/LoginSection.tsx#LoginSection/Row.onClick[1]": [null, { "pc": "mercy", "id": "vpc.login.get", "args": {} }],
+  "src/core/pages/Activity.tsx#Log/ErrorState.onRetry[0]": [{ "pc": "mercy", "id": "vpc.audit", "args": { "limit": 100 } }],
+  "src/core/pages/Activity.tsx#Log/Loading.onRetry[0]": [{ "pc": "mercy", "id": "vpc.audit", "args": { "limit": 100 } }],
+  "src/core/pages/Activity.tsx#Log/Button.onClick[0]": [{ "pc": "mercy", "id": "vpc.audit", "args": { "limit": 100, "before": "*" } }],
+  "src/core/pages/Paired.tsx#Devices/Row.onClick[2]": [
+    { "pc": "mercy", "id": "vpc.web.door", "args": { "open": true } },
+    { "pc": "girni", "id": "vpc.web.door", "args": { "open": true } }
+  ],
+  "src/core/pages/Paired.tsx#Devices/Toggle.onChange[0]": [
+    null,
+    { "pc": "mercy", "id": "vpc.web.door", "args": { "open": false } },
+    { "pc": "mercy", "id": "vpc.web.door", "args": { "open": true } },
+    { "pc": "girni", "id": "vpc.web.door", "args": { "open": false } },
+    { "pc": "girni", "id": "vpc.web.door", "args": { "open": true } }
+  ],
+  "src/core/pages/Paired.tsx#Devices/TextRow.onSave[0]": [
+    null,
+    { "pc": "mercy", "id": "vpc.devices.rename", "args": { "device": "71b2c3d4e5f60720", "label": "*" } },
+    { "pc": "girni", "id": "vpc.devices.rename", "args": { "device": "91b2c3d4e5f60719", "label": "Laptop at home" } },
+    { "pc": "girni","id": "vpc.devices.rename", "args": { "device": "a1b2c3d4e5f60718", "label": "*" } }
+  ],
+  "src/core/pages/ThisApp.tsx#ThisApp/Toggle.onChange[0]": [
+    { "pc": "mercy", "id": "vpc.prefs.set", "args": { "key": "haptics", "value": "false" } },
+    { "pc": "girni", "id": "vpc.prefs.set", "args": { "key": "haptics", "value": "false" } },
+    { "pc": "mercy", "id": "vpc.prefs.set", "args": { "key": "haptics", "value": "true" } },
+    { "pc": "girni", "id": "vpc.prefs.set", "args": { "key": "haptics", "value": "true" } }
+  ],
+  "src/core/pwa/Notifications.tsx#OnePc/Toggle.onChange[0]": [
+    null,
+    { "pc": "mercy", "id": "push.get", "args": {} },
+    { "pc": "girni", "id": "push.get", "args": {} },
+    { "pc": "mercy", "id": "push.set", "args": { "kinds": ["access", "change", "job", "disk", "away"] } },
+    { "pc": "girni", "id": "push.set", "args": { "kinds": ["access", "change", "job", "disk", "away"] } },
+    { "pc": "mercy", "id": "push.off", "args": {} },
+    { "pc": "girni", "id": "push.off", "args": {} }
+  ],
+  "src/core/pwa/Notifications.tsx#What/Toggle.onChange[0]": [
+    { "pc": "mercy", "id": "push.set", "args": { "kinds": "*" } },
+    { "pc": "girni", "id": "push.set", "args": { "kinds": "*" } },
+    { "pc": "mercy", "id": "push.set", "args": { "kinds": "*", "quiet": "*" } },
+    { "pc": "girni", "id": "push.set", "args": { "kinds": "*", "quiet": "*" } }
+  ],
+  "src/core/pwa/Notifications.tsx#What/QuietHours.onChange[0]": [
+    null,
+    { "pc": "mercy", "id": "push.set", "args": { "kinds": "*", "quiet": "*" } },
+    { "pc": "girni", "id": "push.set", "args": { "kinds": "*", "quiet": "*" } }
+  ],
+  "src/core/pwa/Notifications.tsx#Test/Button.onClick[0]": [
+    { "pc": "mercy", "id": "push.test", "args": {} },
+    { "pc": "girni", "id": "push.test", "args": {} }
+  ],
+  "src/core/search/SearchPage.tsx#Open/Source.onItems[0]": [
+    null,
+    { "pc": "mercy", "id": "vpc.prefs.set", "args": { "key": "search.pins", "value": "*" } },
+    { "pc": "girni", "id": "vpc.prefs.set", "args": { "key": "search.pins", "value": "*" } },
+    { "pc": "mercy", "id": "settings.index", "args": {} },
+    { "pc": "girni", "id": "settings.index", "args": {} }
+  ],
+  "src/core/search/SearchPage.tsx#Open/dialog.onKeyDown[0]": [
+    null,
+    { "pc": "mercy", "id": "settings.list", "args": { "panel": "accessibility" } },
+    { "pc": "girni", "id": "settings.list", "args": { "panel": "accessibility" } }
+  ],
+  "src/core/shell/PcHeader.tsx#Others/button.onClick[0]": [
+    null,
+    { "pc": "mercy", "id": "settings.list", "args": { "panel": "power" } },
+    { "pc": "girni", "id": "settings.list", "args": { "panel": "power" } }
+  ],
+  "src/core/shell/StateLine.tsx#StateLine/button.onClick[0]": [
+    { "pc": "mercy", "id": "auth.lock", "args": {} },
+    { "pc": "girni", "id": "auth.lock", "args": {} },
+    { "pc": "attic", "id": "auth.lock", "args": {} }
+  ],
+  "src/core/shell/TabBar.tsx#TabBar/button.onClick[0]": [
+    null,
+    { "pc": "mercy", "id": "term.folders", "args": {} },
+    { "pc": "mercy", "id": "files.places", "args": {} },
+    { "pc": "girni", "id": "term.folders", "args": {} },
+    { "pc": "girni", "id": "files.places", "args": {} },
+    { "pc": "mercy", "id": "settings.list", "args": { "panel": "power" } },
+    { "pc": "girni", "id": "settings.list", "args": { "panel": "power" } }
+  ],
+  "src/core/shell/TopLine.tsx#TopLine/button.onClick[1]": [
+    null,
+    { "pc": "attic", "id": "settings.list", "args": { "panel": "power" } },
+    { "pc": "mercy", "id": "vpc.login.get", "args": {} },
+    { "pc": "girni", "id": "vpc.login.get", "args": {} },
+    { "pc": "attic", "id": "vpc.login.get", "args": {} },
+    { "pc": "mercy", "id": "settings.list", "args": { "panel": "power" } },
+    { "pc": "girni", "id": "settings.list", "args": { "panel": "power" } },
+    { "pc": "girni", "id": "vpc.audit", "args": { "limit": 100 } }
+  ],
+  "src/core/shell/TopLine.tsx#TopLine/button.onClick[2]": [
+    null,
+    { "pc": "mercy", "id": "settings.list", "args": { "panel": "power" } },
+    { "pc": "girni", "id": "settings.list", "args": { "panel": "power" } }
+  ],
+  "src/core/shell/TopLine.tsx#TopLine/Button.onClick[0]": [
+    null,
+    { "pc": "mercy", "id": "vpc.audit", "args": { "limit": 100 } },
+    { "pc": "girni", "id": "vpc.audit", "args": { "limit": 100 } }
+  ],
+  "src/core/shell/TopLine.tsx#TopLine/Button.onClick[1]": [
+    null,
+    { "pc": "mercy", "id": "vpc.lock_all", "args": {} },
+    { "pc": "girni", "id": "vpc.lock_all", "args": {} }
+  ],
+  "src/core/settings/SettingRows.tsx#OneRow/Toggle.onChange[0]": [
+    { "pc": "mercy", "id": "settings.set", "args": { "id": "a.motion", "value": "false" } },
+    { "pc": "mercy", "id": "settings.set", "args": { "id": "a.motion", "value": "true" } },
+    { "pc": "mercy", "id": "sys.sharing", "args": { "service": "rdp", "on": true } },
+    { "pc": "mercy", "id": "sys.sharing", "args": { "service": "rdp", "on": false } }
+  ],
+  "src/core/settings/SettingRows.tsx#OneRow/Choice.onChange[0]": [null, { "pc": "mercy", "id": "settings.set", "args": { "id": "style", "value": "\"prefer-dark\"" } }],
+  "src/core/settings/SettingRows.tsx#OneRow/SliderRow.onChange[0]": [null, { "pc": "mercy", "id": "settings.set", "args": { "id": "night.warmth", "value": "*" } }],
+  "src/core/settings/SettingRows.tsx#OneRow/TextRow.onSave[0]": [
+    null,
+    { "pc": "mercy", "id": "settings.set", "args": { "id": "a.text", "value": "*" } },
+    { "pc": "mercy", "id": "settings.set", "args": { "id": "overview_key", "value": "*" } }
+  ],
+  "src/core/settings/SettingRows.tsx#OneRow/TextRow.onSave[1]": [
+    null,
+    { "pc": "mercy", "id": "settings.set", "args": { "id": "a.text", "value": "*" } },
+    { "pc": "mercy", "id": "settings.set", "args": { "id": "overview_key", "value": "*" } }
+  ],
+  "src/core/settings/SettingRows.tsx#OneRow/ListRow.onSave[0]": [
+    null,
+    { "pc": "mercy", "id": "settings.set", "args": { "id": "sources", "value": "*" } },
+    { "pc": "mercy", "id": "settings.set", "args": { "id": "fonts", "value": "*" } },
+    { "pc": "mercy", "id": "settings.set", "args": { "id": "folders", "value": "[\"/home\",\"/srv\"]" } }
+  ],
+  "src/core/settings/ListRow.tsx#ListRow/Editor.onSave[0]": [{ "pc": "mercy", "id": "settings.set", "args": { "id": "folders", "value": "[\"/home\",\"/srv\"]" } }],
+  "src/core/settings/ListRow.tsx#Editor/Button.onClick[1]": [null, { "pc": "mercy", "id": "settings.set", "args": { "id": "folders", "value": "[\"/home\",\"/srv\"]" } }],
+  "src/core/settings/ListRow.tsx#Editor/form.onSubmit[0]": [null, { "pc": "mercy", "id": "settings.set", "args": { "id": "folders", "value": "[\"/home\",\"/srv\"]" } }],
+  "src/core/settings/ListRow.tsx#Editor/input.onChange[0]": [null, { "pc": "mercy", "id": "settings.set", "args": { "id": "folders", "value": "[\"/home\",\"/srv\"]" } }],
+  "src/core/settings/SettingRows.tsx#SettingRows/Loading.onRetry[0]": [{ "pc": "mercy", "id": "settings.list", "args": { "panel": "mouse" } }],
+  "src/core/kit/Slider.tsx#SliderRow/input.onPointerDown[0]": [null, { "pc": "mercy", "id": "settings.set", "args": { "id": "night.warmth", "value": "*" } }],
+  "src/core/kit/Slider.tsx#SliderRow/input.onPointerUp[0]": [null, { "pc": "mercy", "id": "settings.set", "args": { "id": "night.warmth", "value": "*" } }],
+  "src/core/kit/Slider.tsx#SliderRow/input.onBlur[0]": [null, { "pc": "mercy", "id": "settings.set", "args": { "id": "night.warmth", "value": "*" } }],
+  "src/core/act/AskSheet.tsx#AskSheet/form.onSubmit[0]": [{ "pc": "mercy", "id": "bt.answer", "args": { "ask": "a", "ok": true, "value": "0000" } }],
+  "src/core/act/ask.tsx#Proving/ProofSheet.onError[0]": [{ "pc": "girni", "id": "power.reboot", "args": { "delay_min": 0 } }],
+  "src/core/act/unlock.tsx#UnlockSheet/NewPin.onDone[0]": [{ "pc": "girni", "id": "auth.pin.set", "args": {} }],
+  "src/core/kit/SearchField.tsx#SearchField/form.onSubmit[0]": [
+    null,
+    { "pc": "mercy", "id": "vpc.prefs.set", "args": { "key": "search.recent", "value": "*" } },
+    { "pc": "girni", "id": "vpc.prefs.set", "args": { "key": "search.recent", "value": "*" } },
+    { "pc": "mercy", "id": "vpc.prefs.set", "args": { "key": "search.uses", "value": "*" } },
+    { "pc": "girni", "id": "vpc.prefs.set", "args": { "key": "search.uses", "value": "*" } },
+    { "pc": "mercy", "id": "settings.list", "args": { "panel": "region" } }
+  ],
+  "src/core/search/SearchPage.tsx#Open/SearchField.onSubmit[0]": [
+    { "pc": "mercy", "id": "vpc.prefs.set", "args": { "key": "search.recent", "value": "*" } },
+    { "pc": "girni", "id": "vpc.prefs.set", "args": { "key": "search.recent", "value": "*" } },
+    { "pc": "mercy", "id": "vpc.prefs.set", "args": { "key": "search.uses", "value": "*" } },
+    { "pc": "girni", "id": "vpc.prefs.set", "args": { "key": "search.uses", "value": "*" } },
+    { "pc": "mercy", "id": "settings.list", "args": { "panel": "region" } }
+  ],
+  "src/core/shell/useKeys.ts#shortcuts/shortcuts.Ctrl K or /[0]": [{ "pc": "mercy", "id": "settings.index", "args": {} }, { "pc": "girni", "id": "settings.index", "args": {} }],
+  "src/core/shell/useKeys.ts#shortcuts/shortcuts.g then o s t f c[0]": [
+    { "pc": "girni", "id": "settings.list", "args": { "panel": "power" } },
+    { "pc": "girni", "id": "term.folders", "args": {} },
+    { "pc": "girni", "id": "files.places", "args": {} }
+  ],
+  "src/core/shell/useKeys.ts#shortcuts/shortcuts.g then h[0]": [null, { "pc": "mercy", "id": "vpc.audit", "args": { "limit": 8 } }, { "pc": "girni", "id": "vpc.audit", "args": { "limit": 8 } }],
+  "src/core/shell/useKeys.ts#shortcuts/shortcuts.Esc or Alt ←[0]": [{ "pc": "girni", "id": "settings.list", "args": { "panel": "power" } }],
+  "src/core/shell/useKeys.ts#shortcuts/shortcuts.?[0]": [{ "pc": "girni", "id": "vpc.login.get", "args": {} }],
+  "src/core/pwa/worker.ts#startWorker/navigator.serviceWorker.on:message[0]": [{ "pc": "mercy", "id": "vpc.audit", "args": { "limit": 100 } }],
+  "src/core/net/follow.ts#moveDrafts/write.objectStore(STORE).add(texts[i], path).onerror[0]": [null, { "pc": "mercy", "id": "push.get", "args": {} }, { "pc": "girni", "id": "push.get", "args": {} }],
+  "src/core/net/follow.ts#drafts/request.onupgradeneeded[0]": [null, { "pc": "mercy", "id": "push.get", "args": {} }, { "pc": "girni", "id": "push.get", "args": {} }],
+  "src/core/net/follow.ts#done/request.onerror[0]": [null, { "pc": "mercy", "id": "push.get", "args": {} }, { "pc": "girni", "id": "push.get", "args": {} }],
+  "src/core/net/keyring.ts#open/request.result.onclose[0]": [null, { "pc": "mercy", "id": "push.get", "args": {} }, { "pc": "girni", "id": "push.get", "args": {} }],
+  "src/core/settings/SettingRows.tsx#OneRow/Button.onClick[0]": [null, { "pc": "mercy", "id": "settings.set", "args": { "id": "history.clear", "value": "true" } }],
+  "src/core/settings/SettingRows.tsx#SettingRows/ErrorState.onRetry[0]": [{ "pc": "mercy", "id": "settings.list", "args": { "panel": "mouse" } }],
+  "src/core/settings/SettingRows.tsx#RowMenu/Button.onClick[1]": [null, { "pc": "mercy", "id": "settings.reset", "args": { "id": "a.motion" } }]
+}

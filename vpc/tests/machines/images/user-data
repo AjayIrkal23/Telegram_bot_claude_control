@@ -1,0 +1,22 @@
+#cloud-config
+# The first start of a new image (image.py): the two users of the test PC and the key that the runner comes in with.
+# @...@ are filled in by image.py. The passwords are made anew for each image and lie in ~/.cache/vpc-machines/key.
+disable_root: false
+ssh_pwauth: false
+users:
+  - name: tester
+    gecos: Tester
+    groups: [sudo, adm]
+    shell: /bin/bash
+    lock_passwd: false
+    plain_text_passwd: "@password@"
+  - name: other
+    gecos: Other User
+    shell: /bin/bash
+    lock_passwd: false
+    plain_text_passwd: "@password@"
+  - name: root
+    ssh_authorized_keys: ["@key@"]
+growpart:
+  mode: auto
+  devices: ["/"]

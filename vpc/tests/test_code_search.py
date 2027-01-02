@@ -70,6 +70,15 @@ async def test_rows_as_the_page_counts(w, tmp_path):
 
 
 @scenario
+async def test_the_mark_at_the_beginning_is_not_counted(w, tmp_path):
+    """The page takes it off before it counts places."""
+    (tmp_path / "p").mkdir()
+    (tmp_path / "p" / "a.ts").write_bytes("\ufeffimport a;\r\nimport b;\r\n".encode())
+    rows = (await search(w, tmp_path / "p", "^import", regex=True))["rows"]
+    assert [(row["line"], row["col"], row["text"]) for row in rows] == [(1, 0, "import a;"), (2, 0, "import b;")]
+
+
+@scenario
 async def test_what_he_types_is_text(w, tmp_path):
     (tmp_path / "p").mkdir()
     (tmp_path / "p" / "a.sh").write_text("run -e --version\nrun -E --VERSION\na.b\naxb\nabc_def abc\n")
@@ -88,6 +97,8 @@ async def test_what_he_types_is_text(w, tmp_path):
             re.compile(wrong)
         assert answer["code"] == "bad_args" and str(python.value) in answer["msg"]
     assert (await refused(w, "code.search", root=str(tmp_path / "p"), q="", case=True, word=False, regex=False, only=[]))[0] == "bad_args"
+    two = await w.b.req("code.search", root=str(tmp_path / "p"), q="a\nb", case=True, word=False, regex=False, only=[])
+    assert (two["code"], two["msg"]) == ("bad_args", "The search takes one line.")
     assert await refused(w, "code.search", root="/nowhere", q="a", case=True, word=False, regex=False, only=[]) == ("not_found", "gone")
 
 
@@ -105,7 +116,7 @@ async def test_an_expression_that_never_ends_is_ended(w, tmp_path):
     assert time.monotonic() - began < 5 and (await w.b.req("job.cancel", id=second))["ok"]
     await eventually(lambda: jobs[second]["state"] == "cancelled", 5)
     await eventually(lambda: jobs[first]["state"] != "running", 30)
-    assert jobs[first]["state"] == "done" and jobs[first]["line"] == "Stopped after 20 seconds."
+    assert jobs[first]["state"] == "done" and jobs[first]["line"] == "Stopped after 20 seconds"
     assert 18 < time.monotonic() - began < 26
 
 
@@ -122,10 +133,17 @@ async def test_a_thousand_rows_and_the_word_for_it(w, tmp_path):
     (["src/"], {"src/b.ts", "src/deep/c.py", "lib/src/d.ts"}), (["./src"], {"src/b.ts", "src/deep/c.py", "lib/src/d.ts"}),
     (["src/*.ts"], {"src/b.ts", "lib/src/d.ts"}), (["lib/**.ts"], {"lib/src/d.ts"}), (["!*.ts"], {"src/deep/c.py"}),
     (["*.ts", "!src/", " "], {"a.ts", "srcs/e.ts"}), (["*.py", "a.ts"], {"a.ts", "src/deep/c.py"}), (["A.ts", "[ab].ts"], set()),
+    # "**/" is also no folder at all, as in every editor
+    (["**/*.ts"], {"a.ts", "src/b.ts", "lib/src/d.ts", "srcs/e.ts"}), (["src/**/*.py", "src/**/b.ts"], {"src/deep/c.py", "src/b.ts"}),
+    (["!**/*.ts"], {"src/deep/c.py"}), (["s**/b.ts"], {"src/b.ts"}), (["**/src/"], {"src/b.ts", "src/deep/c.py", "lib/src/d.ts"}),
 ])
 def test_only_in(only, taken):
     fits = wanted(only)
     assert {name for name in ("a.ts", "src/b.ts", "src/deep/c.py", "lib/src/d.ts", "srcs/e.ts") if fits(name)} == taken
+
+
+def test_two_stars_inside_a_name_are_no_folder():
+    assert not wanted(["s**/b.ts"])("sb.ts") and wanted(["src/**/b.ts"])("src/b.ts")
 
 
 @scenario
@@ -151,6 +169,21 @@ def test_long_lines_are_cut_around_the_place():
 def test_an_expression_sees_one_line_at_a_time():
     assert [row["line"] for row in hits("a\nb\n a b\n", pattern(r"a\s+b", True, False, True))] == [3]
     assert [(row["line"], row["text"]) for row in hits("x \n\n  y", pattern(r"\s+", True, False, True))] == [(1, "x "), (3, "  y")]
+
+
+@pytest.mark.parametrize("q, text, lines", [
+    (r"\}(?!\s*else)", "}\nelse {\n} else {\n", [1]), (r"(?<!\s)foo", "a\nfoo\n foo\n", [2]), (r"foo\Z", "foo\nfoo bar\nfoo\n", [1, 3]),
+    (r"\Afoo", "a foo\nfoo\n", [2]), (r"foo(?=\s*$)", "foo\n\nbar foo x\n", [1]),
+])
+def test_what_an_expression_looks_ahead_and_behind_for_ends_with_the_line(q, text, lines):
+    assert [row["line"] for row in hits(text, pattern(q, True, False, True))] == lines
+
+
+@pytest.mark.parametrize("q, text", [("(?i)foo", "FOO"), ("(?x) f o o  # the word", "foo"), ("(?i)(?s)f.o|bar", "FOO"), ("foo|bar", "foo")])
+def test_whole_words_of_an_expression_that_begins_with_switches(q, text):
+    """Python wants them at the very beginning, on 3.10 as well as on 3.14."""
+    rows = hits(f"a {text}s\nx{text}\na {text} b\n", pattern(q, True, True, True))
+    assert [(row["line"], row["col"], row["len"]) for row in rows] == [(3, 2, 3)]
 
 
 @scenario

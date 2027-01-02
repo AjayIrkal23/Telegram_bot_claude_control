@@ -5,8 +5,11 @@ import struct
 
 APP_NAME = "Docketrun Assist"           # every text the owner sees says this (contracts 1); inside it stays vpc
 CODES = ("bad_args", "unknown_action", "need_signed", "not_found", "not_supported", "locked", "need_pin", "wrong_pin",
-         "wrong_token", "locked_out", "need_pin_setup", "need_danger", "refused", "busy", "failed", "timeout")
+         "wrong_token", "locked_out", "need_pin_setup", "wrong_login", "login_held", "need_phone", "not_shown",
+         "pass_refused", "clock_wrong", "need_danger", "refused", "busy", "failed", "timeout")
 CLOSE_NOT_ALLOWED, CLOSE_LOCKED_OUT, CLOSE_NO_AUTH, CLOSE_TOO_BIG, CLOSE_RESTARTING = 4001, 4003, 4008, 4009, 1012
+INVITE_LIFE = 86400                     # s that an invitation is good for (contracts 27.3)
+INVITE_FAR = INVITE_LIFE + 86400        # an end further ahead was put off; the second day is for clocks that differ
 _B64U = re.compile(r"[A-Za-z0-9_-]*")
 
 

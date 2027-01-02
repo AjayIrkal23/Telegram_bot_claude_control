@@ -1,4 +1,4 @@
-import { useRef, useState, type PointerEvent } from 'react';
+import { useRef, useState, type CSSProperties, type PointerEvent } from 'react';
 import { moveTo, sizeOf, type Item } from './displayModel.ts';
 import type { Monitor } from './types.ts';
 import css from './desktop.module.css';
@@ -36,20 +36,26 @@ export function Arrangement({ items, monitors, layoutMode, onChange, onOpen }: P
   };
 
   return (
-    <div ref={box} className={css.desk} style={{ aspectRatio: `${wide} / ${high}` }}>
+    // `--ratio` limits the width, not the height: a box of another shape would squeeze the monitors and spoil the drag.
+    <div ref={box} className={css.desk} style={{ aspectRatio: `${wide} / ${high}`, '--ratio': wide / high } as CSSProperties}>
       {sizes.map(({ item, w, h }) => {
         const monitor = monitors.find((m) => m.connector === item.connector)!;
         const moving = drag?.connector === item.connector;
+        // A box cuts a long name: monitors whose names begin alike would all read the same, so each says its connector too.
+        const alike = monitors.some((one) => one.connector !== item.connector && one.name.slice(0, 12) === monitor.name.slice(0, 12));
         return (
           <button key={item.connector} type="button" className={css.monitor} data-main={item.primary || undefined}
             style={{
               left: `${(item.x / wide) * 100}%`, top: `${(item.y / high) * 100}%`,
               width: `${(w / wide) * 100}%`, height: `${(h / high) * 100}%`,
-              ...(moving ? { transform: `translate(${drag.dx}px, ${drag.dy}px)` } : {}),
+              // The one that is dragged lies above the others.
+              ...(moving ? { transform: `translate(${drag.dx}px, ${drag.dy}px)`, zIndex: 1 } : {}),
             }}
             onPointerDown={start(item.connector)} onPointerMove={move} onPointerUp={drop} onPointerCancel={() => setDrag(null)}
             onClick={(event) => { if (event.detail === 0) onOpen(item.connector); }}>
-            <span data-cut>{monitor.name}</span>
+            {/* With the connector below it the name has one line, so that both stand in the box also at a large font. */}
+            <span data-cut style={alike ? { WebkitLineClamp: 1 } : undefined}>{monitor.name}</span>
+            {alike && ' '}{alike && <small>{item.connector}</small>}
           </button>
         );
       })}

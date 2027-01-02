@@ -1,0 +1,10 @@
+{
+  "src/areas/talk/TalkButton.tsx#TalkButton/Button.onClick[0]": [
+    { "pc": "girni", "id": "talk.open", "args": { "name": "Ajay", "rtc": true } },
+    { "pc": "girni", "id": "talk.open", "args": { "rtc": true } },
+    null
+  ],
+  "src/areas/talk/line/line.ts#top/socket.on:close[0]": [
+    { "pc": "girni", "id": "talk.open", "args": { "name": "Ajay", "rtc": true, "again": true } }
+  ]
+}

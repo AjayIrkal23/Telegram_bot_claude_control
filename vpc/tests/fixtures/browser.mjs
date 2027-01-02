@@ -48,16 +48,31 @@ const aes = async (ikm, sid, info, use) =>
   subtle.deriveKey({ name: "HKDF", hash: "SHA-256", salt: raw(sid), info: utf8.encode(info) }, ikm,
     { name: "AES-GCM", length: 256 }, false, [use]);
 
-async function seal({ root_pub, sid, host, plain }) {
+async function exchange(root_pub) {
   const eph = await subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, false, ["deriveBits"]);
   const root = await subtle.importKey("raw", raw(root_pub), { name: "ECDH", namedCurve: "P-256" }, false, []);
   const bits = await subtle.deriveBits({ name: "ECDH", public: root }, eph.privateKey, 256);
   const ikm = await subtle.importKey("raw", bits, "HKDF", false, ["deriveKey"]);
+  return { ikm, epk: b64u(await subtle.exportKey("raw", eph.publicKey)) };
+}
+
+async function seal({ root_pub, sid, host, plain }) {
+  const { ikm, epk } = await exchange(root_pub);
   const iv = random(12);
   const ct = await subtle.encrypt({ name: "AES-GCM", iv, additionalData: lp("vpc1 seal", host) },
     await aes(ikm, sid, "vpc1 seal", "encrypt"), utf8.encode(JSON.stringify(plain)));
-  const epk = b64u(await subtle.exportKey("raw", eph.publicKey));
   seals.set(epk, { ikm, sid, host });
+  return { epk, iv: b64u(iv), ct: b64u(ct) };
+}
+
+// The name and password of a `login` (contracts 25.2): bound to the nonce of the socket and to this browser's key
+async function loginSeal({ name, root_pub, host, nonce, user, password }) {
+  const { ikm, epk } = await exchange(root_pub);
+  const how = { name: "HKDF", hash: "SHA-256", salt: raw(nonce), info: utf8.encode("vpc1 login") };
+  const made = await subtle.deriveKey(how, ikm, { name: "AES-GCM", length: 256 }, false, ["encrypt"]);
+  const iv = random(12);
+  const ct = await subtle.encrypt({ name: "AES-GCM", iv, additionalData: lp("vpc1 login", host, (await key(name)).pub) },
+    made, utf8.encode(JSON.stringify({ user, password })));
   return { epk, iv: b64u(iv), ct: b64u(ct) };
 }
 
@@ -123,6 +138,8 @@ const calls = {
     const number = new DataView(digest.buffer).getBigUint64(0) % 100000000n;
     return number.toString().padStart(8, "0").replace(/(\d{4})/, "$1 ");
   },
+  login_try: async ({ name, host, nonce }) => sign(name, lp("vpc1 login try", host, raw(nonce))),
+  login_seal: loginSeal,
   seal,
   open_reply: openReply,
   passkey_create: passkeyCreate,

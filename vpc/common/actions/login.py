@@ -17,4 +17,6 @@ ACTIONS = [
       _HOST | {"key": "str(88)", "on": "bool"}, _WORDS, ask="hold",
       before="Let browsers that signed in at {host} look at {pc}? To control it they still need the PIN of {pc}."),
     a("vpc.login.show", "R/R", "Show another PC after the web login", "app", _HOST | {"root_pub": "str(88)?"}, _WORDS),
+    a("vpc.login.allow", "U/R", "Let a new browser try the password", "app", words=_WORDS, ask="tap",
+      before="Let new browsers try the password of {pc} for 10 minutes?", after="For 10 minutes."),
 ]

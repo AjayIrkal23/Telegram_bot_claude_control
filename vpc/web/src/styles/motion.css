@@ -54,6 +54,7 @@
 :root[data-slow] *::before,
 :root[data-slow] *::after {
   animation-duration: 1ms !important;
+  animation-iteration-count: 1 !important;      /* else a ring turns a thousand times a second */
   transition-duration: 1ms !important;
   backdrop-filter: none !important;
 }

@@ -12,7 +12,7 @@ function looksLikeOne(run: string): boolean {
 }
 
 export function holdsSecret(text: string): boolean {
-  if (/-----BEGIN[^]{0,46}?KEY/.test(text) || BOT.test(text)) return true;
+  if (/-----BEGIN[^]{0,47}?KEY/.test(text) || BOT.test(text)) return true;          // within 60 signs, as `mask.holds_secret` reads
   for (const [run] of text.matchAll(/[A-Za-z0-9_.-]{20,}/g)) if (looksLikeOne(run)) return true;
   return false;
 }

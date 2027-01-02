@@ -1,6 +1,6 @@
 """The actions of contracts 10.3, one module per area; each holds ACTIONS, a list of the entries of 10.1.
 
-`before` and `after` are a text, or {pc name: text, "*": any other PC}. Every entry has every key, so that no user
+`before` and `after` are a text, or {"shared": text for a PC that others use, "*": any other PC}. Every entry has every key, so that no user
 of the registry needs a default; only `level_shared` is there just where a shared PC has another level."""
 
 

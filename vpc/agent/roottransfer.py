@@ -9,7 +9,8 @@ ANSWER = 120                            # seconds for vpc-root to finish a file
 
 
 async def receive(root, token) -> tuple:
-    """A download -> (size or None, writer). The connection to vpc-root is already open when this returns."""
+    """A download -> (size or None, writer, connection). The connection to vpc-root is already open when this returns;
+    the writer closes it, and whoever never calls the writer does."""
     data, reader, stream = await root.open("stream", sid=token.ctx.sid, token=token.root)
     size = data.get("size")
 
@@ -22,7 +23,7 @@ async def receive(root, token) -> tuple:
                     await write(piece)
         finally:
             stream.close()
-    return size, writer
+    return size, writer, stream
 
 
 async def _unpack(reader: asyncio.StreamReader, write) -> None:
@@ -37,9 +38,21 @@ async def _unpack(reader: asyncio.StreamReader, write) -> None:
         raise VpcError("failed", "The download was cut.") from None
 
 
-async def send_on(root, token, offset: int, pieces) -> dict:
-    """An upload -> what vpc-root says at the end: {"saved"}, {"offset"} or its error."""
-    data, reader, stream = await root.open("stream", sid=token.ctx.sid, token=token.root)
+async def drop(app, sid: str | None, about: dict | None) -> None:
+    """He stopped an upload as root: only vpc-root can delete its part. One that it keeps goes after a day."""
+    if about:
+        try:
+            await app.root.call("upload_drop", sid=sid, about=about)
+        except VpcError as error:
+            app.log.warning("a part of an upload as root stays (%s)", error.code)
+
+
+async def send_on(root, token, offset: int, pieces, sum: str | None = None) -> dict:
+    """An upload -> what vpc-root says at the end: {"saved"}, {"offset"} or its error. `sum`: it compares what lies on
+    its disk with it before the file gets its name."""
+    more = {"sum": sum} if sum else {}
+    data, reader, stream = await root.open("stream", sid=token.ctx.sid, token=token.root, **more)
+    end = None
     try:
         if data.get("offset") != offset:
             return {"offset": data.get("offset")}
@@ -63,4 +76,6 @@ async def send_on(root, token, offset: int, pieces) -> dict:
             raise VpcError(str(answer.get("code") or "failed"), str(answer.get("msg") or ""), answer.get("extra"))
         return answer["data"]
     finally:
+        if end:
+            end.cancel()
         stream.close()

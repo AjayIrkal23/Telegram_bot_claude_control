@@ -6,15 +6,15 @@ import inspect
 import pytest
 
 from vpc.common import registry
-from vpc.common.actions import core, push
+from vpc.common.actions import core, pcs, push
 from vpc.tests.fixtures.rootlab import browser, lab, refused, scenario, telegram  # noqa: F401
 
 AREAS = {
     name: importlib.import_module(f"vpc.root.areas.{name}")
-    for name in ("system", "network", "files", "terminal", "devices", "desktop")
+    for name in ("system", "network", "files", "terminal", "devices", "desktop", "login")
 }
-# built elsewhere: the core's own, notifications, files in the chat
-ELSEWHERE = {entry["id"] for module in (core, push) for entry in module.ACTIONS} | {
+# built elsewhere: the core's own, notifications, his other PCs (areas/pcs.py, contracts 27.6), files in the chat
+ELSEWHERE = {entry["id"] for module in (core, pcs, push) for entry in module.ACTIONS} | {
     "vpc.chat.files",
     "vpc.chat.close",
 }
@@ -33,6 +33,7 @@ rfiles.list rfiles.stat rfiles.read rfiles.write rfiles.mkdir rfiles.rename rfil
 rfiles.chmod rfiles.chown rfiles.search rfiles.du rfiles.upload rfiles.download
 term.root.new term.root.attach term.root.history term.root.paste term.root.rename term.root.close
 drive.unlock apps.snap_connect
+vpc.login.get vpc.login.set vpc.login.off vpc.login.control vpc.login.trust vpc.login.show vpc.login.allow
 """.split()
 
 

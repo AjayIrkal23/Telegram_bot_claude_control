@@ -1,6 +1,6 @@
 """An open page follows the PC without asking again and again: one listener for all viewers, a message only when
 something of the page moved, a burst is not a flood, and the listener comes back after it or a watched service was
-restarted. The real helpers on a private bus and a private keyfile."""
+restarted. The real helpers on a private bus with a dconf of its own."""
 import asyncio
 import contextlib
 import json
@@ -26,6 +26,7 @@ WATCH = HERE.parent / "agent" / "helpers" / "watch.py"
 @pytest.fixture
 def bus(tmp_path):
     with Bus(tmp_path) as made:
+        made.dconf()
         yield made
 
 
@@ -101,6 +102,34 @@ def test_the_listener_comes_back_and_reads_what_it_missed(desk):
         await write(desk, MOUSE, "natural-scroll", False)           # and it follows again
         assert (await page.event())["settings_rev"] != second["settings_rev"]
         await page.close()
+    asyncio.run(go())
+
+
+def test_a_watcher_that_talks_nonsense_is_ended_before_the_next_starts(desk, monkeypatch, tmp_path):
+    junk = tmp_path / "junk.py"
+    junk.write_text("import time\nprint('junk', flush=True)\ntime.sleep(60)\n")
+    started, real = [], follow.programs.start
+
+    async def recording(argv, env=None, **pipes):
+        started.append(await real(argv, env, **pipes))
+        return started[-1]
+    monkeypatch.setattr(follow.programs, "start", recording)
+    monkeypatch.setattr(follow, "HELPER", junk)
+    monkeypatch.setattr(follow, "ACK", 0.2)
+
+    async def go():
+        listener = follow.of(desk.ctx.app)
+        await listener.join(follow.Viewer())
+        for _ in range(100):
+            if len(started) > 1:
+                break
+            await asyncio.sleep(0.05)
+        try:
+            assert len(started) > 1 and started[0].returncode is not None, "the old one still runs"
+        finally:
+            listener.end()
+            for proc in started:
+                await follow.programs.end(proc)
     asyncio.run(go())
 
 

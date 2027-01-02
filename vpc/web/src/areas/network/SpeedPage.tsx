@@ -1,7 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { Button, ErrorState, formatWhen, Loading, Row, Screen, Section, Spark, useAct, usePc, usePcs, useTopic } from '../../core/index.ts';
-import { Strip, useHas, useNet, useQuery } from './common.tsx';
+import { Button, formatWhen, Row, Screen, Section, Spark, useAct, useLinkState, usePc, usePcs, useTopic } from '../../core/index.ts';
+import { Silent } from '../overview/Silent.tsx';
+import { Unread } from '../overview/Unread.tsx';
+import { useAsked } from '../overview/useAsked.ts';
+import { Failed, Strip, useHas, useNet, useQuery } from './common.tsx';
 import css from './net.module.css';
+import speed from './speed.module.css';
 import type { Result, SpeedState } from './types.ts';
 import { amount, main, mbit, shared } from './words.ts';
 
@@ -31,10 +35,10 @@ function useTrace(state: SpeedState | null): number[] {
   return moving ? seen.current.values : [];
 }
 
-/** Both PCs share one line: while the other one tests, this one does not. */
+/** Both PCs share one line: while the other one tests, this one does not. What a lost PC said last holds nothing up. */
 function Other({ name, onBusy }: { name: string; onBusy: (name: string, busy: boolean) => void }) {
-  const { data } = useTopic<SpeedState>('speed', {}, { pc: name });
-  const busy = running(data);
+  const { data, stale } = useTopic<SpeedState>('speed', {}, { pc: name });
+  const busy = !stale && running(data);
   useEffect(() => { onBusy(name, busy); }, [name, busy]);
   return null;
 }
@@ -45,37 +49,44 @@ export function SpeedPage() {
   const pc = usePc();
   const others = usePcs().filter((one) => one.name !== pc.name);
   const [busy, setBusy] = useState<Record<string, boolean>>({});
-  const { data: state, error } = useTopic<SpeedState>('speed');
+  const { data: state, error, stale, again } = useAsked<SpeedState>('speed');
+  const gone = useLinkState().state === 'offline';
   const trace = useTrace(state);
   const history = useQuery<{ rows: Result[] }>('speed.history');
-  useEffect(() => { if (state?.phase === 'done') history.reload(); }, [state?.phase]);
+  useEffect(() => { if (state?.phase === 'done') void history.reload(); }, [state?.phase]);
   const last = history.data?.rows[0];
   const testing = others.find((one) => busy[one.name])?.name;
-  const mine = running(state);
+  const mine = !stale && running(state);
   const estimate = last ? Math.round((last.bytes_down + last.bytes_up) / 1e6) : null;
-  const result = state?.phase === 'done' ? state.result : last;
+  const result = (state?.phase === 'done' ? state.result : null) ?? last;
+  // By its time and not by its place: a test that has just ended may not be in the list yet, or never, when the disk is full.
+  const earlier = history.data?.rows.filter((one) => one.time !== result?.time) ?? [];
   return (
     <Screen title="Speed test">
       {others.map((one) => <Other key={one.name} name={one.name} onBusy={(name, on) => setBusy((old) => ({ ...old, [name]: on }))} />)}
+      {state && <Silent />}
       <Strip />
-      {!mine && <Busy />}
-      {!state && (error ? <ErrorState error={error} /> : <Loading />)}
-      {state && has('speed.run') && (
+      {!mine && !stale && !gone && <Busy />}
+      {!state && <Unread error={error} again={again} />}
+      {state && <Failed error={error} again={again} stale={stale} />}
+      {state && has('speed.run') && !gone && (
         <Section note={testing ? `${testing} is testing the same line.` : estimate === null ? 'A test uses a few hundred MB.' : `A test uses about ${estimate} MB.`}>
-          <div className={css.gauge} aria-live="polite">
-            {mine && <p>{PHASE[state.phase]}</p>}
-            {mine && <p className={css.figure}>{state.phase === 'ping' ? '—' : `${state.mbps} Mbit/s`}</p>}
+          {/* Only the phase is read out: the figure changes several times a second. */}
+          <div className={speed.phase} aria-live="polite">{mine ? PHASE[state.phase] : ''}</div>
+          <div className={speed.gauge}>
+            {mine && <p className={speed.figure}>{state.phase === 'ping' ? '—' : `${state.mbps} Mbit/s`}</p>}
             {trace.length > 1 && <div className={css.spark}><Spark label={`${PHASE[state.phase]} speed so far`} values={trace} height={56} /></div>}
             {mine && state.bytes > 0 && <p className={css.note}>{amount(state.bytes)} used so far</p>}
-            <Button kind="primary" disabled={mine || Boolean(testing)} busy={mine} onClick={() => act('speed.run', {}, { vars: { mb: estimate === null ? 'a few hundred' : String(estimate) } })}>Run</Button>
+            <Button kind="primary" wide disabled={mine || Boolean(testing)} busy={mine} onClick={() => act('speed.run', {}, { vars: { mb: estimate === null ? 'a few hundred' : String(estimate) } })}>Run</Button>
           </div>
         </Section>
       )}
+      {state && <Failed error={history.error} again={history.reload} />}
       {result && <ResultCard result={result} />}
-      {history.data && history.data.rows.length > 1 && (
+      {earlier.length > 0 && (
         <div className={css.block}>
           <Section title="Earlier">
-            {history.data.rows.slice(1).map((r) => <Row key={r.time} title={`${r.down_mbps} down, ${r.up_mbps} up Mbit/s`} note={[formatWhen(r.time), r.link, shared(r) && 'the line was in use'].filter(Boolean).join(' · ')} />)}
+            {earlier.map((r) => <Row key={r.time} title={`${r.down_mbps} down, ${r.up_mbps} up Mbit/s`} note={[formatWhen(r.time), r.link, shared(r) && 'the line was in use'].filter(Boolean).join(' · ')} />)}
           </Section>
         </div>
       )}
@@ -92,8 +103,8 @@ function ResultCard({ result }: { result: Result }) {
     <div className={css.block}>
       {taken && <p className={css.warn}>Something else on {pc.name} used the line during this test ({taken}). The line can do more than shown.</p>}
       <Section title={`Result of ${formatWhen(result.time)}`} note={`Measured at ${pc.name}. Other devices on the same line take their share too.`}>
-        <Row title="Download" value={`${result.down_mbps} Mbit/s`} />
-        <Row title="Upload" value={`${result.up_mbps} Mbit/s`} />
+        <Row title="Download" value={<span className={speed.strong}>{`${result.down_mbps} Mbit/s`}</span>} />
+        <Row title="Upload" value={<span className={speed.strong}>{`${result.up_mbps} Mbit/s`}</span>} />
         <Row title="Delay" value={ms(result.idle_ms)} note={`jitter ${result.jitter_ms} ms, ${result.loss_pct === null ? 'loss not measured' : `${result.loss_pct} % lost`}`} />
         <Row title="Delay while loaded" value={ms(result.loaded_down_ms)} note={`download ${ms(result.loaded_down_ms)}, upload ${ms(result.loaded_up_ms)}`} />
         <Row title="Link" note={result.link ?? 'not known'} />

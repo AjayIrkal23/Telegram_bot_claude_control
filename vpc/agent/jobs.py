@@ -2,6 +2,7 @@
 known here, so that one list shows both."""
 import asyncio
 import logging
+import math
 import secrets
 from collections.abc import Callable
 
@@ -28,7 +29,7 @@ class Job(dict):
     def update(self, progress: float | None = None, line: str | None = None, rows: list | None = None) -> None:
         if self["state"] != "running" or self.full:
             return
-        if progress is not None:
+        if progress is not None and math.isfinite(progress):    # no browser can read NaN, so no login would end
             self["progress"] = min(max(float(progress), 0.0), 1.0)
         if line is not None:
             self["line"] = str(line)[:500]

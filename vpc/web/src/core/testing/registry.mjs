@@ -11,7 +11,7 @@ import json, sys
 sys.path.insert(0, ${JSON.stringify(dirname(vpc))})
 from vpc.common import registry
 pcs = json.load(open(${JSON.stringify(resolve(vpc, 'pcs.json'))}))
-print(json.dumps({"topics": registry.TOPICS, "pcs": [{k: v for k, v in pc.items() if k != "wake"} for pc in pcs],
+print(json.dumps({"topics": registry.TOPICS, "pages": registry.PAGES, "desktop": registry.DESKTOP_PAGES, "pcs": [{k: v for k, v in pc.items() if k != "wake"} for pc in pcs],
                   "actions": {pc["name"]: registry.for_pc(pc["name"], pc["shared"]) for pc in pcs}}))
 `;
 

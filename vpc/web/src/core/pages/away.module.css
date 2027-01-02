@@ -11,11 +11,17 @@
   text-wrap: pretty;
 }
 
+/* Without a heading it stands under the place of the PC. A locked PC says nothing, and its button keeps the line of the other PC's. */
+.state > p:first-child:not(:empty) {
+  margin-top: var(--space-8);
+}
+
+/* `--state-room`: Home makes them as wide as the picture above them. */
 .buttons {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(7.5rem, 100%), 1fr));
   gap: var(--space-8);
-  max-width: 26rem;
+  max-width: var(--state-room, 26rem);
   padding-top: var(--space-12);
 }
 
@@ -23,7 +29,9 @@
   display: none;
 }
 
+/* As wide as the buttons above it. */
 .last {
+  max-width: 26rem;
   margin-top: var(--between);
   color: var(--hint);
 }

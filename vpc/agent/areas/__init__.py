@@ -6,6 +6,7 @@ import logging
 import pkgutil
 
 from ..context import Stream, Topic
+from ..outbox import dump
 
 log = logging.getLogger("vpc.agent")
 WAIT = 10                               # seconds for an area to set itself up or to end
@@ -19,6 +20,7 @@ class Areas:
         self.handlers: dict = {}
         self.topics: dict = {}
         self.sockets: dict = {}
+        self._caps: dict[str, dict] = {}
         for name, module in self.modules.items():
             for table, attribute, fits in ((self.handlers, "HANDLERS", callable), (self.sockets, "SOCKETS", callable),
                                            (self.topics, "TOPICS", lambda t: isinstance(t, (Topic, Stream)))):
@@ -59,10 +61,16 @@ class Areas:
         await self._each("teardown", app, WAIT)
 
     async def caps(self, ctx) -> dict:
-        merged: dict = {}
+        """An area that does not answer this time keeps what it said last: a PC that is busy has not lost its Wi-Fi."""
         for name, caps in (await self._each("caps", ctx, CAPS_WAIT)).items():
+            if caps is None:
+                continue
+            try:
+                dump(caps)                      # goes out with every login: one NaN in it would keep every device out
+            except (TypeError, ValueError):
+                caps = None
             if isinstance(caps, dict):
-                merged.update(caps)
-            elif caps is not None:
-                log.error("area %s: caps is no dict", name)
-        return merged
+                self._caps[name] = caps
+            else:
+                log.error("area %s: caps is no dict that can be sent", name)
+        return {key: value for name in self.modules for key, value in self._caps.get(name, {}).items()}

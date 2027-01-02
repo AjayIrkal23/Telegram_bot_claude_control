@@ -45,17 +45,6 @@
   color: var(--text);
 }
 
-/* As root */
-.tabs button[data-root]::after {
-  position: absolute;
-  right: var(--space-8);
-  bottom: 0;
-  left: var(--space-8);
-  height: var(--space-4);
-  background: repeating-linear-gradient(-45deg, var(--danger) 0 4px, transparent 4px 8px);
-  content: '';
-}
-
 @media (hover: hover) {
   .tabs button:hover {
     background: var(--soft);
@@ -79,6 +68,11 @@
 .mark {
   color: var(--danger);
   font-size: var(--size-note);
+}
+
+/* On the ground of the tab that is open, --danger alone has 4.4:1. */
+.tabs button[aria-selected='true'] .mark {
+  color: color-mix(in srgb, var(--danger) 88%, var(--text));
 }
 
 .dot {
@@ -153,30 +147,42 @@
   min-height: 0;
 }
 
+/* A line of one pixel with a grip. It takes hold in 24, partly over each neighbour: below, not so far that it lies over the words of a bar.
+   Above what stands over a picture (ended, locked, connecting), else half of it cannot be taken hold of; under the bars. */
 .edge {
   position: relative;
-  z-index: 1;
+  z-index: 2;
   flex: none;
+  background: linear-gradient(var(--sep), var(--sep)) center / var(--thick-x) var(--thick-y) no-repeat;
   touch-action: none;
 }
 
 .edge[data-way='beside'] {
-  width: var(--space-8);
+  --thick-x: 1px;
+  --thick-y: 100%;
+
+  width: var(--space-24);
+  margin: 0 calc((1px - var(--space-24)) / 2);
   cursor: ew-resize;
 }
 
 .edge[data-way='below'] {
-  height: var(--space-8);
+  --thick-x: 100%;
+  --thick-y: 1px;
+
+  height: var(--space-24);
+  margin: calc(-1 * var(--space-6)) 0;
   cursor: ns-resize;
 }
 
 .edge::before {
   position: absolute;
-  inset: 0;
-  margin: auto;
+  top: 50%;
+  left: 50%;
   border-radius: var(--pill);
   background: var(--hint);
   content: '';
+  translate: -50% -50%;
 }
 
 .edge[data-way='beside']::before {
@@ -190,8 +196,30 @@
 }
 
 .edge:hover::before,
+.edge:focus-visible::before,
+.edge:active::before {
+  background: var(--text);
+}
+
+.edge[data-way='beside']:active,
+.edge[data-way='beside']:focus-visible {
+  --thick-x: 2px;
+}
+
+.edge[data-way='below']:active,
+.edge[data-way='below']:focus-visible {
+  --thick-y: 2px;
+}
+
+/* The edge reaches over both neighbours: its frame goes round the grip, not over their buttons. Transparent, not none: forced
+   colours still draw it. */
+.edge:focus-visible {
+  outline-color: transparent;
+}
+
 .edge:focus-visible::before {
-  background: var(--line);
+  outline: 2px solid var(--line);
+  outline-offset: 2px;
 }
 
 .chooser {
@@ -214,4 +242,8 @@
 .choose > button {
   flex: none;
   margin-left: auto;
+}
+
+.chooser > button {
+  margin-top: var(--space-12);
 }

@@ -1,17 +1,13 @@
 """Folder listing/validation + real tmux session lifecycle (a fake command stands in for claude). conftest.py gives every
-test a tmux server of its own."""
+test a tmux server of its own. What claude shows and asks: test_claude_code.py; what goes wrong: test_trouble.py."""
 import asyncio
-import json
 import os
 import shutil
 import subprocess
-import threading
 from pathlib import Path
 
 import pytest
 
-import agent
-import history
 import sessions
 from projects import list_projects, resolve_project
 
@@ -67,14 +63,16 @@ def test_double_tap_and_name_clash(tmp_path: Path):
 
 
 def test_nasty_folder_names(tmp_path: Path):
-    """tmux runs #(…) in a -c path and splits args ending in ';': neither may happen."""
-    for name in ("a#(touch PWNED)b", "ends;", "tab\there", "$(touch PWNED2) 'q'"):
+    """tmux runs #(…) in a -c path, splits args ending in ';' and goes to the home folder for a style (#[…]): none of it may happen."""
+    for name in ("a#(touch PWNED)b", "ends;", "tab\there", "$(touch PWNED2) 'q'", "#[x]", "a ##[x", "#{x}", "a=b"):
         folder = tmp_path / name
         folder.mkdir()
 
         async def run():
             s = await sessions.start(folder, URL_CMD)
             assert await sessions.wait_for_url(s.name, 10)
+            _, pid = await sessions._tmux("display-message", "-p", "-t", f"={s.name}:", "#{pane_pid}")
+            assert os.readlink(f"/proc/{pid.strip()}/cwd") == str(folder)
             assert (await sessions.find(folder)).name == s.name
             await sessions.stop(s.name)
 
@@ -234,209 +232,6 @@ def test_wait_for_url_stops_when_claude_exits(tmp_path: Path):
     asyncio.run(run())
 
 
-TRUST_PROMPT_CMD = ["sh", "-c", "printf 'Trust %s? [y/N] ' \"$PWD\"; read a; [ \"$a\" = y ] || exit 1; "
-                                 "echo 'Continue at https://claude.ai/code?environment=env_T'; sleep 60"]
-
-
-def test_wait_for_url_answers_remote_control_trust_prompt(tmp_path: Path):
-    """claude ≥2.1.294 remote-control asks `Trust <dir>? [y/N]` in an untrusted folder instead of
-    exiting: tapping the folder is the consent, so answer y instead of hanging 30 s at the prompt."""
-    async def run():
-        s = await sessions.start(tmp_path, TRUST_PROMPT_CMD)
-        assert await sessions.wait_for_url(s.name, 10) == "https://claude.ai/code?environment=env_T"
-
-    asyncio.run(run())
-
-
-# claude 2.1.339's two pickers for a chat started under another login, as the bot's journal captured them
-# (cursor starts on Exit, then on Go Back; arrows stop at the ends, they do not wrap)
-OWNER_DIALOG_TUI = ["bash", "-c", r"""
-s=1; i=0
-draw() { clear; echo '❯ Stop this here'; echo '▔▔▔▔▔▔▔▔'
-  if [ $s = 1 ]; then echo '  This session belongs to another account'; echo '  Started as    another account'
-    echo '  Logged in as  me@x.com'; o=('Exit Claude Code' 'Change login' 'Copy to me@x.com and continue')
-  else echo '  Copy this session to me@x.com?'
-    echo '  Continuing this conversation in a new account shares its history, including the files that Claude read, with that account.'
-    o=('Continue' 'Go Back'); fi
-  for k in "${!o[@]}"; do p=' '; [ $k = $i ] && p='❯'; echo "  $p ${o[$k]}    "; done
-  [ $s = 1 ] && echo '  Enter to confirm · Esc to exit' || echo '  Enter to confirm · Esc to cancel'; }
-draw
-while IFS= read -rsn1 c; do
-  if [ "$c" = $'\e' ]; then read -rsn2 r
-    [ "$r" = '[A' ] && [ $i -gt 0 ] && i=$((i - 1)); [ "$r" = '[B' ] && [ $i -lt $((${#o[@]} - 1)) ] && i=$((i + 1))
-  elif [ -z "$c" ]; then
-    if [ $s = 1 ]; then [ $i = 2 ] || exit 1; s=2; i=1
-    elif [ $i = 0 ]; then echo '/remote-control is active · https://claude.ai/code/session_COPY'; sleep 60
-    else s=1; i=0; fi
-  fi; draw
-done"""]
-
-
-def test_wait_for_url_copies_a_chat_from_another_account(tmp_path: Path):
-    """A chat started under another login asks which account to use, then to confirm the copy: the bot
-    picks "Copy to <current login> and continue", then Continue (never Exit, Change login or Go Back)."""
-    async def run():
-        s = await sessions.start(tmp_path, OWNER_DIALOG_TUI, interactive=True)
-        assert await sessions.wait_for_url(s.name, 10, sessions.RC_URL_RE) == "https://claude.ai/code/session_COPY"
-
-    asyncio.run(run())
-
-
-def test_wait_for_url_turns_remote_control_on_in_the_copy(tmp_path: Path):
-    """claude 2.1.356: small letters in the footer, and the copy opens without Remote Control."""
-    script = OWNER_DIALOG_TUI[2].replace("Enter to confirm", "enter to confirm").replace(
-        "echo '/remote-control is active · https://claude.ai/code/session_COPY'; sleep 60",
-        "clear; echo 'Copied to me@x.com.'; echo '❯ '; echo '  bypass permissions on'; read -r a; "
-        "[ \"$a\" = /remote-control ] && ANSWER; sleep 60")  # with a name behind it claude sends the name as a message
-    line = "echo '/remote-control is active · https://claude.ai/code/session_ON'"
-    window = ("{ echo '  This session is available in the Claude mobile app and at https://claude.ai/code/session_ON.'; "
-              "echo '  ❯ Continue'; echo '  enter to select · esc to close'; read -rsn1 c; [ \"$c\" = $'\\e' ] && echo closed; }")
-
-    async def run(folder: Path, answer: str):
-        folder.mkdir()
-        s = await sessions.start(folder, ["bash", "-c", script.replace("ANSWER", answer)], interactive=True)
-        assert await sessions.wait_for_url(s.name, 20, sessions.RC_URL_RE) == "https://claude.ai/code/session_ON"
-        await asyncio.sleep(0.5)
-        return await sessions.output(s.name)
-
-    async def both():
-        out = await asyncio.gather(run(tmp_path / "line", line), run(tmp_path / "window", window))
-        assert "closed" in out[1]  # the window is shut, so that his next message reaches the chat
-
-    asyncio.run(both())
-
-
-def test_picker_key_on_the_real_screens():
-    confirm = ["▔▔▔▔", "  Copy this session to a@b.com?", ("  Continuing this conversation in a new account "
-               "shares its history, including the files that Claude read, with that account."),
-               "    Continue    ", "  ❯ Go Back                                   ", "  Enter to confirm · Esc to cancel"]
-    assert sessions.picker_key(confirm) == "Up"
-    assert sessions.picker_key(confirm[:3] + ["  ❯ Continue", "    Go Back"] + confirm[-1:]) == "Enter"
-    owner = ["❯ Stop this here", "  This session belongs to another account", "  Started as    another account",
-             "  Logged in as  a@b.com", "  ❯ Exit Claude Code", "    Change login",
-             "    Copy to a@b.com and continue", "  Enter to confirm · Esc to exit"]
-    assert sessions.picker_key(owner) == "Down"
-    assert sessions.picker_key(owner + ["❯ "]) is None              # footer not last: a redrawn chat, hands off
-    assert sessions.picker_key(owner[:4] + ["  ❯ Exit", "    Change login"] + owner[-1:]) is None  # no copy option
-    # 2.1.356 writes the footer in small letters and has a fourth option (23 December 2026)
-    newer = owner[:-1] + ["    Continue, and don't ask again for a@b.com → c@d.com", "  enter to confirm · esc to exit"]
-    assert sessions.picker_key(newer) == "Down"
-    assert sessions.picker_key(confirm[:-1] + ["  enter to confirm · esc to cancel"]) == "Up"
-
-
-def test_wait_for_url_never_types_into_a_redrawn_chat(tmp_path: Path):
-    """A resumed chat may quote the trust prompt in its history: only a prompt on the last line is answered."""
-    tui = ["sh", "-c", "echo 'Trust /x? [y/N]'; echo '> '; read a; echo got:$a; sleep 60"]
-
-    async def run():
-        s = await sessions.start(tmp_path, tui, interactive=True)
-        assert await sessions.wait_for_url(s.name, 2, sessions.RC_URL_RE) is None
-        assert "got:" not in await sessions.output(s.name)
-
-    asyncio.run(run())
-
-
-def test_trust_keeps_rest_of_config(tmp_path: Path):
-    cfg = tmp_path / ".claude.json"
-    cfg.write_text(json.dumps({"x": 1, "projects": {"/a": {"allowedTools": ["y"]}}}))
-    cfg.chmod(0o600)
-    sessions.trust(Path("/a"), cfg)
-    sessions.trust(Path("/b"), cfg)
-    data = json.loads(cfg.read_text())
-    assert data["x"] == 1 and data["projects"]["/a"] == {"allowedTools": ["y"], "hasTrustDialogAccepted": True}
-    assert data["projects"]["/b"] == {"hasTrustDialogAccepted": True}
-    assert cfg.stat().st_mode & 0o777 == 0o600
-    before = cfg.stat().st_mtime_ns
-    sessions.trust(Path("/a"), cfg)                  # already trusted: file not rewritten
-    assert cfg.stat().st_mtime_ns == before
-
-
-def test_trust_concurrent_taps(tmp_path: Path):
-    """Two folders tapped at once (bot threads, same pid) must both end up trusted."""
-    cfg = tmp_path / ".claude.json"
-    cfg.write_text(json.dumps({"big": "x" * 2_000_000}))
-    errors = []
-
-    def go(p):
-        try:
-            sessions.trust(Path(p), cfg)
-        except Exception as e:  # noqa: BLE001 — collected and asserted below
-            errors.append(e)
-
-    threads = [threading.Thread(target=go, args=(f"/p{i}",)) for i in range(4)]
-    [t.start() for t in threads]
-    [t.join() for t in threads]
-    assert errors == []
-    assert not list(tmp_path.glob("*.tmp"))
-
-
-def test_trust_missing_or_broken_config(tmp_path: Path):
-    cfg = tmp_path / ".claude.json"
-    sessions.trust(Path("/a"), cfg)                  # no config yet: created, private
-    assert json.loads(cfg.read_text())["projects"]["/a"]["hasTrustDialogAccepted"] is True
-    assert cfg.stat().st_mode & 0o777 == 0o600
-    cfg.write_text("{ not json")                     # never overwrite a file we can't parse
-    with pytest.raises(RuntimeError):
-        sessions.trust(Path("/b"), cfg, retries=2)
-    assert cfg.read_text() == "{ not json"
-
-
-# --- resume: past chats ---
-
-def write_chat(projects: Path, folder: Path, sid: str, entries: list[dict], mtime: float) -> None:
-    d = history.project_dir(folder, projects)
-    d.mkdir(parents=True, exist_ok=True)
-    f = d / f"{sid}.jsonl"
-    f.write_text("".join(json.dumps(e, separators=(",", ":")) + "\n" for e in entries))  # compact, like claude
-    os.utime(f, (mtime, mtime))
-
-
-def prompt(folder: Path, content, **kw) -> dict:
-    return {"type": "user", "cwd": str(folder), "message": {"role": "user", "content": content}, **kw}
-
-
-def test_list_chats_titles_order_and_filters(tmp_path: Path):
-    projects, folder = tmp_path / "projects", Path("/work/my proj")
-    write_chat(projects, folder, "old", [prompt(folder, "fix   the\nbug")], 100)
-    write_chat(projects, folder, "titled", [
-        prompt(folder, "<command-name>/model</command-name>"),                    # command wrapper: skipped
-        prompt(folder, [{"type": "text", "text": "first real prompt"}]),
-        {"type": "ai-title", "aiTitle": "AI title"},
-        {"type": "custom-title", "customTitle": "old name"},
-        {"type": "custom-title", "customTitle": "My rename"},                       # latest rename wins
-    ], 300)
-    write_chat(projects, folder, "ai", [prompt(folder, "hello"), {"type": "ai-title", "aiTitle": "AI title"}], 200)
-    write_chat(projects, folder, "stub", [{"type": "ai-title", "aiTitle": "no prompt"}], 400)   # nothing typed
-    write_chat(projects, folder, "meta", [prompt(folder, "hidden", isMeta=True)], 500)
-    write_chat(projects, folder, "other", [prompt(Path("/work/my-proj"), "same dir name")], 600)  # encoding clash
-    (history.project_dir(folder, projects) / "broken.jsonl").write_text('{"type":"user","cwd":')
-    chats = history.list_chats(folder, projects=projects)
-    assert [(c.id, c.title) for c in chats] == [("titled", "My rename"), ("ai", "AI title"), ("old", "fix the bug")]
-    assert [c.id for c in history.list_chats(folder, limit=2, projects=projects)] == ["titled", "ai"]
-    assert history.list_chats(Path("/nowhere"), projects=projects) == []
-
-
-def test_resume_cmd_keeps_flags_drops_remote_control_subcommand(monkeypatch):
-    monkeypatch.setenv("CLAUDE_CMD", "claude remote-control --spawn same-dir --permission-mode bypassPermissions")
-    assert agent.resume_cmd("abc", "My Proj") == ["claude", "--permission-mode", "bypassPermissions",
-                                                  "--resume", "abc", "--remote-control=My Proj"]
-    monkeypatch.setenv("CLAUDE_CMD", "claude remote-control --spawn=worktree")
-    assert agent.resume_cmd("abc", "p") == ["claude", "--resume", "abc", "--remote-control=p"]
-
-
-def test_resumed_chat_link_ignores_links_in_redrawn_history(tmp_path: Path):
-    """claude --resume redraws the old chat first: a claude.ai/code link quoted in it is not the live one."""
-    tui = ["sh", "-c", "echo 'you: see https://claude.ai/code/session_OLD'; sleep 1; "
-                       "echo '/remote-control is active · Continue here, or at https://claude.ai/code/session_LIVE'; "
-                       "sleep 60"]
-
-    async def run():
-        s = await sessions.start(tmp_path, tui, interactive=True)
-        assert await sessions.wait_for_url(s.name, 10, sessions.RC_URL_RE) == "https://claude.ai/code/session_LIVE"
-
-    asyncio.run(run())
-
-
 def test_stop_interactive_needs_two_ctrl_c(tmp_path: Path, monkeypatch):
     """The claude TUI (resumed chats) only arms on the 1st Ctrl-C: stop() must send a 2nd,
     not sit out GRACE and SIGTERM it."""
@@ -452,89 +247,3 @@ def test_stop_interactive_needs_two_ctrl_c(tmp_path: Path, monkeypatch):
         assert await sessions.list_sessions() == []
 
     asyncio.run(run())
-
-
-# --- Claude login: `claude auth login` in its own tmux pane ---
-
-GOOD_CODE = "-good_code#state.0123456789"  # leading '-': must be typed as text, not read as a tmux flag
-
-FAKE_CLAUDE = f"""#!/bin/sh
-case "$1 $2" in
-  "auth login")
-    echo "browser=$BROWSER"
-    echo "If the browser didn't open, visit: https://claude.com/cai/oauth/authorize?code=true&login_hint=$4"
-    printf 'Paste code here if prompted > '
-    read code
-    [ "$code" = '{GOOD_CODE}' ] || {{ echo "OAuth error: invalid code"; exit 1; }}
-    echo "Login successful." ;;
-  "auth status") echo "Email: new@example.com" ;;
-esac
-"""
-
-
-def test_account_login_against_fake_claude(tmp_path: Path, monkeypatch):
-    """Real tmux + login shell: link out, code pasted at the prompt, exit status decides ok / failed."""
-    import account
-    fake = tmp_path / "claude"
-    fake.write_text(FAKE_CLAUDE)
-    fake.chmod(0o755)
-    monkeypatch.setattr(account, "CLAUDE", str(fake))
-
-    async def run():
-        assert await account.submit(GOOD_CODE) == "gone"                 # nothing started yet
-        url = await account.start("new+x@example.com")
-        assert url.startswith("https://claude.com/cai/oauth/authorize?") and "login_hint=new+x@example.com" in url
-        while "Paste code here" not in await sessions.output(account.NAME):  # he needs minutes for the page, a test does not
-            await asyncio.sleep(0.05)
-        assert await account.submit(GOOD_CODE) == "ok"
-        shown = await account.screen()
-        assert "Email: new@example.com" in shown and "browser=true" in shown and "oauth/authorize" not in shown
-        assert await sessions.list_sessions() == []                       # never listed as a project session
-        assert await account.start("new@example.com")                     # replaces the finished one
-        assert await account.submit("bad_code_0123456789abcdef") == "failed"
-        assert "invalid code" in await account.screen()
-
-    asyncio.run(run())
-
-
-@pytest.mark.parametrize("mark, replaced, result", [
-    ("own", False, "ok"),       # the usual login
-    ("own", True, "ok"),        # another login was begun since, and the code is one of that
-    ("other", False, "ok"),     # nobody has seen that claude's page gives the state back: a wrong guess must never lock him out
-    ("other", True, "gone"),    # a code of the login that was replaced would end the one that waits now
-])
-def test_only_a_code_of_a_replaced_login_is_not_typed(tmp_path: Path, monkeypatch, mark, replaced, result):
-    import account
-    fake = tmp_path / "claude"              # it takes a code with any state
-    fake.write_text(FAKE_CLAUDE.replace("login_hint=$4", "login_hint=$4&state=state.$4")
-                    .replace(f"""[ "$code" = '{GOOD_CODE}' ]""", 'case "$code" in -good_code#*) ;; *) false ;; esac'))
-    fake.chmod(0o755)
-    monkeypatch.setattr(account, "CLAUDE", str(fake))
-
-    async def begin(email: str) -> str:
-        url = await account.start(email)
-        while "Paste code here" not in await sessions.output(account.NAME):
-            await asyncio.sleep(0.05)
-        return account.state_of(url)
-
-    async def run():
-        seen = await begin("first@example.com")
-        waiting = await begin("second@example.com") if replaced else seen
-        assert seen == "state.first@example.com"
-        code = f"-good_code#{waiting if mark == 'own' else 'state.first@example.com' if replaced else 'something-else'}"
-        assert await account.submit(code, seen) == result
-        if result == "gone":
-            assert "good_code" not in await sessions.output(account.NAME)
-            assert await account.submit(f"-good_code#{waiting}", waiting) == "ok"            # it waits as before
-
-    asyncio.run(run())
-
-
-def test_when_a_login_counts_as_replaced():
-    from account import outdated
-    link = "https://claude.com/cai/oauth/authorize?code=true&code_challenge=x&state="
-    assert outdated("code#abc", "abc", f"visit: {link}xyz\nPaste code here") and outdated("code#abc", "abc", f"{link}abc\n{link}xyz")
-    for code, seen, shown in (("code#abc", None, f"{link}xyz"), ("code#abc", "", f"{link}xyz"),        # nobody knows what he had seen
-                              ("code", "abc", f"{link}xyz"), ("code#abc", "abc", "no link any more"), ("code#abc", "abc", link[:-7]),
-                              ("code#other", "abc", f"{link}ab"), ("code#other", "ab", f"{link}abc")):  # a link that a screen has cut off
-        assert not outdated(code, seen, shown), (code, seen, shown)

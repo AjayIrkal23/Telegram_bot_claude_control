@@ -8,8 +8,9 @@ import { PcPicture } from '../kit/PcPicture.tsx';
 import { Row } from '../kit/Rows.tsx';
 import { Sheet } from '../kit/Sheet.tsx';
 import { getAreas } from '../state/app.ts';
-import { useLinkState } from '../state/hooks.ts';
+import { useLinkState, useTopicState } from '../state/hooks.ts';
 import { go } from '../state/nav.ts';
+import { toast } from '../state/overlays.ts';
 import { tabsOf } from '../shell/tabs.tsx';
 import { serves } from '../system.ts';
 import type { Facts } from '../types/home.ts';
@@ -25,6 +26,9 @@ export function PcColumn({ link, facts, wide }: { link: Link; facts?: Facts; wid
   const { state } = useLinkState(pc.name);
   const [open] = tabsOf(pc, useLinkState(pc.name)).filter(({ id }) => id === 'screen');
   const there = state === 'ready' || state === 'connecting';
+  const { error } = useTopicState('live', undefined, { pc: pc.name });
+  // Else its column of figures would be dashes, or missing from the table, without a word.
+  const unread = state === 'ready' && error && error.code !== 'locked' && error.code !== 'offline';
   return (
     <PcScope pc={pc} className={css.pc}>
       {there && open
@@ -37,7 +41,9 @@ export function PcColumn({ link, facts, wide }: { link: Link; facts?: Facts; wid
         {there && <More pc={pc} />}
       </div>
       <Ways link={link} wide={wide} />
-      {wide && facts && state !== 'unpaired' && state !== 'locked' && <Figures pc={pc} facts={facts} />}
+      {/* Below the buttons, so the two PCs keep theirs on one line. */}
+      {unread && <State says="Its figures cannot be read just now." />}
+      {wide && facts && state !== 'unpaired' && state !== 'locked' && (facts.live || (state !== 'offline' && !unread)) && <Figures pc={pc} facts={facts} />}
     </PcScope>
   );
 }
@@ -72,17 +78,24 @@ function New({ link }: { link: Link }) {
     if (!refusal) void link.probe().then((found) => { if (mine) setAnswers(found); });
     return () => { mine = false; };
   }, [link, refusal]);
-  if (!refusal && answers === false) {
-    return <State says="Not set up yet, or off."><Button onClick={() => { setAnswers(null); void link.probe().then(setAnswers); }}>Look again</Button></State>;
-  }
+  const again = async () => {
+    setAnswers(null);
+    const found = await link.probe();
+    setAnswers(found);
+    if (!found) toast(`${link.pc.name} still does not answer.`, 'info', link.pc.name);
+  };
+  if (!refusal && answers === false) return <State says="Not set up yet, or off."><Button onClick={again}>Look again</Button></State>;
+  // The words of the login PC, "… gives no pass for that PC", mean nothing on the card of the other one.
+  const says = refusal?.code === 'not_shown' ? `${link.pc.name} does not show itself here yet. In the app inside Telegram: This app › Web login.`
+    : refusal ? refusal.msg || `${link.pc.name} does not know this device.` : 'Not connected yet.';
   return (
-    <State says={refusal ? refusal.msg || `${link.pc.name} does not know this device.` : 'Not connected yet.'}>
+    <State says={says}>
       <Button kind="primary" busy={!refusal && answers === null} onClick={() => go([link.pc.name, 'connect'])}>Connect {link.pc.name}</Button>
     </State>
   );
 }
 
-/** What he does with a PC as a whole. */
+/** What he does with a PC as a whole. A row that asks says what the question says: it names the PC. */
 function More({ pc }: { pc: Pc }) {
   const { name } = pc;
   const [more, setMore] = useState(false);
@@ -96,8 +109,8 @@ function More({ pc }: { pc: Pc }) {
       <Sheet open={more} onClose={() => setMore(false)} title={name} pc={name}>
         {claude && <Row title="Claude" onClick={then(() => go([name, 'settings', claude.id]))} />}
         {state.unlocked && <Row title={`Lock ${name}`} onClick={then(() => act('auth.lock'))} />}
-        {state.actions.has('power.reboot') && <Row title="Restart" onClick={then(() => act('power.reboot', { delay_min: 0 }))} />}
-        {state.actions.has('power.off') && <Row title="Switch off" danger onClick={then(() => act('power.off', { delay_min: 0 }))} />}
+        {state.actions.has('power.reboot') && <Row title={`Restart ${name}`} onClick={then(() => act('power.reboot', { delay_min: 0 }))} />}
+        {state.actions.has('power.off') && <Row title={`Switch ${name} off`} danger onClick={then(() => act('power.off', { delay_min: 0 }))} />}
       </Sheet>
     </>
   );

@@ -1,4 +1,4 @@
-import { tg, toast, url } from '../../core/index.ts';
+import { saveFile, toast, url } from '../../core/index.ts';
 import { many } from './lib/refs.ts';
 import { withoutLeaving } from './transfers/lib/leaving.ts';
 import { followRows } from './transfers/queue/rows.ts';
@@ -12,12 +12,7 @@ type From = { pc: string; root: boolean; act: (id: string, args: object) => Prom
  */
 export async function fetchFiles(refs: Ref[], { pc, root, act }: From): Promise<string | undefined> {
   const { url: path, name, id } = await act(root ? 'rfiles.download' : 'files.download', many(refs));
-  const address = url(pc, path);
-  if (tg?.initData && tg.isVersionAtLeast('8.0')) { tg.downloadFile({ url: address, file_name: name }); return id; }
-  const link = Object.assign(document.createElement('a'), { href: address, download: name, rel: 'noopener' });
-  document.body.append(link);
-  withoutLeaving(() => link.click());
-  link.remove();
+  saveFile(url(pc, path), name, withoutLeaving);
   return id;
 }
 

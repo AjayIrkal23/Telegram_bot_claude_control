@@ -32,6 +32,13 @@ export function withCommand(list: Command[], one: Command, before?: Command): Co
   return JSON.stringify(next).length > LONGEST ? 'Together the commands of one folder may have 4,000 characters. This one is too long.' : next;
 }
 
+/**
+ * Whether the program asks for a password: what he answers must not stand among the commands that he typed last. On a phone the question breaks over several
+ * rows, and that of git holds an address with a colon of its own.
+ */
+const SECRET = /(password|passwort|passphrase|passcode|\bpin\b|token|otp|verification code).*[:?]$/i;
+export const asksSecret = (screen: string): boolean => SECRET.test(screen.trimEnd().split('\n').slice(-3).join(''));
+
 /** The last ones that he typed in line mode. They are nowhere but here, and gone with the page. */
 const typed = new Map<string, string[]>();
 export const lastTyped = (pc: string): string[] => typed.get(pc) ?? [];

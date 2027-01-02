@@ -67,16 +67,33 @@ async def test_where_the_phone_was_yesterday_is_not_known(lab):
         assert "network" not in await question(it, phone.addr)
 
 
+@scenario
+async def test_only_his_phone_makes_a_network_known_not_his_computer(lab):
+    async with lab() as it:
+        await it.ready()
+        pc = it.phone("pc", tg=False, platform="browser")
+        pc.addr = "203.0.113.99:5000"
+        await pc.pair()
+        assert OTHER in await question(it, pc.addr)
+
+
 async def begin(it, addr: str) -> None:
     new = Asking(it)
     new.phone.addr = addr
     await new.begin()
 
 
-async def until_busy(it, addresses) -> int:
+async def ask(it, addr: str) -> None:
+    """One that shows its half: it keeps its place and counts for the day."""
+    new = Asking(it)
+    new.phone.addr = addr
+    await new.ask()
+
+
+async def until_busy(it, addresses, how=ask) -> int:
     for number, addr in enumerate(addresses):
         try:
-            await begin(it, addr)
+            await how(it, addr)
         except Exception as error:
             assert getattr(error, "code", "") == "busy", error
             return number
@@ -84,17 +101,18 @@ async def until_busy(it, addresses) -> int:
 
 
 @scenario
-async def test_strangers_leave_room_for_him(lab):
+async def test_strangers_leave_room_for_him(lab, monkeypatch):
     """From many addresses, until nobody else gets in: whoever comes from where he has logged in still does."""
+    monkeypatch.setattr(web, "UNANSWERED", 10**6)  # the pause after unanswered questions has its own tests
     async with lab() as it:
         phone = await it.ready()
         strangers = (f"198.51.100.{n}:7" for n in range(250))
         assert await until_busy(it, strangers) == 8  # of 10 at once
-        await begin(it, f"{phone.addr}:5000")
+        await ask(it, f"{phone.addr}:5000")
         await refused(begin(it, "192.0.2.1:7"), "busy")
         it.pass_time(web.LIFE + 1)
         assert await until_busy(it, strangers) == 6  # with those nine, 15 of 20 in ten minutes
-        await begin(it, f"{phone.addr}:5000")
+        await ask(it, f"{phone.addr}:5000")
         await refused(begin(it, "192.0.2.1:7"), "busy")
         asked = 16
         while asked < 75:  # of 100 a day
@@ -113,6 +131,13 @@ async def test_the_limits_hold_for_him_too(lab):
         assert await until_busy(it, [phone.addr] * 30) == web.AT_ONCE
         it.pass_time(web.LIFE + 1)
         assert await until_busy(it, [phone.addr] * 30) == web.IN_TEN_MINUTES - web.AT_ONCE
+
+
+@scenario
+async def test_one_that_never_shows_its_half_gives_way_but_counts_for_the_ten_minutes(lab):
+    async with lab() as it:
+        phone = await it.ready()
+        assert await until_busy(it, [phone.addr] * 30, begin) == web.IN_TEN_MINUTES
 
 
 @scenario
@@ -163,7 +188,7 @@ async def test_strangers_cannot_spend_the_tries_of_his_code(lab):
             stranger.addr = f"198.51.100.{number}:7"
             for left in (2, 1, 0):
                 error = await refused(stranger.pair(code=wrong), "refused")
-                assert error.extra =={"tries_left": left}
+                assert error.extra == {"tries_left": left}
             await refused(stranger.pair(code=code), "refused")  # even the right one: its three are gone
         his = it.phone("pc", tg=False, platform="browser")
         await refused(his.pair(code=wrong), "refused")

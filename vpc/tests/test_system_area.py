@@ -4,6 +4,7 @@ own: `env.run` only answers."""
 import asyncio
 import os
 import subprocess
+from types import SimpleNamespace
 
 import pytest
 from test_agent_core_world import World
@@ -11,7 +12,7 @@ from test_system_containers import LOG, WEB, Docker
 
 from vpc.agent import env
 from vpc.agent.areas import system
-from vpc.agent.system import containers, impact, pm2, updates
+from vpc.agent.system import containers, course, impact, pm2, updates
 
 DISPLAY = ("loginctl", "show-user")
 ANSWERS = {
@@ -66,7 +67,7 @@ def only_answers(tmp_path, monkeypatch):
     monkeypatch.setattr(env, "desktop_env", session_env)
     monkeypatch.setattr(pm2, "daemon_env", lambda: {"PATH": "/usr/bin"})
     monkeypatch.setattr(impact, "send", lambda packet, address: None)
-    monkeypatch.setattr(impact, "DOCKER_PID", str(tmp_path / "none"))
+    monkeypatch.setattr(containers, "DOCKER_PID", str(tmp_path))                 # it runs
     monkeypatch.setattr(updates, "SNAPD", str(tmp_path / "no-snapd"))
     monkeypatch.setattr(containers, "SOCKET", str(tmp_path / "d.sock"))
     updates.forget()
@@ -196,6 +197,15 @@ def test_another_pc_without_wake_and_pm2(monkeypatch):
         assert browser.ready["caps"]["pm2"] is False
         assert (await browser.req("pm2.op", id=0, name="x", op="stop"))["code"] == "not_supported"
     within(body)
+
+
+def test_the_agent_keeps_the_course_of_the_processor_from_its_start_on():
+    started = []
+    app = SimpleNamespace(clock=SimpleNamespace(sleep=asyncio.sleep), spawn=started.append)
+    asyncio.run(system.setup(app))
+    [work] = started
+    assert work.cr_code is course.keep.__code__
+    work.close()
 
 
 def test_the_uid_of_the_test_is_an_ordinary_one():

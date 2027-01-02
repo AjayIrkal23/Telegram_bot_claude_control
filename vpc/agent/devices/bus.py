@@ -29,7 +29,7 @@ async def _connect(key: str, **where) -> MessageBus:
             return bus
         try:
             _open[key] = await asyncio.wait_for(MessageBus(**where).connect(), 5)
-        except (OSError, ValueError, asyncio.TimeoutError) as error:
+        except Exception as error:      # no socket, a refused login, an end in the middle of it
             raise VpcError("failed", "The bus of the PC does not answer.") from error
         return _open[key]
 
@@ -65,15 +65,17 @@ async def call(bus: MessageBus, destination: str, path: str, interface: str, mem
         reply = await asyncio.wait_for(bus.call(message), timeout)
     except asyncio.TimeoutError:
         raise VpcError("timeout", "That took too long.") from None
-    except (OSError, ConnectionError) as error:
+    except (OSError, EOFError) as error:       # dbus-fast says a dropped bus with EOFError, or with no reply
         raise VpcError("failed", "The bus of the PC does not answer.") from error
+    if reply is None:
+        raise VpcError("failed", "The bus of the PC does not answer.")
     if reply.message_type == MessageType.ERROR:
         raise BusError(reply.error_name, str(reply.body[0]) if reply.body else "")
     return unpack_variants(reply.body)
 
 
-async def properties(bus, destination: str, path: str, interface: str) -> dict:
-    return (await call(bus, destination, path, PROPERTIES, "GetAll", "s", [interface]))[0]
+async def properties(bus, destination: str, path: str, interface: str, timeout: float = 20) -> dict:
+    return (await call(bus, destination, path, PROPERTIES, "GetAll", "s", [interface], timeout))[0]
 
 
 async def set_property(bus, destination: str, path: str, interface: str, name: str, value) -> None:

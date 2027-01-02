@@ -1,14 +1,24 @@
-import { lp, utf8, type Bytes } from '../lib/bytes.ts';
-import { seal, sha256, sign } from '../lib/crypto.ts';
+import { b64u, lp, utf8, type Bytes } from '../lib/bytes.ts';
+import { random, seal, sha256, sign } from '../lib/crypto.ts';
+import type { Again } from '../types/link.ts';
 import type { Pc } from '../types/pc.ts';
 import type { Message, Pairing, PasskeyOptions, Proof, Sealed, Unlocked } from '../types/wire.ts';
 import { VpcError } from './error.ts';
 import type { Wire } from './wire.ts';
 
 type Pending = { resolve: (data: any) => void; reject: (error: VpcError) => void; timer: number; sent: number };
+/** The PIN that was just right, sealed once more (`Again`), and the number of that seal. */
+type Along = { sealed: Sealed; number: number };
+/** Gets the answer of a tap whose line broke, or says what became of it (net/lost.ts). */
+export type Lost = (error: unknown) => Promise<any>;
+
+/** Random and new for each tap: with it a PC can be asked later what became of it (contracts 5.4). */
+export const newRid = (): string => b64u(random(9));
+const raise: Lost = (error) => Promise.reject(error);
 
 const ANSWER_MS = 90_000;            // a speed test takes 25 s, a simulated upgrade longer
 const MAX_MESSAGE = 4 * 1024 * 1024;  // contracts 5
+const ALONG_MS = 120_000;             // a sheet that was left open must not give whoever comes next what asks for his PIN
 
 /** The talk with a PC after `ready`: numbered requests, and in their order the signatures and seals of contracts 6. */
 export class Talk {
@@ -16,18 +26,21 @@ export class Talk {
   #sid: string;
   #pc: Pc;
   #pairing: Pairing;
+  #epoch: string;
   #id = 0;
   #seq = 0;
   #clock = 0;
+  #along: Along | null = null;
   #pending = new Map<number, Pending>();
   #line: Promise<unknown> = Promise.resolve();
   #onRoundTrip: (ms: number) => void;
 
-  constructor(pc: Pc, pairing: Pairing, wire: Wire, sid: string, onRoundTrip: (ms: number) => void) {
+  constructor(pc: Pc, pairing: Pairing, wire: Wire, { sid, epoch }: { sid: string; epoch: string }, onRoundTrip: (ms: number) => void) {
     this.#pc = pc;
     this.#pairing = pairing;
     this.wire = wire;
     this.#sid = sid;
+    this.#epoch = epoch;
     this.#onRoundTrip = onRoundTrip;
   }
 
@@ -70,58 +83,98 @@ export class Talk {
     return this.ask({ t: 'sub', topic, args }, id).then(() => this.#onRoundTrip(performance.now() - sent));
   }
 
-  request(act: string, args: object): Promise<any> {
-    return this.ask({ t: 'req', act, args });
+  request(act: string, args: object, rid = newRid(), lost: Lost = raise): Promise<any> {
+    return this.ask({ t: 'req', rid, act, args }).catch(lost);
+  }
+
+  /** After a new connection: what became of a message whose answer was lost; `age`: seconds since the tap. */
+  became(rid: string, age: number): Promise<any> {
+    return this.ask({ t: 'answer', rid, age });
   }
 
   /** `seq` has to rise in the order of sending, so building and signing happen one after the other; the waiting does not. */
-  async root(act: string, args: object, proof?: Proof): Promise<any> {
+  async root(act: string, args: object, proof?: Proof, rid = newRid(), lost: Lost = raise): Promise<any> {
     const { sealed, answer } = await this.#inLine(async () => {
       const sealed = proof ? await this.#seal(proof) : null;
-      return { sealed, answer: await this.#signed(act, args, sealed) };
+      return { sealed, answer: await this.#signed(act, args, sealed, rid) };
     });
-    const data = await answer.sent;
+    const data = await answer.sent.catch(lost);
     return sealed && data?.reply ? sealed.open(data.reply) : data;
   }
 
   /** Sends it; the answer is wrapped, because a promise returned from here would be waited for. */
-  async #signed(act: string, args: object, sealed: Sealed | null): Promise<{ sent: Promise<any> }> {
-    const body = JSON.stringify({ sid: this.#sid, seq: ++this.#seq, act, args, ...(sealed ? { seal: sealed.seal } : {}) });
+  async #signed(act: string, args: object, sealed: Sealed | null, rid: string): Promise<{ sent: Promise<any> }> {
+    const body = JSON.stringify({ sid: this.#sid, seq: ++this.#seq, epoch: this.#epoch, act, args, ...(sealed ? { seal: sealed.seal } : {}) });
     const sig = await sign(this.#pairing.key, lp('vpc1 act', this.#pc.host, await sha256(utf8(body))));
-    return { sent: this.ask({ t: 'root', body, sig }) };
+    return { sent: this.ask({ t: 'root', rid, body, sig }) };
   }
 
-  async unlock(proof: Proof, enrol = false): Promise<Unlocked & { bio?: string; enrol?: () => Promise<string> }> {
-    const { first, second, answer } = await this.#inLine(async () => {
-      const again = enrol && proof.pin ? proof.pin.slice() : null;
+  /** The PC gives a new epoch with every unlock: what was signed before the last lock does not count (contracts 6.2). */
+  #unlocked(answer: Unlocked): Unlocked {
+    if (answer.epoch) this.#epoch = answer.epoch;
+    return answer;
+  }
+
+  async unlock(proof: Proof, once = false): Promise<Unlocked & { bio?: string; again?: Again }> {
+    const { first, along, answer } = await this.#inLine(async () => {
+      const pin = once && proof.pin ? proof.pin.slice() : null;
       const first = await this.#seal(proof);
-      const second = again && await this.#seal({ pin: again });
-      return { first, second, answer: this.ask({ t: 'unlock', seal: first.seal }) };
+      const along = pin && { sealed: await this.#seal({ pin }), number: this.#clock };
+      return { first, along, answer: this.ask({ t: 'unlock', seal: first.seal }) };
     });
-    const unlocked = await answer as Unlocked;
+    const unlocked = this.#unlocked(await answer as Unlocked);
     return {
       ...unlocked,
       ...(unlocked.reply ? { bio: (await first.open(unlocked.reply)).bio as string } : {}),
-      ...(second && unlocked.unlocked_until ? { enrol: () => this.#enrol(second) } : {}),
+      ...(along && unlocked.unlocked_until ? { again: this.#again(along) } : {}),
     };
   }
 
   /** The first PIN of a PC, and the unlock with it. Both are sealed at once, so that the PIN need not wait for the answer. */
-  async setPin(pin: Bytes): Promise<Unlocked & { enrol?: () => Promise<string> }> {
-    const { unlock, enrol, answer } = await this.#inLine(async () => {
-      const [again, once] = [pin.slice(), pin.slice()];
+  async setPin(pin: Bytes): Promise<Unlocked & { again?: Again }> {
+    const { unlock, along, answer } = await this.#inLine(async () => {
+      const [first, second] = [pin.slice(), pin.slice()];
       const set = await this.#seal({ new_pin: pin });
-      const [unlock, enrol] = [await this.#seal({ pin: again }), await this.#seal({ pin: once })];
-      return { unlock, enrol, answer: await this.#signed('auth.pin.set', {}, set) };
+      const unlock = await this.#seal({ pin: first });
+      const along = { sealed: await this.#seal({ pin: second }), number: this.#clock };
+      return { unlock, along, answer: await this.#signed('auth.pin.set', {}, set, newRid()) };
     });
     await answer.sent;
-    const unlocked = await this.ask({ t: 'unlock', seal: unlock.seal }) as Unlocked;
-    return { ...unlocked, enrol: () => this.#enrol(enrol) };
+    // From here on the PIN is stored: what fails now is only the unlock, and it says so.
+    const opened = await this.ask({ t: 'unlock', seal: unlock.seal }).catch((error: VpcError) => {
+      throw new VpcError(error.code, error.msg, { ...error.extra, pinStored: true });
+    });
+    const unlocked = this.#unlocked(opened as Unlocked);
+    return { ...unlocked, again: this.#again(along) };
   }
 
-  async #enrol(sealed: Sealed): Promise<string> {
-    const { reply } = await this.ask({ t: 'bio_enroll', seal: sealed.seal });
-    return (await sealed.open(reply)).bio as string;
+  /** After the unlock with this PIN. The functions keep only the number: `#along` alone holds the seal. */
+  #again(along: Along): Again {
+    const { number } = along;
+    if (number === this.#clock) this.#along = along;        // else something was sealed meanwhile, and the PC takes only the newest
+    window.setTimeout(() => { if (this.#along?.number === number) this.forget(); }, ALONG_MS);
+    const take = (): Sealed => {
+      if (this.#along?.number !== number) throw new VpcError('bad_args', 'Type the PIN once more.');       // the PC's code for an old seal
+      return this.#along.sealed;
+    };
+    return {
+      enrol: async () => {
+        const along = take();
+        const { reply } = await this.ask({ t: 'bio_enroll', seal: along.seal });
+        return (await along.open(reply)).bio as string;
+      },
+      addPasskey: async (made) => {
+        const { sent } = await this.#inLine(async () => this.#signed('passkey_register', made, take(), newRid()));
+        await sent;
+      },
+      // By the clock too: the timer stands still while the device sleeps.
+      fresh: () => !this.wire.closed && this.#along?.number === number && Date.now() - number < ALONG_MS,
+    };
+  }
+
+  /** Whoever finds this page after a lock must not find the PIN in it: it would undo "Lock everything" (contracts 7). */
+  forget(): void {
+    this.#along = null;
   }
 
   passkeyOptions(): Promise<PasskeyOptions> {
@@ -137,13 +190,14 @@ export class Talk {
   }
 
   #seal(proof: Proof): Promise<Sealed> {
+    this.forget();                        // the PC takes no older seal than this one
     this.#clock = Math.max(Date.now(), this.#clock + 1);
     return seal(this.#pairing.rootPub, this.#sid, this.#pc.host, this.#clock, proof);
   }
 
   #inLine<T extends object>(work: () => Promise<T>): Promise<T> {
     const turn = this.#line.then(work);
-    this.#line = turn.catch(() => {});
+    this.#line = turn.then(() => {}, () => {});       // without its result: that would keep a seal in this page
     return turn;
   }
 }

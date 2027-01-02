@@ -1,6 +1,5 @@
 """Signed actions (contracts 6.2, 8). vpc-root decides; the agent passes them on unchanged and does with the answer what
 the answer says."""
-import asyncio
 import os
 
 from ..common import registry
@@ -8,6 +7,7 @@ from ..common.protocol import VpcError
 from .context import Ctx
 from .outbox import parse
 from .relock import PAIRS
+from .rootclient import within
 from .rootterm import ATTACH
 
 LIMIT = 150                             # seconds: longer than anything vpc-root runs while the app waits
@@ -25,10 +25,7 @@ class Signed:
             raise VpcError("busy", "Another change is still waiting for Keep.")
         # nothing is awaited before this line: vpc-root wants the actions of a browser in their order
         answer = self.app.root.send("act", sid=session.sid, body=body, sig=sig, opened_at=session.opened_at)
-        try:
-            data = await asyncio.wait_for(answer, LIMIT)
-        except asyncio.TimeoutError:
-            raise VpcError("timeout", f"{self.app.pc} took too long for this.") from None
+        data = await within(LIMIT, answer, f"{self.app.pc} took too long for this.")
         data = data if isinstance(data, dict) else {}
         if "allow" in data:
             return await self._allowed(session, data["allow"])

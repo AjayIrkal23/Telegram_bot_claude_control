@@ -56,9 +56,10 @@ export function Live({ rows, monitor, onMonitor }: { rows: Monitor[]; monitor: M
   const choose = (id: string) => { close(); onMonitor(id); };
   const map = many ? <MonitorMap rows={rows} chosen={monitor.id} onChoose={choose} /> : undefined;
   const lock = () => { if (stage && !stage.hands.looks) stage.hands.clicks.lock(!input.dragLock); };
-  const tools = <Tools small={low} onSheet={setSheet} onKeyboard={() => stage?.focus()} drags={input.dragLock} onDrag={lock} />;
+  const takes = view.phase === 'live' && !view.control;                  // the PC takes his input
+  const tools = <Tools small={low} onSheet={setSheet} onKeyboard={() => stage?.focus()} drags={input.dragLock} onDrag={lock} held={!takes} />;
   const bare = full && !isPhone;                                     // a computer's whole display: only the picture and a chip
-  const ask = !isPhone && view.phase === 'live' && !view.control && !input.types;
+  const ask = !isPhone && takes && !input.types;
   const badge = <p className={css.badge} data-on={input.types || undefined}>{input.types ? `Keyboard goes to ${pc.name}` : 'Keyboard stays here'}</p>;
 
   return (
@@ -85,14 +86,15 @@ export function Live({ rows, monitor, onMonitor }: { rows: Monitor[]; monitor: M
               </div>
               <textarea ref={parts.field} className={own.field} aria-label={`Keyboard of ${pc.name}`} tabIndex={-1} autoCapitalize="off" autoComplete="off"
                 autoCorrect="off" spellCheck={false} />
-              {ask && <button type="button" className={own.ask} onClick={() => stage?.focus()}><span>Click to control {pc.name}</span></button>}
+              {ask && !sheet && <button type="button" className={own.ask} onClick={() => stage?.focus()}><span>Click to control {pc.name}</span></button>}
               <Cover stage={stage} view={view} onOther={many ? () => onMonitor(rows.find(({ id }) => id !== monitor.id)!.id) : undefined} />
             </div>
             {area && (
               <>
                 <div className={css.areaBox} onPointerDown={(event) => event.preventDefault()}>
                   <div ref={bindArea} className={css.area} aria-label="Mouse area" role="group"><IconPointer size={28} stroke={1.4} aria-hidden="true" /></div>
-                  <MouseButtons stage={stage} />                </div>
+                  <MouseButtons stage={stage} held={!takes} />
+                </div>
                 <Edge handlers={split.handlers} label="Size of the mouse area" value={percent(split.part)} least={0} most={percent(MOST)} sideways={sideways} />
               </>
             )}
@@ -103,14 +105,15 @@ export function Live({ rows, monitor, onMonitor }: { rows: Monitor[]; monitor: M
             <Edge slim sideways handlers={panel.handlers} label="Width of the controls" value={panel.wide} least={PANEL.least} most={PANEL.most} />
             <div className={css.scroll}>
               {badge}
-              <Controls stage={stage} view={view} input={input} kept={kept} keep={keep} monitors={map} onPaste={() => setSheet('clipboard')} onFingers={() => setSheet('fingers')}
+              <Controls stage={stage} view={view} input={input} kept={kept} keep={keep} monitors={map} onPaste={() => setSheet('clipboard')}
                 onCopy={() => { stage?.viewer.copy(); setSheet('copy'); }} full={full} onFull={() => setFull(true)} />
             </div>
           </aside>
         )}
       </div>
       {bare && (
-        <button type="button" className={css.chip} onClick={() => setSheet('more')} title="Controls">
+        // The keyboard stays until the sheet takes it: the words would shrink away from under the pointer, and the click with them.
+        <button type="button" className={css.chip} onPointerDown={(event) => event.preventDefault()} onClick={() => setSheet('more')} title="Controls">
           <PcBadge pc={pc} size={20} />{input.types ? `Keyboard goes to ${pc.name}` : pc.name}
         </button>
       )}
@@ -123,7 +126,7 @@ export function Live({ rows, monitor, onMonitor }: { rows: Monitor[]; monitor: M
           onPaste={bare ? () => setSheet('clipboard') : undefined} onCopy={() => { stage?.viewer.copy(); setSheet('copy'); }}
           full={full} onFull={bare ? () => { close(); setFull(false); } : undefined} />
       </Sheet>
-      <Sheet open={sheet === 'keys'} onClose={close} title="Keys" pc={pc.name}><Combos stage={stage} typing={view.phase === 'live' && !view.control} onKey={close} /></Sheet>
+      <Sheet open={sheet === 'keys'} onClose={close} title="Keys" pc={pc.name}><Combos stage={stage} typing={takes} onKey={close} /></Sheet>
       <FingerSheet open={sheet === 'fingers'} onClose={close} mode={kept.mode} onMode={(mode) => keep({ mode })} />
       <ClipSheet open={sheet === 'clipboard' || sheet === 'copy'} copies={sheet === 'copy'} onClose={close} stage={stage} view={view} pasted={pasted} />
     </div>

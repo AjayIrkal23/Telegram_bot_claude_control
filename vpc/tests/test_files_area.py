@@ -194,6 +194,30 @@ async def test_the_places(w, tmp_path):
 
 
 @scenario
+async def test_one_folder_is_one_place(w, tmp_path):
+    """Downloads switched off means the home folder itself; ~/CODE_FILES may be a link to a folder that is named too."""
+    (tmp_path / "home/.config").mkdir()
+    (tmp_path / "home/.config/user-dirs.dirs").write_text('XDG_DOWNLOAD_DIR="$HOME/"\n')
+    (tmp_path / "home/Documents/CODE").mkdir(parents=True)
+    (tmp_path / "home/CODE").symlink_to(tmp_path / "home/Documents/CODE")
+    w.app.config["projects_roots"] = [str(tmp_path / "home/Documents/CODE"), str(tmp_path / "home/CODE")]
+    rows = (await do(w, "files.places"))["rows"]
+    assert [row["id"] for row in rows] == ["home", "projects", "trash", "drives", "root"]
+
+
+@scenario
+async def test_the_folders_for_the_chat(w, tmp_path):
+    """A damaged file of them must not take away the places, without which the tab shows nothing."""
+    kept = os.path.join(w.app.state_dir, "chat-folders.json")
+    for text, chat in (('{"folders": ["/a", "/b"]}', ["/a", "/b"]), ('{"folders": []}', None), ("[]", None), ("null", None),
+                       ('{"folders": 5}', None), ('{"folders": ["/a", 7]}', ["/a"]), ("{", None)):
+        with open(kept, "w", encoding="utf-8") as file:
+            file.write(text)
+        found = await do(w, "files.places")
+        assert found["rows"][0]["id"] == "home" and found.get("chat") == chat, text
+
+
+@scenario
 async def test_a_locked_pc_shows_no_file(w, tmp_path):
     w.b = await w.browser("laptop")
     for act in files.HANDLERS:

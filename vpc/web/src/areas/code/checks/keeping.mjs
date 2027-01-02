@@ -4,7 +4,7 @@ import { stage } from '../../../../scripts/stage.mjs';
 import { pc as shell } from '../../terminal/scenes.mjs';
 import { locks, pcOf } from '../scenes.mjs';
 import { AT } from '../testing/project.ts';
-import { at, DESK, open, PHONE, say, tapEnd } from './window.mjs';
+import { at, button, DESK, open, PHONE, say, tapEnd } from './window.mjs';
 
 /** Claude writes above the place where he reads, in a file that git calls changed, and in one that it does not: there the marks since the last commit come in the same frame. */
 export async function place(dist) {
@@ -29,6 +29,65 @@ async function stays(dist, name) {
   const after = await seen();
   say(await numbers() !== number && before[0] === after[0] && Math.abs(before[1] - after[1]) <= 21, `what he reads in ${name} stays where it is when Claude writes above it`, `${before} and ${after}, numbers from ${number} to ${await numbers()}`);
   await close();
+}
+
+/** He reads what changed in a file while Claude writes above that place, in one column and in two. */
+export async function difference(dist) {
+  const text = (word) => Array.from({ length: 400 }, (_, i) => (i % 20 ? `line ${i + 1}` : `${word} ${i + 1}`)).join('\n');
+  for (const [name, size] of [['a phone', PHONE], ['a computer', DESK]]) {
+    let now = text('new');
+    const { page, disk, close } = await open(dist, { size, text: now, acts: { 'code.diff': () => ({ old: text('old'), new: now }) } });
+    if (size.touch) await button(page, 'app.ts: files, search and changes').click();
+    await page.getByRole('tab', { name: /^Changes/ }).click();
+    await page.getByRole('option', { name: /app\.ts/ }).first().click();
+    const region = page.getByRole('region', { name: /^app\.ts, / });
+    await region.locator('.cm-line').first().waitFor();
+    const seen = () => region.evaluate((box) => {
+      const { top } = box.getBoundingClientRect();
+      const line = [...box.querySelectorAll('.cm-content')].at(-1).querySelectorAll('.cm-line');
+      return [...line].find((one) => one.getBoundingClientRect().top >= top)?.textContent;
+    });
+    await region.evaluate((box) => { for (const one of [box, box.querySelector('.cm-scroller')]) one.scrollTop = 2000; });
+    await page.waitForTimeout(400);
+    const before = await seen();
+    now = `${'above\n'.repeat(30)}${now}\nby Claude`;
+    disk.write(AT, now);
+    await page.waitForTimeout(4500);                          // the watch of the open files comes every three seconds
+    const after = await seen();
+    say(before === after && Number(before?.split(' ')[1]) > 100, `what he reads in a difference stays where it is when Claude writes the file, on ${name}`, `${before} and ${after}`);
+
+    // The first fold below the edge: the line in front of what follows it is one of those that it hides.
+    const hidden = await region.evaluate((box) => {
+      const { top } = box.getBoundingClientRect();
+      const all = [...[...box.querySelectorAll('.cm-content')].at(-1).querySelectorAll('.cm-line, .cm-collapsedLines')];
+      const at = all.findIndex((one, i) => one.matches('.cm-collapsedLines') && all[i + 1] && one.getBoundingClientRect().top >= top);
+      const next = Number(all[at + 1].textContent.split(' ')[1]);
+      all[at].click();
+      return `line ${next - 1}`;
+    });
+    const stands = () => region.locator('.cm-line').getByText(hidden, { exact: true }).count();
+    await page.waitForTimeout(300);
+    const unfolded = await stands();
+    now = `${'above\n'.repeat(30)}${now}`;
+    disk.write(AT, now);
+    await page.waitForTimeout(4500);
+    say(unfolded > 0 && await stands() === unfolded, `and what he has unfolded there stays open, on ${name}`, `${hidden}: ${unfolded} and ${await stands()}`);
+
+    if (!size.touch) {
+      const wide = await seen();
+      const columns = () => region.locator('.cm-content').count();
+      const found = [await columns()];
+      const places = [];
+      for (const width of [900, size.width]) {
+        await page.setViewportSize({ width, height: size.height });
+        await page.waitForTimeout(500);
+        found.push(await columns());
+        places.push(await seen());
+      }
+      say(found.join() === '2,1,2' && places.every((one) => one === wide), 'and he reads on at the same line when two columns become one, and two again', `${wide}, ${places.join(', ')}, columns ${found.join(', ')}`);
+    }
+    await close();
+  }
 }
 
 const BIG = (() => { let text = ''; for (let i = 0; text.length < 2_096_900; i += 1) text += `export const value_${i} = compute(${i}, "text ${i % 97}"); // a line like many others\n`; return text; })();
@@ -82,8 +141,17 @@ const kept = (page) => page.evaluate(() => new Promise((good) => {
     all.onsuccess = () => { base.close(); good(Object.fromEntries(keys.result.map((key, i) => [key, all.result[i].text]))); };
   };
 }));
+const write = (page, rows) => page.evaluate((list) => new Promise((good) => {                 // as a second window writes; no draft: taken out
+  const asked = indexedDB.open('vpc-drafts-mercy');
+  asked.onsuccess = () => {
+    const change = asked.result.transaction('drafts', 'readwrite');
+    for (const [path, draft] of list) if (draft) change.objectStore('drafts').put(draft, path); else change.objectStore('drafts').delete(path);
+    change.oncomplete = () => { asked.result.close(); good(); };
+  };
+}), rows);
 export async function drafts(dist) {
   const { page, disk, save, close } = await open(dist, { size: DESK });
+  const days = (n) => Math.floor(Date.now() / 1000) - n * 86_400;
   await page.locator('.cm-line').first().click();
   await page.keyboard.press('Home');
   await page.keyboard.type('mine ');
@@ -98,19 +166,18 @@ export async function drafts(dist) {
   await save();
   await page.waitForTimeout(300);
   say(disk.text(AT).startsWith('mine import') && Object.keys(await kept(page)).length === 0, 'saved, the draft is gone');
+  await page.keyboard.type('mine ');
+  await page.waitForTimeout(2600);
+  await write(page, [[AT, { text: 'of another window', sha256: '0', at: days(0) }]]);
+  await save();
+  await page.waitForTimeout(300);
+  say((await kept(page))[AT] === 'of another window', 'a saving leaves the draft that another window has kept since');
+  await write(page, [[AT, null]]);
   disk.write(AT, disk.text(AT), { secret: true });
   await page.keyboard.type("t = 'ghp_EXAMPLE0EXAMPLE0EXAMPLE' ");
   await page.waitForTimeout(2600);
   say(Object.keys(await kept(page)).length === 0 && await page.getByText(/No draft: this file holds a secret/).count() === 1, 'he types on after Save without a click; a text with a secret is not kept, and the page says so');
-  const days = (n) => Math.floor(Date.now() / 1000) - n * 86_400;
-  await page.evaluate((rows) => new Promise((good) => {
-    const asked = indexedDB.open('vpc-drafts-mercy');
-    asked.onsuccess = () => {
-      const change = asked.result.transaction('drafts', 'readwrite');
-      for (const [path, draft] of rows) change.objectStore('drafts').put(draft, path);
-      change.oncomplete = () => { asked.result.close(); good(); };
-    };
-  }), [[at('src/guard.py'), { text: 'old', sha256: '0', at: days(15) }], [at('src/types.ts'), { text: 'newer', sha256: '0', at: days(13) }]]);
+  await write(page, [[at('src/guard.py'), { text: 'old', sha256: '0', at: days(15) }], [at('src/types.ts'), { text: 'newer', sha256: '0', at: days(13) }]]);
   await page.reload();
   await page.locator('.cm-content').first().waitFor();
   await page.waitForTimeout(600);
@@ -136,7 +203,7 @@ export async function lock(dist) {
   await save();
   say(disk.text(AT) === 'one\n', 'Save writes nothing before the unlock');
   await typePin(page);
-  await page.getByRole('button', { name: 'Unlock', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: /^Unlock / }).click();
   await page.getByRole('tree').waitFor();
   await page.waitForTimeout(500);
   say(disk.text(AT) === 'more mine one\n' && (await page.locator('.cm-line').first().textContent()) === 'more mine one', 'and goes on by itself after it', JSON.stringify(disk.text(AT)));

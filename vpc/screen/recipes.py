@@ -9,7 +9,7 @@ from dataclasses import dataclass
 
 THREADS = min(4, max(1, (os.cpu_count() or 2) // 2))
 H264 = "video/x-h264,stream-format=byte-stream,alignment=au"
-WIDEST = 4096                                   # for H.264 on every card
+WIDEST = 4096                                   # and highest, for H.264 on every card
 WEAK = 1000                                     # kbit/s
 STILLS, STILL_WIDTH = 10, 1280                  # whole JPEG pictures: so many a second, so wide
 
@@ -25,14 +25,19 @@ class Recipe:
     bits: str = "bitrate"                       # its name
     turns: bool = True                          # each picture builds on the one before
     smooth: bool = True                         # another bit rate costs no key frame
+    ceiling: str = ""                           # the property that the bit rate may not exceed
+    card: bool = False                          # NVIDIA's, which have to be made ready first (cards.py)
 
 
 def awake(paths: str = "/sys/bus/pci/drivers/nvidia/*/power/runtime_status") -> bool:
     """A laptop lets its NVIDIA card sleep, and waking it takes a second and the battery. Reading this wakes nothing."""
     states = []
     for path in glob.glob(paths):
-        with open(path, encoding="ascii") as file:
-            states.append(file.read().strip())
+        try:
+            with open(path, encoding="ascii") as file:
+                states.append(file.read().strip())
+        except OSError:                         # a card that has just gone
+            continue
     return any(state not in ("suspended", "suspending") for state in states)
 
 
@@ -42,10 +47,11 @@ def idle_cards() -> list[int]:
     try:
         out = subprocess.run(["nvidia-smi", "--query-gpu=index,utilization.gpu,memory.used",
                               "--format=csv,noheader,nounits"], capture_output=True, text=True, timeout=3).stdout
-        rows = [[int(cell) for cell in line.split(",")] for line in out.splitlines()]
-        return [index for index, *_ in sorted(rows, key=lambda row: (row[1] // 10, row[2]))]
     except (OSError, ValueError, subprocess.TimeoutExpired):
         return []
+    rows = [[cell.strip() for cell in line.split(",")] for line in out.splitlines()]
+    known = [tuple(map(int, row)) for row in rows if len(row) == 3 and all(cell.isdigit() for cell in row)]
+    return [index for index, *_ in sorted(known, key=lambda row: (row[1] // 10, row[2]))]
 
 
 def _chips(names: list[str], profile: str) -> list[Recipe]:
@@ -66,9 +72,10 @@ def _cards(names: list[str], profile: str, idle) -> list[Recipe]:
     cards = {int(match[1] or 0): name for name in names
              if (match := re.fullmatch(r"nvh264(?:device(\d+))?enc", name))}
     order = [one for one in idle() if one in cards] if len(cards) > 1 else []
-    return [Recipe(f"{_CONVERT},format=BGRA ! {cards[number]} name=enc preset=low-latency-hq zerolatency=true "
-                   f"rc-mode=cbr bitrate={{kbit}} gop-size=-1 {buffer}! video/x-h264,profile={profile} ! "
-                   f"h264parse config-interval=-1 ! {H264}")
+    # not BGRA: of that the encoder of GStreamer 1.20 makes a film with other colours (dark grey 31 is shown as 15)
+    return [Recipe(f"{_CONVERT},format=NV12,colorimetry=bt709 ! {cards[number]} name=enc preset=low-latency-hq "
+                   f"zerolatency=true rc-mode=cbr bitrate={{kbit}} gop-size=-1 {buffer}! video/x-h264,"
+                   f"profile={profile} ! h264parse config-interval=-1 ! {H264}", card=True)
             for number in order + sorted(set(cards) - set(order)) for buffer in ("vbv-buffer-size={fifth} ", "")]
 
 
@@ -83,7 +90,7 @@ def _processor(names: list[str], plain: bool, profile: str) -> list[Recipe]:
         found.append(Recipe(
             f"{_CONVERT},format=I420,colorimetry=bt709 ! openh264enc name=enc usage-type=screen rate-control=bitrate "
             f"bitrate={{kbit}}000 max-bitrate={{kbit}}000 gop-size=1800 complexity=low multi-thread={THREADS} ! "
-            f"{H264},profile=constrained-baseline", 1000))
+            f"{H264},profile=constrained-baseline", 1000, ceiling="max-bitrate"))
     return found
 
 
@@ -109,7 +116,15 @@ def recipes(codecs: list[str], names: list[str], kbit: int, idle=idle_cards, awa
     return found
 
 
+def now(found: list[Recipe], ready) -> list[Recipe]:
+    """The same encoders in the order for this moment. ready(): whether the cards are, and else it begins with that; so it
+    is asked only where a card is the best choice. Until then the others come first."""
+    if not found or not found[0].card or ready():
+        return found
+    return sorted(found, key=lambda one: one.card)
+
+
 def fit(size: tuple, maxw: int) -> tuple:
-    """Width and height of the encoded picture: never larger than the monitor, and even."""
-    wide = min(size[0], maxw, WIDEST)
+    """Width and height of the encoded picture: never larger than the monitor or than the cards take, and even."""
+    wide = min(size[0], maxw, WIDEST, WIDEST * size[0] // size[1])
     return max(160, wide // 2 * 2), max(64, round(size[1] * wide / size[0]) // 2 * 2)

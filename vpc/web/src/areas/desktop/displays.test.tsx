@@ -4,6 +4,7 @@ import { renderArea, sayYes } from '../../core/testing.tsx';
 import { change, draftOf, mirror, moveBeside, moveTo, settle, sizeOf } from './displayModel.ts';
 import { DisplaysPage } from './DisplaysPage.tsx';
 import { answers, DISPLAYS, monitor } from './fixtures.ts';
+import { MonitorSheet } from './MonitorSheet.tsx';
 
 const monitors = DISPLAYS.monitors;
 const items = () => draftOf(monitors);
@@ -55,6 +56,32 @@ describe('the arrangement', () => {
     expect(at(gone, 'HDMI-2').mirror_of).toBeUndefined();
   });
 
+  it('takes a mirror along to another size, and lets it go where it has none of that size', () => {
+    const mirrored = mirror(items(), 'HDMI-2', 'DP-4', monitors, 1);
+    const small = change(mirrored, 'DP-4', { mode: '1280x720@60.000', scale: 1 }, monitors, 1);
+    expect(at(small, 'HDMI-2')).toMatchObject({ mirror_of: 'DP-4', mode: '1280x720@60.000' });
+    const other = monitors.map((m) => (m.connector === 'DP-4' ? { ...m, modes: [...m.modes, { id: 'wide', w: 2560, h: 1440, hz: 60, scales: [1] }] } : m));
+    expect(at(change(mirrored, 'DP-4', { mode: 'wide' }, other, 1), 'HDMI-2').mirror_of).toBeUndefined();
+  });
+
+  it('keeps the rate, or takes the closest one, when he chooses a size', () => {
+    const modes = [60, 100, 59.939, 50].map((hz) => ({ id: `big@${hz}`, w: 1920, h: 1080, hz, scales: [1] }))      // as this PC lists them
+      .concat([{ id: 'small@60', w: 1280, h: 720, hz: 60, scales: [1] }]);
+    const one = [monitor('DP-3', 'Samsung', 0, true, { modes, mode: 'small@60' })];
+    let chosen = '';
+    renderArea(<MonitorSheet connector="DP-3" items={draftOf(one)} monitors={one} layoutMode={2} onChange={([item]) => { chosen = item.mode; }} onClose={() => {}} />);
+    fireEvent.click(screen.getByRole('button', { name: /^Resolution/ }));
+    fireEvent.click(screen.getByRole('radio', { name: '1920 × 1080' }));
+    expect(chosen).toBe('big@60');
+  });
+
+  it('turning a monitor on does not change the scale of the others, unless it cannot have theirs', () => {
+    const two = (scales: number[]) => [monitor('A', 'A', 0, true, { scale: 2 }), monitor('B', 'B', 0, false, { enabled: false, modes: [{ id: 'b', w: 1024, h: 768, hz: 60, scales }], mode: 'b' })];
+    const on = (scales: number[]) => change(draftOf(two(scales)), 'B', { enabled: true }, two(scales), 2, true).map((i) => i.scale);
+    expect(on([1, 2])).toEqual([2, 2]);
+    expect(on([1])).toEqual([1, 1]);
+  });
+
   it('leaves a PC without any monitor on as it is', () => {
     expect(settle(items().map((i) => ({ ...i, enabled: false })), monitors, 1).every((i) => !i.enabled)).toBe(true);
     expect(monitor('X', 'x', 0).enabled).toBe(true);
@@ -79,7 +106,7 @@ describe('the page Displays', () => {
     expect((apply as HTMLButtonElement).disabled).toBe(true);
     await click(screen.getByRole('button', { name: /^LG$/ }).closest('button')!);
     await click(screen.getByRole('button', { name: /^Orientation/ }));
-    await click(screen.getByRole('radio', { name: 'Portrait left' }));
+    await click(screen.getByRole('radio', { name: 'Portrait right' }));      // GNOME's own word for the transform 1
     await closeMonitor();
     await click(apply);
     await sayYes();
@@ -100,6 +127,42 @@ describe('the page Displays', () => {
     await act(async () => view.link.tell('displays', { ...DISPLAYS, serial: 2, monitors: DISPLAYS.monitors.slice(0, 2) }));
     expect(screen.queryByRole('button', { name: /LG/ })).toBeNull();
     expect((screen.getByRole('button', { name: 'Apply' }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('shows what the PC has after the way back, not the change that went back', async () => {
+    const view = show();
+    await click((await screen.findAllByRole('button', { name: /LG/ }))[0]);
+    await click(screen.getByRole('button', { name: /^Resolution/ }));
+    await click(screen.getByRole('radio', { name: '1280 × 720' }));
+    await closeMonitor();
+    const small = monitor('HDMI-2', 'LG', 3840, false, { mode: '1280x720@60.000' });
+    await act(async () => view.link.tell('displays', { ...DISPLAYS, serial: 2, monitors: [...DISPLAYS.monitors.slice(0, 2), small] }));
+    await act(async () => view.link.tell('displays', { ...DISPLAYS, serial: 3 }));
+    expect(screen.queryByText('1280 × 720')).toBeNull();
+    expect((screen.getByRole('button', { name: 'Apply' }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('a PC with X11 has one scale for all: the others follow, and only what all of them can is offered', async () => {
+    const two = [monitor('DP-3', 'Samsung', 0, true, { modes: [{ id: 'a', w: 1920, h: 1080, hz: 60, scales: [1, 2, 3] }], mode: 'a' }),
+      monitor('DP-1', 'Dell', 1920, false, { modes: [{ id: 'b', w: 1920, h: 1200, hz: 60, scales: [1, 2] }], mode: 'b' })];
+    const view = show({ pc: 'girni', topics: { displays: { ...DISPLAYS, layout_mode: 2, monitors: two } } });
+    await click((await screen.findAllByRole('button', { name: /Samsung/ }))[0]);
+    await click(screen.getByRole('button', { name: /^Scale/ }));
+    expect(screen.queryByRole('radio', { name: '300 %' })).toBeNull();
+    await click(screen.getByRole('radio', { name: '200 %' }));
+    await closeMonitor();
+    await click(screen.getByRole('button', { name: 'Apply' }));
+    await sayYes();
+    await waitFor(() => expect(applied(view.link)).toHaveLength(1));
+    expect(JSON.parse(applied(view.link)[0].args.layout).map((i: any) => i.scale)).toEqual([2, 2]);
+  });
+
+  it('offers for a mirror only what a mirror has of its own', async () => {
+    show({ topics: { displays: { ...DISPLAYS, monitors: [...DISPLAYS.monitors.slice(0, 2), monitor('HDMI-2', 'LG', 1920, false, { mirror_of: 'DP-4' })] } } });
+    await click((await screen.findAllByRole('button', { name: /LG/ })).at(-1)!);
+    expect(screen.getByRole('button', { name: /^Refresh rate/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Mirror/ })).toBeTruthy();
+    for (const name of [/^Resolution/, /^Scale/, /^Orientation/]) expect(screen.queryByRole('button', { name })).toBeNull();
   });
 
   it('says that there is no desktop when nobody is logged in', async () => {

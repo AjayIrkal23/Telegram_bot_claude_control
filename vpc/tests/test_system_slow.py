@@ -4,7 +4,7 @@ import types
 
 import pytest
 
-from vpc.agent.system import gpu, identity, slow, sysfs
+from vpc.agent.system import course, gpu, identity, slow, sysfs
 from vpc.common.protocol import VpcError
 from vpc.tests.data.system.fakes import FakeCtx, tree
 
@@ -90,6 +90,16 @@ def test_slow_without_a_board_and_without_root_still_answers(box, monkeypatch):
     data = asyncio.run(slow.read(ctx, {}))
     assert data["claude_sessions"] == 0 and data["smart"] == [] and "power_w" not in data
     assert ctx.root.asked == ["smart"]
+
+
+def test_slow_asks_the_tmux_socket_of_the_bot_and_carries_the_course_of_the_processor(box, monkeypatch):
+    tree(box, {"proc/mounts": ""})
+    monkeypatch.setattr(slow, "BOARD", str(box / "nothing"))
+    monkeypatch.setenv("CLAUDE_RC_SOCKET", "another")          # where the bot then has its sessions
+    monkeypatch.setattr(course, "read", lambda: [1.0, 2.0])
+    ctx = FakeCtx(runs=[(["tmux", "-L", "another", "list-panes"], "rc-app 0\n")], reads={"smart": []})
+    data = asyncio.run(slow.read(ctx, {}))
+    assert data["claude_sessions"] == 1 and data["course"] == [1.0, 2.0]
 
 
 def test_identity_tells_what_the_pc_is(box, monkeypatch):

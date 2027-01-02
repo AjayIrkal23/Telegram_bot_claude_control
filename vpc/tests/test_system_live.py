@@ -146,3 +146,88 @@ def test_an_amd_unit_comes_from_sysfs_whatever_its_card_number_is(tmp_path, monk
     })
     assert gpu.amd() == [{"name": "AMD Radeon graphics", "util": 3, "mem_used": 838860800, "mem_total": 2147483648,
                           "temp_c": 38.0, "watts": 12.0, "fan_pct": None}]
+
+
+def test_a_unit_that_no_library_names_is_named_by_lspci_and_that_is_asked_once(tmp_path, monkeypatch):
+    def broken():
+        raise OSError("no such library")
+
+    def run(argv, **_):
+        asked.append(argv)
+        return types.SimpleNamespace(stdout="00:02.0 VGA compatible controller: Intel UHD Graphics 620 (rev 07)\n"
+                                            "00:14.0 USB controller: Intel USB 3.0\n"
+                                            "00:03.0 3D controller: Red Hat, Inc. Virtio 1.0 GPU\n"
+                                            "00:04.0 Display controller: Matrox G200\n")
+    asked: list = []
+    monkeypatch.setattr(sysfs, "SYS", str(tmp_path))
+    monkeypatch.setattr(gpu, "NVML", gpu.Nvml(load=broken))
+    monkeypatch.setattr(gpu, "subprocess", types.SimpleNamespace(run=run, SubprocessError=OSError))
+    gpu._pci.cache_clear()
+    assert gpu.names() == gpu.names() == ["Intel UHD Graphics 620", "Red Hat, Inc. Virtio 1.0 GPU", "Matrox G200"]
+    assert asked == [["lspci"]]                                 # once: the topic identity is read every 20 s
+    tree(tmp_path, {"class/drm/card0/device/vendor": "0x1002\n"})
+    assert gpu.names() == ["AMD Radeon graphics"]
+
+
+def test_an_lspci_that_ended_with_an_error_is_asked_again(tmp_path, monkeypatch):
+    def broken():
+        raise OSError("no such library")
+
+    lspci = tmp_path / "lspci"
+    lspci.write_text("#!/bin/sh\nexit 1\n")
+    lspci.chmod(0o755)
+    monkeypatch.setenv("PATH", str(tmp_path))
+    monkeypatch.setattr(sysfs, "SYS", str(tmp_path))
+    monkeypatch.setattr(gpu, "NVML", gpu.Nvml(load=broken))
+    gpu._pci.cache_clear()
+    assert gpu.names() == []
+    lspci.write_text("#!/bin/sh\necho '00:02.0 VGA compatible controller: Intel Arc'\n")
+    assert gpu.names() == ["Intel Arc"]
+    gpu._pci.cache_clear()                                      # what another test would read otherwise
+
+
+def a_card(**more) -> dict:
+    return {"name": "A2", "util": 1, "mem": (GB, 0), "temp": 40, "mw": 1000, "compute": [(7, 100)]} | more
+
+
+def test_the_programs_of_a_card_are_asked_every_four_seconds(tmp_path, monkeypatch):
+    monkeypatch.setattr(sysfs, "PROC", str(tmp_path))
+    cards, clock = [a_card()], Clock()
+    nvml = gpu.Nvml(load=lambda: fake_nvml(cards), clock=clock)
+    assert nvml.read()[0]["procs"][0]["mem"] == 100
+    cards[0].update(compute=[(7, 500)], util=80)
+    clock.now += 1
+    [card] = nvml.read()
+    assert card["util"] == 80 and card["procs"][0]["mem"] == 100    # the load each second, the list of programs not
+    clock.now += 4
+    assert nvml.read()[0]["procs"][0]["mem"] == 500
+
+
+def test_a_card_with_more_programs_than_a_first_guess_lists_them_all(tmp_path, monkeypatch):
+    monkeypatch.setattr(sysfs, "PROC", str(tmp_path))
+    cards = [a_card(compute=[(pid, pid) for pid in range(1, 101)])]
+    [card] = gpu.Nvml(load=lambda: fake_nvml(cards), clock=lambda: 0.0).read()
+    assert len(card["procs"]) == 100
+
+
+@pytest.mark.parametrize("older", ["_v2", None])
+def test_an_older_driver_costs_the_list_of_programs_at_most(tmp_path, monkeypatch, older):
+    monkeypatch.setattr(sysfs, "PROC", str(tmp_path))
+    lib = fake_nvml([a_card()])
+    for kind in ("Compute", "Graphics"):
+        call = lib.__dict__.pop(f"nvmlDeviceGet{kind}RunningProcesses_v3")
+        if older:
+            lib.__dict__[f"nvmlDeviceGet{kind}RunningProcesses{older}"] = call
+    [card] = gpu.Nvml(load=lambda: lib, clock=lambda: 0.0).read()
+    assert card["util"] == 1 and [p["pid"] for p in card["procs"]] == ([7] if older else [])
+
+
+def test_the_clock_speed_of_the_cores_is_read_every_four_seconds(box, monkeypatch):
+    monkeypatch.setattr(live, "time", types.SimpleNamespace(monotonic=box.clock), raising=False)
+    assert live.read()["cpu"]["mhz"] == 3500
+    tree(box.root, {"sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq": "1000000\n",
+                    "sys/devices/system/cpu/cpu1/cpufreq/scaling_cur_freq": "1000000\n"})
+    box.clock.now += 1
+    assert live.read()["cpu"]["mhz"] == 3500
+    box.clock.now += 4
+    assert live.read()["cpu"]["mhz"] == 1000

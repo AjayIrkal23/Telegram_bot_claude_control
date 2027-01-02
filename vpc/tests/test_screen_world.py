@@ -19,9 +19,16 @@ XVFB = os.environ.get("VPC_XVFB") or shutil.which("Xvfb")
 H264, ALL = ["avc1.42C028", "avc1.640028"], ["avc1.42C028", "avc1.640028", "vp8", "jpeg"]
 
 
+TOOLS = os.environ.get("VPC_TOOLS") or os.path.expanduser("~/.cache/vpc-tools")     # unpacked, not installed
+
+
+def found(name) -> bool:
+    return bool(name and (shutil.which(name) or shutil.which(name, path=f"{TOOLS}/usr/bin")))
+
+
 def needs(*programs):
     """Skips where a program is missing. On mercy all of them are there, so there a skip is a failure."""
-    missing = [name for name in programs if not (name and shutil.which(name))]
+    missing = [name for name in programs if not found(name)]
     return pytest.mark.skipif(bool(missing), reason=f"not here: {missing}")
 
 
@@ -32,6 +39,14 @@ def until(fits, seconds: float = 8, what: str = "it"):
             raise AssertionError(f"{what} never came")
         time.sleep(0.005)
     return found
+
+
+def awake(viewer, window):
+    """A private GNOME has a keyboard and a mouse only while a viewer brings his. A window on a busy PC meets them late,
+    and what was pressed before that is lost."""
+    before = len(window.lines(ev="key"))
+    until(lambda: (viewer.send("tap", code="Pause"), time.sleep(0.3), window.lines(ev="key")[before:])[-1],
+          what="the first key")
 
 
 class Log:
@@ -96,8 +111,9 @@ class Desktop:
         self._programs.append(one)
         return one
 
-    def viewer(self, **config) -> "Viewer":
-        return self._add(Viewer(self.env, config))
+    def viewer(self, patch: str | None = None, **config) -> "Viewer":
+        """patch: Python that changes the child before it starts, for what no real desktop does on demand."""
+        return self._add(Viewer(self.env, config, patch=patch))
 
     def call(self, name, path, method, *args) -> str:
         return subprocess.run(["gdbus", "call", "--session", "-d", name, "-o", path, "-m", method, *args], env=self.env,
@@ -108,14 +124,17 @@ class Viewer:
     """The agent and the app in one: starts the child, keeps what it says, acknowledges pictures after `late`
     seconds."""
 
-    def __init__(self, env: dict, config: dict, ack=True, late=0.0):
+    def __init__(self, env: dict, config: dict, ack=True, late=0.0, patch: str | None = None):
         self.config = {"backend": "x11" if env["XDG_SESSION_TYPE"] == "x11" else "mutter", "monitor": "Meta-0",
                        "codecs": ALL, "maxw": 1280, "fps": 30, "kbit": 4000, "audio": False, "view_only": False,
                        "notice": False, "hold": False, "rtc": False, "captured": False} | config
         self.ack, self.late = ack, late
         self.said, self.reports, self.pictures, self.sound = [], [], [], []      # each with "at"
         self.errors = open(Path(env["XDG_RUNTIME_DIR"], "child.err"), "ab")
-        self.process = subprocess.Popen([PYTHON, "-I", "-B", str(CHILD)], env=env, stdin=subprocess.PIPE,
+        program = [str(CHILD)] if patch is None else ["-c", "\n".join(
+            ["import sys", f"sys.path.insert(0, {str(CHILD.parents[2])!r})", "from vpc.screen import main", patch,
+             "main.main()"])]
+        self.process = subprocess.Popen([PYTHON, "-I", "-B", *program], env=env, stdin=subprocess.PIPE,
                                         stdout=subprocess.PIPE, stderr=self.errors, start_new_session=True)
         self._turn = threading.Lock()
         self.began = time.monotonic()

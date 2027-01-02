@@ -13,7 +13,8 @@ _SECRET = "802-11-wireless-security"
 async def scan(rctx, args: dict, secret: dict) -> None:
     port = await nm.wifi(rctx)
     rc, _, err = await rctx.run(["nmcli", "device", "wifi", "rescan", "ifname", port.iface])
-    if rc != 0 and "immediately" not in err:        # the last scan was seconds ago: the list is new anyway
+    # a scan of seconds ago or one that runs: the list is new anyway
+    if rc != 0 and "immediately" not in err and "already scanning" not in err:
         raise VpcError("failed", "The search did not start.")
 
 
@@ -34,15 +35,18 @@ async def forget(rctx, args: dict, secret: dict) -> dict | None:
     nm.settled(rctx)
     port, target = await nm.wifi(rctx), await nm.profile(rctx, args["uuid"], nmcli.WIFI)
 
-    async def delete() -> None:
-        await out(rctx, ["nmcli", "connection", "delete", "uuid", target.uuid])
+    away = ["nmcli", "connection", "delete", "uuid", target.uuid]
     if not target.active:
-        return await delete()
+        return await nm.direct(rctx, away)
 
     async def apply() -> None:
-        await out(rctx, ["nmcli", "-w", "20", "connection", "down", "uuid", target.uuid])
-    return await nm.change(rctx, f"Forgetting {target.name}", [port.iface], apply,
-                           [nm.back("port", port.iface, target.uuid)], keep=delete)
+        await nm.call(rctx, ["nmcli", "-w", "20", "connection", "down", "uuid", target.uuid])
+
+    async def delete() -> None:
+        await nm.call(rctx, away)
+    iface = target.iface or port.iface             # the card it runs on, which need not be the first one
+    return await nm.change(rctx, f"Forgetting {target.name}", [iface], apply,
+                           [nm.back("port", iface, target.uuid)], keep=delete)
 
 
 def _for_qr(text: str) -> str:
@@ -57,7 +61,7 @@ async def share(rctx, args: dict, secret: dict) -> dict:
                      said="NetworkManager did not give the password.")
     found = nmcli.values(text)
     kind, hidden, password, ssid = (found.get(name, "") for name in names)
-    kinds = {"wpa-psk": "WPA", "sae": "SAE", "": "nopass", "owe": "nopass"}
+    kinds = {"wpa-psk": "WPA", "sae": "WPA", "": "nopass", "owe": "nopass"}     # as nmcli writes its own code
     if kind not in kinds or not ssid:
         raise VpcError("not_supported", "This kind of network has no password that could be shared.")
     if kinds[kind] != "nopass" and not password:
@@ -78,7 +82,10 @@ async def _need_on(rctx) -> None:
 async def radio(rctx, args: dict, secret: dict) -> dict | None:
     port = await nm.wifi(rctx)
     if args["on"]:
-        await out(rctx, ["nmcli", "radio", "wifi", "on"])
+        await nm.call(rctx, ["nmcli", "radio", "wifi", "on"])
+        # nmcli says yes also while a key or a switch of the case keeps it off
+        if (await out(rctx, ["nmcli", "-t", "-f", "WIFI-HW", "radio"])).strip() == "disabled":
+            raise VpcError("failed", f"A switch or key on {rctx.config.pc} itself keeps Wi-Fi off.")
         return None
     nm.settled(rctx)
     await _need_on(rctx)
@@ -86,7 +93,7 @@ async def radio(rctx, args: dict, secret: dict) -> dict | None:
         raise VpcError("refused", "Wi-Fi is the only link. Use 'Off for a while'.")
 
     async def apply() -> None:
-        await out(rctx, ["nmcli", "radio", "wifi", "off"])
+        await nm.call(rctx, ["nmcli", "radio", "wifi", "off"])
     return await nm.change(rctx, "Wi-Fi off", [], apply, [nm.back("radio", port.uuid or "-")])
 
 

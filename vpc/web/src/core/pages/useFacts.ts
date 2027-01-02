@@ -2,7 +2,7 @@ import { useEffect, useMemo } from 'react';
 import { useLink, useLinkState, usePcs, useTopicState } from '../state/hooks.ts';
 import type { ClaudeSession, Facts, Live, Slow, Term, Updates } from '../types/home.ts';
 import type { Link } from '../types/link.ts';
-import { noteCpu } from './course.ts';
+import { noteCpu, seedCpu } from './course.ts';
 import { freeOf, needsOf, terminalsOf } from './needs.ts';
 import { useOwnPageMissing } from './OwnPage.tsx';
 import { useAudit } from './useAudit.ts';
@@ -34,21 +34,26 @@ export function useFacts(link: Link, withLog: boolean): Facts {
     return {
       live: figures, stale: live.stale, at: live.at, free: root ? freeOf(root) : null, log: log ?? [],
       needs: needsOf(name, {
-        slow, live: figures, updates, reboot: identity?.reboot_required, failed: unlocked ? services?.failed : undefined, guard: guard?.state, own: missing ? { first } : null,
+        slow, live: figures, updates, reboot: identity?.reboot_required, failed: unlocked ? services?.failed : undefined, guard: guard?.state, gnome: caps.gnome !== false,
+        own: missing ? { first } : null,
       }),
       terminals: unlocked ? terminalsOf(name, terms?.rows ?? [], claude?.rows ?? []) : [],
     };
-  }, [name, shut, figures, live.stale, live.at, slow, updates, identity, services, guard, terms, claude, unlocked, missing, first, log]);
+  }, [name, shut, figures, live.stale, live.at, slow, updates, identity, services, guard, terms, claude, unlocked, missing, first, log, caps.gnome]);
 }
 
-/** Every reading counts for the course, also those that come between two drawings. */
+/** Every reading counts for the course, also those that come between two drawings, and before them what the PC has kept. */
 function useCpu(name: string): void {
   const link = useLink(name);
   useEffect(() => {
     if (!link) return undefined;
-    const handle = link.topic('live');
-    const note = () => { const { data, stale } = handle.get(); if (data && !stale) noteCpu(name, (data as Live).cpu.pct); };
-    note();
-    return handle.subscribe(note);
+    const follow = (topic: string, take: (data: unknown) => void) => {
+      const handle = link.topic(topic);
+      const note = () => { const { data, stale } = handle.get(); if (data && !stale) take(data); };
+      note();
+      return handle.subscribe(note);
+    };
+    const ends = [follow('slow', (data) => seedCpu(name, (data as Slow).course)), follow('live', (data) => noteCpu(name, (data as Live).cpu.pct))];
+    return () => ends.forEach((end) => end());
   }, [link, name]);
 }

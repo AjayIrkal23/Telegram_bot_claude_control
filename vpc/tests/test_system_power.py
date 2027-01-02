@@ -39,6 +39,27 @@ def test_sessions_say_who_is_there_locked_and_idle():
          "idle_s": None}]                                  # the manager's session is no one sitting there
 
 
+def test_one_login_that_ends_between_the_questions_does_not_hide_the_others():
+    said = "Failed to get path for session '9': No session '9' known\n"
+    ctx = FakeCtx(runs=[
+        (LIST, "2 1000 docketrun\n9 1001 colleague\n"), (DISPLAY, "\n"), show("2", "docketrun"),
+        (["loginctl", "show-session", "2", "9"], 1, show("2", "docketrun")[1], said),
+        (["loginctl", "show-session", "9"], 1, "", said)])
+    assert [row["id"] for row in asyncio.run(sessions.read(ctx, {}))["rows"]] == ["2"]
+
+
+def test_a_silent_logind_is_not_taken_for_an_empty_pc():
+    ctx = FakeCtx("girni", runs=[(LIST, 1, "", "Failed to list sessions: Connection timed out\n")])
+    with pytest.raises(VpcError) as error:
+        asyncio.run(sessions.read(ctx, {}))
+    assert error.value.msg == "girni did not say who is logged in."
+
+
+def test_root_at_the_console_counts_as_logged_in_on_a_newer_systemd():
+    ctx = FakeCtx(runs=[(LIST, "7 0 root\n"), (DISPLAY, "\n"), show("7", "root", "tty", cls="user-early")])
+    assert [row["user"] for row in asyncio.run(sessions.read(ctx, {}))["rows"]] == ["root"]
+
+
 def test_users_are_the_people_with_their_rights(monkeypatch):
     monkeypatch.setattr(sessions.os, "getuid", lambda: 1000)
     ctx = FakeCtx(runs=[
@@ -94,6 +115,16 @@ def test_power_screen_off_and_screen_on_set_the_save_mode_of_mutter():
     assert all(env["DBUS_SESSION_BUS_ADDRESS"] for env in ctx.envs)
 
 
+@pytest.mark.parametrize("call", [power.screen_off, power.screen_on])
+def test_screens_without_a_desktop_say_that_nobody_is_logged_in(call):
+    said = ("Failed to set property PowerSaveMode on interface org.gnome.Mutter.DisplayConfig: The name "
+            "org.gnome.Mutter.DisplayConfig was not provided by any .service files\n")
+    ctx = FakeCtx("girni", runs=[(["busctl"], 1, "", said)])
+    with pytest.raises(VpcError) as error:
+        asyncio.run(call(ctx, {}))
+    assert (error.value.code, error.value.msg) == ("not_supported", "Nobody is logged in at the desktop of girni.")
+
+
 def test_power_profile_sets_the_mode_and_says_when_it_may_not():
     ctx = FakeCtx(runs=[(["busctl"], "")])
     asyncio.run(power.profile(ctx, {"name": "power-saver"}))
@@ -115,7 +146,7 @@ def girni(tmp_path, monkeypatch):
     process(tmp_path / "proc", 12, "bash", ["bash"])
     process(tmp_path / "proc", 13, "anydesk", ["/usr/bin/anydesk", "--service"])
     (tmp_path / "docker.pid").write_text("1")
-    monkeypatch.setattr(impact, "DOCKER_PID", str(tmp_path / "docker.pid"))
+    monkeypatch.setattr(impact.containers, "DOCKER_PID", str(tmp_path / "docker.pid"))
     monkeypatch.setattr(impact.unixhttp, "get_json", lambda *a, **k: [
         {"Names": ["/cvat_server"], "Labels": {"com.docker.compose.project": "cvat"}},
         {"Names": ["/dva_onair_psql"], "Labels": {}}, {"Names": ["/mine"], "Labels": {}}])
@@ -182,3 +213,30 @@ def test_power_wake_refuses_a_name_that_the_settings_do_not_have(monkeypatch):
     with pytest.raises(VpcError) as error:
         asyncio.run(impact.wake(ctx, {"name": "rohit"}))
     assert error.value.code == "not_found" and not sent and not ctx.ran
+
+
+@pytest.mark.parametrize("address", ["04:42:1a:1b:a6", "the desktop", 4])
+def test_power_wake_says_when_the_address_in_the_settings_is_wrong(address, monkeypatch):
+    sent = []
+    monkeypatch.setattr(impact, "send", lambda *a: sent.append(a))
+    ctx = FakeCtx("girni", config={"wake": {"mercy": address}})
+    with pytest.raises(VpcError) as error:
+        asyncio.run(impact.wake(ctx, {"name": "mercy"}))
+    assert error.value.code == "failed" and "settings of girni is wrong" in error.value.msg and not sent
+
+
+def test_a_login_that_is_over_is_not_listed_but_still_counts_for_a_restart():
+    """logind keeps a session "closing" while something it started still runs: nobody is there, a restart ends it."""
+    over = show("7", "colleague", "tty", remote="yes")[1].replace("State=active", "State=closing")
+    ctx = FakeCtx("mercy", runs=[(LIST, "  7 1001 colleague -  4001 user - no -\n"), (DISPLAY, "\n"),
+                                 (["loginctl", "show-session", "7"], over)])
+    assert asyncio.run(sessions.read(ctx, {}))["rows"] == []
+    assert asyncio.run(impact.impact(ctx, {}))["users"] == [{"user": "colleague", "idle_s": None}]
+
+
+def test_a_pc_without_power_modes_says_so():
+    said = ("Failed to set property ActiveProfile on interface net.hadess.PowerProfiles: The name "
+            "net.hadess.PowerProfiles was not provided by any .service files\n")
+    with pytest.raises(VpcError) as error:
+        asyncio.run(power.profile(FakeCtx("girni", runs=[(["busctl"], 1, "", said)]), {"name": "performance"}))
+    assert error.value.code == "not_supported" and error.value.msg == "girni has no power modes."

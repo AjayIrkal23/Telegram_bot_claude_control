@@ -1,0 +1,20 @@
+#!/bin/sh
+# dpkg holds its lock here, so an update runs in a unit of its own. This script always ends with 0: a package that is
+# left half configured blocks every other installation on the PC.
+set -u
+SETUP=/etc/vpc/setup.json
+[ "${1:-}" = configure ] || exit 0
+have=
+done_=
+if [ -f "$SETUP" ]; then
+    have=$(sed -n 's/.*"build": *"\([0-9.-]*\)".*/\1/p' "$SETUP" | head -n 1)
+    done_=$(sed -n 's/.*"state": *"\(done\)".*/\1/p' "$SETUP" | head -n 1)
+fi
+if [ -z "$have" ]; then
+    echo "Open 'Set up Docketrun Assist', or run docketrun-assist-setup."
+elif [ "$have" != "@build@" ] && [ -n "$done_" ]; then
+    systemd-run --collect --quiet --unit=vpc-setup-update \
+        /usr/bin/python3 -I -B /usr/lib/docketrun-assist/install/main.py --update ||
+        echo "To update, run docketrun-assist-setup."
+fi
+exit 0

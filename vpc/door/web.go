@@ -22,10 +22,9 @@ const (
 
 // web is everything that the door answers over HTTP (contracts 4). What is not listed there does not exist: no redirect, no list of a folder.
 type web struct {
-	files    *os.Root
-	origins  []string
-	page, tg string // Content-Security-Policy of the two pages
-	agent    *httputil.ReverseProxy
+	files *os.Root
+	c     *config // which pages may come in and which PCs they may call, as it is at each request
+	agent *httputil.ReverseProxy
 }
 
 func newWeb(c *config, dialAgent func(context.Context) (net.Conn, error)) (*web, error) {
@@ -33,7 +32,7 @@ func newWeb(c *config, dialAgent func(context.Context) (net.Conn, error)) (*web,
 	if err != nil {
 		return nil, err
 	}
-	return &web{files: files, origins: c.Origins, page: c.policy("'none'"), tg: c.policy(telegram), agent: agentProxy(dialAgent)}, nil
+	return &web{files: files, c: c, agent: agentProxy(dialAgent)}, nil
 }
 
 func (d *web) server(tlsConfig *tls.Config) *http.Server {
@@ -85,17 +84,21 @@ func (d *web) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case reads && file != "":
 		switch path {
 		case "/":
-			h.Set("Content-Security-Policy", d.page)
+			h.Set("Content-Security-Policy", d.c.policy("'none'"))
 			h.Set("Cross-Origin-Opener-Policy", "same-origin")
 		case "/tg/":
-			h.Set("Content-Security-Policy", d.tg)
+			h.Set("Content-Security-Policy", d.c.policy(telegram))
 		}
-		d.serveFile(w, r, file, cache)
-	case r.Method == http.MethodGet && (path == "/ws/rpc" || path == "/ws/term" || path == "/ws/screen"):
-		d.socket(w, r)
+		if !d.serveKept(w, r, path, cache) {
+			d.serveFile(w, r, file, cache)
+		}
+	case r.Method == http.MethodGet && (path == "/ws/rpc" || path == "/ws/term" || path == "/ws/screen" || path == "/ws/talk"):
+		d.socket(w, r, d.c.origins())
+	case r.Method == http.MethodGet && path == "/ws/peer": // the agent of another of his PCs, which names the address that it calls (27.4)
+		d.socket(w, r, []string{"https://" + d.c.Host})
 	case reads && hasToken(path, "/dl/"): // some clients ask with HEAD first; the agent keeps the token good for it
 		h.Set("Vary", "Origin")
-		if d.allowed(r) || slices.Equal(r.Header["Origin"], []string{telegramWeb}) {
+		if allowed(r, d.c.origins()) || slices.Equal(r.Header["Origin"], []string{telegramWeb}) {
 			h.Set("Access-Control-Allow-Origin", r.Header.Get("Origin"))
 		}
 		h.Set("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'")
@@ -117,13 +120,13 @@ func hasToken(path, prefix string) bool {
 }
 
 // allowed says whether the page that asks is one of ours. A browser always names it for sockets and uploads.
-func (d *web) allowed(r *http.Request) bool {
+func allowed(r *http.Request, origins []string) bool {
 	origin := r.Header["Origin"]
-	return len(origin) == 1 && slices.Contains(d.origins, origin[0])
+	return len(origin) == 1 && slices.Contains(origins, origin[0])
 }
 
-func (d *web) socket(w http.ResponseWriter, r *http.Request) {
-	if !d.allowed(r) {
+func (d *web) socket(w http.ResponseWriter, r *http.Request, origins []string) {
+	if !allowed(r, origins) {
 		http.Error(w, "forbidden", http.StatusForbidden)
 		return
 	}
@@ -138,7 +141,7 @@ func (d *web) socket(w http.ResponseWriter, r *http.Request) {
 }
 
 func (d *web) upload(w http.ResponseWriter, r *http.Request) {
-	if !d.allowed(r) {
+	if !allowed(r, d.c.origins()) {
 		http.Error(w, "forbidden", http.StatusForbidden)
 		return
 	}

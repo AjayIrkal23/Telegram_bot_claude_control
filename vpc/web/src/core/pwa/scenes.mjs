@@ -12,17 +12,17 @@ const BEFORE = [
 const config = { build: '2099-01-01.2', changes: [{ build: '2099-01-01.2', what: NEWS }, { build: '2099-01-01.1', what: BEFORE }] };
 
 const all = ['access', 'change', 'job', 'disk', 'away', 'forward'].map((kind) => ({ kind, on: kind !== 'forward' }));
-/** `push.*` of one PC: it answers what the page has sent before. */
-const push = (state = { kinds: null, quiet: '', sub: null }) => {
-  const key = 'BAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQ';
-  const get = () => ({ key, all, ...state });
-  return {
-    'push.get': get, 'push.off': () => { Object.assign(state, { kinds: null, sub: null }); return true; }, 'push.test': true,
-    'push.set': ({ kinds, quiet = state.quiet }) => { Object.assign(state, { kinds, quiet, sub: 'there' }); return get(); },
-  };
+const key = 'BAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQ';
+const kept = new WeakMap();
+/** What the page has told one PC. It belongs to the PC, not to the scene: a run opens one scene many times, each time with new PCs. */
+const told = (fake) => kept.get(fake) ?? kept.set(fake, { kinds: null, quiet: '', sub: null }).get(fake);
+const get = (_, fake) => ({ key, all, ...told(fake) });
+/** `push.*` of a PC: it answers what the page has sent before. */
+const push = {
+  'push.get': get, 'push.off': (_, fake) => { Object.assign(told(fake), { kinds: null, sub: null }); return true; }, 'push.test': true,
+  'push.set': ({ kinds, quiet }, fake) => { Object.assign(told(fake), { kinds, quiet: quiet ?? told(fake).quiet, sub: 'there' }); return get(null, fake); },
 };
-/** New for each window: `set` is read again every time. */
-const given = () => ({ mercy: { acts: push() }, girni: { acts: push() } });
+const pcs = { mercy: { acts: push }, girni: { acts: push } };
 
 /** A browser that has said yes and gives subscriptions without asking its maker's service. */
 const allowed = () => {
@@ -85,9 +85,9 @@ export const scenes = [
       await see('do not fit')({ page });
     },
   },
-  { name: 'notify', set: { path: APP, init: allowed, get pcs() { return given(); } }, do: async (now) => { await switchOn(now); await see('Notifications on this')(now); } },
+  { name: 'notify', set: { path: APP, init: allowed, pcs }, do: async (now) => { await switchOn(now); await see('Notifications on this')(now); } },
   {
-    name: 'notify-quiet', set: { path: APP, init: allowed, get pcs() { return given(); } },
+    name: 'notify-quiet', set: { path: APP, init: allowed, pcs },
     do: async (now) => {
       const { page } = now;
       await switchOn(now);
@@ -98,11 +98,25 @@ export const scenes = [
       await page.getByText('Did it arrive?').scrollIntoViewIfNeeded();
     },
   },
-  { name: 'notify-blocked', set: { path: APP, init: blocked, get pcs() { return given(); } }, do: see('Notifications are blocked') },
-  { name: 'notify-locked', set: { path: APP, init: allowed, get pcs() { return { mercy: { acts: push() }, girni: { acts: push(), unlocked: false } }; } }, do: see('Unlock girni to see') },
+  {
+    name: 'notify-quiet-same', set: { path: APP, init: allowed, pcs },
+    do: async (now) => {
+      const { page } = now;
+      await switchOn(now);
+      await page.getByRole('switch', { name: 'Quiet hours' }).first().click();
+      await page.getByLabel('From', { exact: true }).fill('06:15');
+      await page.getByLabel('To', { exact: true }).fill('06:15');
+      await page.evaluate(() => document.activeElement.blur());        // a marked part of a time field is the browser's own colours
+      await see('two different times')(now);
+    },
+  },
+  { name: 'notify-away', set: { path: APP, init: allowed, pcs: { mercy: { online: false }, girni: { online: false } } }, do: see('No PC answers just now') },
+  { name: 'notify-blocked', set: { path: APP, init: blocked, pcs }, do: see('Notifications are blocked') },
+  { name: 'notify-locked', set: { path: APP, init: allowed, pcs: { ...pcs, girni: { acts: push, unlocked: false } } }, do: see('Unlock girni to see') },
   { name: 'app-telegram', set: { door: 'tg', path: APP }, do: see('Here the chat tells you') },
   { name: 'app-iphone', set: { path: APP, size: 'phone', agent: IPHONE }, do: see('An iPhone or iPad gives') },
-  { name: 'offer-install', set: { init: offers, get pcs() { return given(); } }, wait: 1500, do: see('Opens like an app') },
-  { name: 'offer-iphone', set: { size: 'phone', agent: IPHONE, get pcs() { return given(); } }, wait: 1500, do: see('Add to Home Screen') },
-  { name: 'offer-notify', set: { init: both, get pcs() { return given(); } }, wait: 1500, do: see('Shall your PCs') },
+  { name: 'app-iphone-inside', set: { path: APP, size: 'phone', agent: IPHONE.replace(/ Version\/.*/, ' Mobile/15E148 Instagram 400.0') }, do: see('in Safari first') },
+  { name: 'offer-install', set: { init: offers, pcs }, wait: 1500, do: see('Opens like an app') },
+  { name: 'offer-iphone', set: { size: 'phone', agent: IPHONE, pcs }, wait: 1500, do: see('Add to Home Screen') },
+  { name: 'offer-notify', set: { init: both, pcs }, wait: 1500, do: see('Shall your PCs') },
 ];

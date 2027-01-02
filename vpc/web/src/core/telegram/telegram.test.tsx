@@ -7,9 +7,10 @@ import { Overlays, Toasts } from '../shell/Overlays.tsx';
 import { startApp } from '../state/app.ts';
 import { holdPage } from '../state/hold.ts';
 import { go, replace } from '../state/nav.ts';
-import { holdToConfirm, typePin } from '../testing.tsx';
+import { holdToConfirm, renderApp, typePin } from '../testing.tsx';
 import { fakeNet, paired, type FakeNet } from '../testing/fakeNet.ts';
 import { enterTelegram, leaveTelegram, type FakeTelegram } from '../testing/fakeTelegram.ts';
+import { fingerprintReady, saveFingerprint } from './biometric.ts';
 import { bindTelegramButtons, useBackButton, useMainButton, useShownMain } from './buttons.ts';
 import { deviceName, isPhone, platform } from './telegram.ts';
 
@@ -91,6 +92,27 @@ test('an old token is taken out, the keypad stays, and the next PIN renews it', 
   expect(Object.keys(tokens()).sort()).toEqual(['girni', 'mercy']);
 });
 
+test('two that ask for the fingerprint at the same moment both get an answer', async () => {
+  await both();
+  const manager = window.Telegram!.WebApp!.BiometricManager;
+  let answer = () => {};
+  Object.defineProperty(manager, 'isInited', { configurable: true, get: () => false });
+  manager.init = vi.fn((done) => { answer = done!; return manager; });          // it may keep only the last one who asked
+  const asked = Promise.all([fingerprintReady(), fingerprintReady()]);
+  answer();
+  expect(await asked).toEqual([true, true]);
+  expect(manager.init).toHaveBeenCalledTimes(1);
+});
+
+test.each([[1, 'mercy'], [2, 'your PCs']])('asking for the fingerprint speaks of what it unlocks, with %i', async (many, words) => {
+  telegram.bio.granted = false;
+  const { mercy, girni } = await both();
+  startApp({ pc: 'mercy', build: '1', bot: 'b', caa: true, pcs: [mercy.pc, girni.pc] }, [mercy, girni].slice(0, many), []);
+  const ask = vi.spyOn(window.Telegram!.WebApp!.BiometricManager, 'requestAccess');
+  await saveFingerprint('mercy', 'a token');
+  expect(ask.mock.calls[0][0]).toEqual({ reason: `Unlock ${words} without typing the PIN` });
+});
+
 test('girni\'s own page never offers the fingerprint, so it never reads mercy\'s token', async () => {
   const net = await fakeNet();
   const girni = await paired(net, 'girni', false);
@@ -119,6 +141,17 @@ test('Telegram\'s buttons get one handler for good, whatever is on view', () => 
   expect(pressed).toEqual(['two']);
   view.unmount();
   expect(telegram.main.is_visible).toBe(false);
+});
+
+test('a finger that drags on the live screen, in a terminal or in the editor does not close the app', () => {
+  renderApp(['mercy', 'files']);
+  expect(telegram.swipes).toBe(true);
+  for (const path of [['mercy', 'files', 'code'], ['mercy', 'terminal'], ['mercy', 'screen']]) {
+    act(() => replace(path));
+    expect(telegram.swipes).toBe(false);
+    act(() => replace(['mercy', 'files']));
+    expect(telegram.swipes).toBe(true);
+  }
 });
 
 test('Back is there on every page but Home', () => {

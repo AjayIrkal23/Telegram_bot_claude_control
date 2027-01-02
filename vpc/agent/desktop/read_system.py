@@ -12,6 +12,9 @@ from .row import key
 COLOR = ("org.gnome.SettingsDaemon.Color", "/org/gnome/SettingsDaemon/Color", "org.gnome.SettingsDaemon.Color")
 ACCOUNTS = ("org.freedesktop.Accounts", "org.freedesktop.Accounts.User")
 SERVER_CLOCK = "A server keeps its time zone."
+# fwupd's HSI level 0 to 3 and above, in the words of GNOME's own page rather than its code
+PROTECTION = ("Hardly any", "Minimal", "Basic", "Extended")
+SYSTEMD = "/run/systemd/system"                 # there while systemd runs the PC
 
 
 def user_path(ctx) -> str:
@@ -19,8 +22,11 @@ def user_path(ctx) -> str:
 
 
 async def frac(look: Look, row, got: list) -> dict:
-    if look.env.get("XDG_SESSION_TYPE") != "x11":
+    session = look.env.get("XDG_SESSION_TYPE")
+    if session == "wayland":
         return {"absent": f"{look.pc} runs Wayland, which needs no such switch."}
+    if session != "x11":
+        return {"absent": f"Nobody is logged in at {look.pc}."}
     return {"value": "x11-randr-fractional-scaling" in ok(got)[0]["value"]}
 
 
@@ -61,6 +67,9 @@ async def history(look: Look, row, got: list) -> dict:
 
 
 async def housekeeping(look: Look, row, got: list) -> dict:
+    # GNOME never deletes temporary files where systemd runs (that is systemd's work there): no button that does nothing
+    if row.arg == "RemoveTempFiles" and os.path.exists(SYSTEMD):
+        return {"absent": f"{look.pc} clears its temporary files by itself."}
     there = await probe.reply(look.ctx, ["busctl", "--user", "--json=short", "call", "org.freedesktop.DBus",
                                          "/org/freedesktop/DBus", "org.freedesktop.DBus", "NameHasOwner", "s",
                                          "org.gnome.SettingsDaemon.Housekeeping"], look.env)
@@ -91,9 +100,13 @@ async def connectivity(look: Look, row, got: list) -> dict:
 
 
 async def security(look: Look, row, got: list) -> dict | None:
-    out = await probe.output(look.ctx, ["fwupdmgr", "security"], timeout=30)
-    found = re.search(r"Host Security ID:\s*(?:\x1b\[[\d;]*m)*(HSI:\d[!+]*)", out or "")
-    return {"value": found[1]} if found else None
+    # The property, not `fwupdmgr security`: that one refuses without --force on fwupd 1.7 (Ubuntu 22.04).
+    said = await probe.bus(look.ctx, "org.freedesktop.fwupd", "/", "org.freedesktop.fwupd", "HostSecurityId")
+    found = re.match(r"HSI:(\d)([!+]*)", str(said or ""))
+    if not found:
+        return None
+    level, warns = int(found[1]), ", with warnings" if "!" in found[2] else ""
+    return {"value": f"{PROTECTION[min(level, 3)]} protection (level {level}){warns}"}
 
 
 async def forward(look: Look, row, got: list) -> dict:
@@ -107,37 +120,48 @@ async def _locales(look: Look) -> list:
     return [(one, one.replace(".utf8", "")) for one in (out or "").split() if one.endswith(".utf8")]
 
 
-async def formats(look: Look, row, got: list) -> dict:
-    value = ok(got)[0]["value"].replace("UTF-8", "utf8")
+async def _locale(look: Look, value: str, nothing: str) -> dict:
+    """The view of a row whose value is one of the locales; `en_US`, `en_US.UTF-8` and `en_US.utf8` are the same one."""
     found = await _locales(look)
-    listed = found if value in [code for code, _ in found] else [(value, value or "Like the language"), *found]
-    return {"value": value, "options": options(listed)}
+    codes = [code for code, _ in found]
+    value = next((one for one in (value.replace("UTF-8", "utf8"), f"{value}.utf8") if one in codes), value)
+    return {"value": value, "options": options(found if value in codes else [(value, value or nothing), *found])}
+
+
+async def formats(look: Look, row, got: list) -> dict:
+    return await _locale(look, ok(got)[0]["value"], "Like the language")
 
 
 async def language(look: Look, row, got: list) -> dict:
     value = await probe.bus(look.ctx, ACCOUNTS[0], user_path(look.ctx), ACCOUNTS[1], "Language")
     if value is None:
         return {"absent": f"The account of {look.pc} cannot be read."}
-    found = await _locales(look)
-    value = value.replace("UTF-8", "utf8")
-    listed = found if value in [code for code, _ in found] else [(value, value or "Like the system"), *found]
-    return {"value": value, "options": options(listed)}
+    view = await _locale(look, value, "Like the system")
+    # `C` is no language: Ubuntu makes English of it, or leaves what was there, without a word
+    view["options"] = [one for one in view["options"] if one["v"] == view["value"] or not one["v"].startswith("C.")]
+    return view
 
 
 async def clock24(look: Look, row, got: list) -> dict:
     return {"value": ok(got)[0]["value"] == "24h"}
 
 
+async def _ntp(look: Look) -> str | None:
+    return await look.once("ntp", lambda: probe.output(look.ctx, ["timedatectl", "show", "-p", "NTP", "--value"]))
+
+
 async def ntp(look: Look, row, got: list) -> dict:
     if look.shared:
         return {"absent": SERVER_CLOCK}
-    out = await probe.output(look.ctx, ["timedatectl", "show", "-p", "NTP", "--value"])
+    out = await _ntp(look)
     return {"value": out.strip() == "yes"} if out else {"absent": "The clock cannot be read."}
 
 
 async def time_(look: Look, row, got: list) -> dict:
     if look.shared:
         return {"absent": SERVER_CLOCK}
+    if (await _ntp(look) or "").strip() == "yes":   # `timedatectl set-time` refuses then, and GNOME greys its row too
+        return {"absent": f"{look.pc} sets its clock by itself."}
     return {"value": datetime.datetime.now().strftime("%Y-%m-%dT%H:%M")}
 
 

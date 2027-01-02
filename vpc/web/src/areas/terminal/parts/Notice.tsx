@@ -1,12 +1,13 @@
 import { IconLock, IconPlugConnectedX } from '@tabler/icons-react';
 import { useEffect, useState } from 'react';
-import { Button, Loading, requestUnlock, useLink, usePc } from '../../../core/index.ts';
+import { Button, requestUnlock, useLink, usePc } from '../../../core/index.ts';
+import { Unread } from '../../overview/Unread.tsx';
 import type { LineState } from '../types/term.ts';
 import css from './parts.module.css';
 
 const QUIET_MS = 700;
 
-/** What stands over the picture while no key arrives. What was seen last stays behind it. */
+/** What stands over the picture while no key arrives. What was seen last stays behind it, but not without the unlock. */
 export function Notice({ line, first, onAgain, onGone }: { line: LineState; first: boolean; onAgain: () => void; onGone: () => void }) {
   const pc = usePc();
   const link = useLink();
@@ -36,13 +37,14 @@ export function Notice({ line, first, onAgain, onGone }: { line: LineState; firs
     );
   }
   if (line.phase === 'ended') {
-    return <p className={css.strip} role="status">It has ended with {line.status}. You can still read it and copy from it.</p>;
+    return <p className={css.strip} role="status" data-ended>It has ended{line.status === null ? '' : ` with ${line.status}`}. You can still read it and copy from it.</p>;
   }
-  if (first) return <div className={css.cover}><Loading count={1} onRetry={onAgain} /></div>;
+  if (first && line.why) return <div className={css.cover}><p role="alert">{line.why}</p><Button kind="primary" onClick={onAgain}>Try again</Button></div>;
+  if (first) return <div className={css.cover}><Unread error={null} again={onAgain} count={1} /></div>;
   return late ? (
     <p className={css.strip} role="status">
       <IconPlugConnectedX size={18} stroke={1.8} aria-hidden="true" />
-      <span>Reconnecting to {pc.name}. What you type now is not sent.</span>
+      <span>{line.why ?? `Reconnecting to ${pc.name}.`} What you type now is not sent.</span>
     </p>
   ) : null;
 }

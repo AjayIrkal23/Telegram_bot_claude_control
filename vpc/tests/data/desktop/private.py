@@ -17,8 +17,12 @@ def keyfile(tmp: Path) -> Path:
 
 
 def tripwire(env: dict) -> None:
-    """A write to dconf would change the desktop of whoever works at this PC."""
-    assert env and env.get("GSETTINGS_BACKEND") == "keyfile", "the helper would write into the real dconf"
+    """A write to dconf would change the desktop of whoever works at this PC, unless it is the dconf of `Bus.dconf`."""
+    assert env, "no environment: the helper would write into the real dconf"
+    own = all(env.get(name, "").startswith(start) for name, start in (
+        ("DBUS_SESSION_BUS_ADDRESS", "unix:path=/tmp/"), ("XDG_CONFIG_HOME", "/tmp/"), ("XDG_RUNTIME_DIR", "/tmp/")))
+    backend = env.get("GSETTINGS_BACKEND")
+    assert backend == "keyfile" or backend == "dconf" and own, "the helper would write into the real dconf"
     for kind in ("SESSION", "SYSTEM"):
         bus = env.get(f"DBUS_{kind}_BUS_ADDRESS", "")
         assert not bus or bus.startswith("unix:path=/tmp/"), f"the helper could reach the real {kind.lower()} bus"

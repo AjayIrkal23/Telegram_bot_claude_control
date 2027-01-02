@@ -5,6 +5,7 @@ import { Lines } from './Lines.tsx';
 import rows_ from './lines.module.css';
 import css from './project.module.css';
 import { saysOf } from './tree.ts';
+import { FileName } from '../../../core/kit/FileName.tsx';
 
 type Line = { kind: 'title'; text: string } | { kind: 'row'; row: GitRow; base: Compared['base'] };
 
@@ -29,7 +30,8 @@ export function Changes({ work, project, onOpened }: { work: Work; project: Proj
       <p className={css.says} role="status">{`${git.detached ? `At commit ${git.branch}, on no branch` : git.branch}${git.state ? `, ${git.state}` : ''}${git.ahead ? `, ${git.ahead} ahead` : ''}${git.behind ? `, ${git.behind} behind` : ''}`}</p>
       {!lines.length ? <Empty text="Everything is committed." /> : (
         <Lines items={lines} role="listbox" label={`Changes in ${project.name}`} keyOf={(line) => (line.kind === 'title' ? line.text : `${line.base} ${line.row.index}${line.row.work} ${line.row.path}`)}
-          state={(line) => (line.kind === 'row' ? { says: `${line.row.from ? `${line.row.from} → ` : ''}${line.row.path}, ${saysOf(line.base === 'index' || line.row.index === '.' ? line.row.work : line.row.index)}` } : {})}
+          heading={(line) => line.kind === 'title'}
+          state={(line) => (line.kind === 'row' ?{ says: `${line.row.from ? `${line.row.from} → ` : ''}${line.row.path}, ${saysOf(line.base === 'index' || line.row.index === '.' ? line.row.work : line.row.index)}` } : {})}
           onOpen={(line) => {
             if (line.kind === 'title') return;
             const full = path.join(project.root, line.row.path);
@@ -39,7 +41,7 @@ export function Changes({ work, project, onOpened }: { work: Work; project: Proj
           }}
           render={(line) => (line.kind === 'title' ? <div className={rows_.title}>{line.text}</div> : (
             <div className={rows_.file} data-mark={line.base === 'index' || line.row.index === '.' ? line.row.work : line.row.index}>
-              <span className={rows_.name} data-cut><b>{path.name(line.row.path.replace(/\/$/, ''))}</b> <small>{path.folder(line.row.path.replace(/\/$/, ''))}</small></span>
+              <span className={rows_.name} data-cut><b><FileName name={path.name(line.row.path.replace(/\/$/, ''))} /></b> <small>{path.folder(line.row.path.replace(/\/$/, ''))}</small></span>
               <span className={rows_.mark} aria-hidden="true">{line.base === 'index' || line.row.index === '.' ? line.row.work : line.row.index}</span>
             </div>
           ))} />

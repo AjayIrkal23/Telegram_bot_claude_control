@@ -13,7 +13,8 @@ DOC = Path(os.environ.get("VPC_CONTRACTS", RUN / "spec/contracts.md"))
 pytestmark = pytest.mark.skipif(not DOC.exists(), reason=f"no contracts on this PC: {DOC}")
 ASK_IF = {"off": {"on": False}, "on": {"on": True}, "shared": {"shared": True}, "rev if active": {},
           "stop": {"op": ["stop"]}, "stop, disable": {"op": ["stop", "disable"]},
-          "stop, restart": {"op": ["stop", "restart"]}, "source, on mercy": {"kind": "source", "pc": "mercy"}}
+          "stop, restart": {"op": ["stop", "restart"]}, "source": {"kind": "source"}}
+MORE = "### 27.6 Actions, topic, page, ops"        # rows and a page that belong to the tables of 10.3, 10.4 and 17
 TYPE = r"(bool|int(?:\([^)]*\))?|num(?:\([^)]*\))?|str(?:\(\d+\))?|enum\([^)]*\)|list\([^)]*\)|path)(\?)?"
 
 
@@ -63,10 +64,19 @@ def args_of(cell: str) -> dict:
     return found
 
 
+def as_stated_before(args: dict, action_id: str, known: dict) -> dict:
+    """A row that only names an argument means the type that a row above gave it."""
+    full = {name: stated if stated[0] else known.get(name, stated) for name, stated in args.items()}
+    if action_id != "files.to_chat":                  # its smaller limit is for itself alone
+        known.update(full)
+    return full
+
+
 def actions() -> dict[str, dict]:
     out: dict[str, dict] = {}
+    known: dict = {"path": ("path", False)}
     previous_args: dict = {}
-    for ids_cell, args_cell, level_cell, guard_cell, text in table("### 10.3 Actions", 5):
+    for ids_cell, args_cell, level_cell, guard_cell, text in table("### 10.3 Actions", 5) + table(MORE, 5):
         ids = expand(ids_cell)
         pairs = [re.match(r"([LURD])/([AR])(?: \(`level_shared` ([LURD])\))?", p.strip()).groups()
                  for p in level_cell.split(",")]
@@ -81,7 +91,7 @@ def actions() -> dict[str, dict]:
             elif args_cell == "same":
                 row["args"] = previous_args
             else:
-                row["args"] = args_of(args_cell)
+                row["args"] = as_stated_before(args_of(args_cell), action_id, known)
             assert action_id not in out, f"{action_id} stands twice in the contracts"
             out[action_id] = row
         previous_args = out[ids[-1]]["args"]
@@ -113,16 +123,21 @@ def test_every_id_exists_exactly_once_and_no_other(doc):
     assert sorted(set(doc) - set(have)) == [] and sorted(set(have) - set(doc)) == []
 
 
+def network_changes(doc) -> set[str]:
+    """`D` on a shared PC by the sentence above their table, not by their rows."""
+    return {i for i, row in doc.items() if i.startswith("net.") and row["level"] == "R"} - silent()
+
+
 def test_level_by_and_shared_level(doc):
-    wrong = {i: (e["level"], e["by"], e.get("level_shared")) for i, e in registry.load().items()
-             if (e["level"], e["by"], e.get("level_shared")) != (doc[i]["level"], doc[i]["by"], doc[i]["level_shared"])
-             and not (doc[i]["level_shared"] is None and e.get("level_shared") == "D" and i.startswith("net."))}
-    assert wrong == {}
+    network = network_changes(doc)
+    for action_id, entry in registry.load().items():
+        row = doc[action_id]
+        stated = (row["level"], row["by"], "D" if action_id in network else row["level_shared"])
+        assert (entry["level"], entry["by"], entry.get("level_shared")) == stated, action_id
 
 
 def test_every_network_change_that_is_r_is_d_on_a_shared_pc(doc):
-    looks = silent()
-    changes = {i for i, row in doc.items() if i.startswith("net.") and row["level"] == "R" and i not in looks}
+    changes = network_changes(doc)
     have = registry.load()
     assert changes and {i for i, e in have.items() if i.startswith("net.") and e.get("level_shared") == "D"} == changes
 
@@ -149,8 +164,7 @@ def test_argument_names_and_stated_types(doc):
         assert set(entry["args"]) == set(stated), action_id
         for name, (kind, optional) in stated.items():
             have = entry["args"][name]
-            if kind is None:
-                continue
+            assert kind, (action_id, name, "no row gives its type")
             assert have.endswith("?") == optional, (action_id, name, have)
             base = have.rstrip("?")
             assert base == kind or (kind == "str" and base.startswith("str(")), (action_id, name, have)
@@ -173,6 +187,14 @@ def test_the_texts_of_the_tables(doc):
             assert text in texts_of(entry, "after"), (action_id, text)
 
 
+def test_what_is_said_afterwards_is_done_or_a_text_of_the_tables(doc):
+    as_proc_signal = {"proc.signal_any", "proc.protected"}
+    for action_id, entry in registry.load().items():
+        if not entry["job"] and action_id not in as_proc_signal:
+            assert entry["after"] == "Done." or entry["after"] in doc[action_id]["text"], action_id
+    assert {registry.load()[i]["after"] for i in as_proc_signal} == {registry.load()["proc.signal"]["after"]}
+
+
 def test_jobs_are_marked_and_have_no_after(doc):
     for action_id, entry in registry.load().items():
         expected = bool(re.search(r"\bjob\b", doc[action_id]["text"]))
@@ -187,8 +209,20 @@ def test_log_false_stands_on_exactly_the_ids_of_contracts_16():
     assert {i for i, e in registry.load().items() if e["log"] is False} == looks
 
 
+def test_needs_are_capabilities_that_a_pc_reports(doc):
+    block = part("### 5.1 Handshake")
+    block = block[block.index("`caps`: booleans"):block.index("Each area names its own")]
+    later = next(line for line in part("## 29. Additions").splitlines() if line.startswith("- **5.1, 24"))
+    caps = {name for token in re.findall(r"`([^`]+)`", block + later) for name in re.findall(r"\w+", token)} - {"caps"}
+    have = registry.load()
+    assert {cap for e in have.values() for cap in e["needs"]} <= caps      # a misspelt one greys its button for good
+    stated = {i: found[1] for i, row in doc.items() if (found := re.search(r"Needs `(\w+)`", row["text"]))}
+    assert stated and all(cap in have[i]["needs"] for i, cap in stated.items()), stated
+    assert all("claude" in e["needs"] for i, e in have.items() if i.startswith(("claude.", "github.")))
+
+
 def test_topics_and_their_levels():
-    rows = table("### 10.4 Topics", 4)
+    rows = table("### 10.4 Topics", 4) + table(MORE, 4)
     assert registry.TOPICS == {re.findall(r"`([^`]+)`", r[0])[0]: r[1] for r in rows}
 
 

@@ -42,8 +42,14 @@ def test_the_format_is_the_one_of_the_pin_that_he_chose():
         {**his, "salt": ""},
         {**his, "kdf": "none"},
         {k: v for k, v in his.items() if k != "hash"},
+        {**his, "n": 131071},  # these two look whole, and scrypt itself refuses them
+        {**his, "r": 2**20},
     ):
         assert not module.matches(broken, PIN)
+    for weak in ({"n": 4096}, {"salt": "00" * 8}):  # the right PIN, but too cheap to guess
+        cost = {**his, **weak}
+        found = hashlib.scrypt(PIN.encode(), salt=bytes.fromhex(cost["salt"]), n=cost["n"], r=8, p=1, dklen=32, maxmem=2**28)
+        assert not module.matches({**cost, "hash": found.hex()}, PIN)
 
 
 def counted(monkeypatch) -> list:
@@ -200,7 +206,13 @@ async def test_a_broken_or_lost_pin_file_is_never_no_pin(lab, text):
             assert (await it.op("hello"))["pin_set"] is True
             await phone.auth()
             await refused(phone.act("auth.pin.set", seal=phone.seal(new_pin="mine-now")), "refused")
-            await refused(phone.unlock(), "wrong_pin")
+            for _ in range(12):  # nothing can match, so the right PIN is not counted as wrong and costs nobody his phone
+                error = await refused(phone.unlock(), "locked_out")
+            assert "sudo vpc pin" in error.msg and error.extra == {"until": None}
+            assert it.core.store.state["wrong"] == {} and phone.device in it.core.devices.all
+            assert it.audit("start")[-1]["detail"]["broken"] == "pin"
+            await it.settle(lambda: any("damaged (pin)" in said for said in it.telegram.texts()))
+            it.telegram.calls.clear()
         await it.admin("pin", new_pin=PIN)  # and root at the PC repairs it
         await phone.unlock()
 

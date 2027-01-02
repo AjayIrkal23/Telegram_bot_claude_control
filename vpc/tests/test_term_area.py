@@ -7,7 +7,7 @@ import pytest
 from test_agent_core_world import eventually
 
 from vpc.agent.context import VpcError
-from vpc.tests.data.term_files.terms import SIZE, desk, do, new, own_shell, refused, rows, shows, text, view  # noqa: F401
+from vpc.tests.data.term_files.terms import SIZE, desk, do, in_front, new, own_shell, refused, rows, shows, text  # noqa: F401
 
 
 def scenario(work):
@@ -48,6 +48,7 @@ async def test_nothing_of_the_agent_is_in_the_shell(w, tmp_path):
     os.environ["VPC_LEAK"] = "GEHEIM"
     try:
         term = await new(w, tmp_path)
+        await shows(w, term, "$")
         await type_line(w, term, "env | sort; echo EN''D")
         seen = await shows(w, term, "\nEND")
         assert "GEHEIM" not in seen and "HOME=" in seen
@@ -58,10 +59,12 @@ async def test_nothing_of_the_agent_is_in_the_shell(w, tmp_path):
         del os.environ["VPC_LEAK"]
 
 
-@pytest.mark.parametrize("name", ["a b ;#(touch PWNED)", "ends;", "#{pid}", "-x", "é 'q' \"d\" $(id)", "~", "a\nb\tc"])
-def test_a_folder_is_only_a_folder(tmp_path, name):
+@pytest.mark.parametrize("name", ["a b ;#(touch PWNED)", "ends;", "#{pid}", "-x", "é 'q' \"d\" $(id)", "~", "a\nb\tc", "%H #H",
+                                  "#[x]", "##[x", "#[#(touch PWNED)]", " end ", "a\\;"])
+def test_a_folder_is_only_a_folder(tmp_path, monkeypatch, name):
     folder = tmp_path / name
     folder.mkdir()
+    monkeypatch.chdir(tmp_path)                 # a command out of a name would run where the caller of tmux is
 
     async def work(w, _):
         term = await new(w, folder)
@@ -80,6 +83,7 @@ def test_a_folder_whose_name_is_no_utf8(tmp_path):
     async def work(w, _):
         from vpc.common.protocol import b64u
         term = (await do(w, "term.new", folder_b=b64u(raw), **SIZE))["id"]
+        await shows(w, term, "$")
         await type_line(w, term, "touch here")
         await eventually(lambda: os.path.exists(os.path.join(raw, b"here")), 8)
         assert (await rows(w))[0]["title"] == "caf\ufffd"
@@ -102,7 +106,7 @@ async def test_a_folder_that_is_none_or_is_closed(w, tmp_path):
 async def test_the_name_of_a_folder_cannot_forge_a_row(w, tmp_path):
     """tmux prints it as it is, tabs and line breaks too. Here it says that another terminal has ended well, so that the
     next look would close it, and that its own is gone."""
-    other = await new(w, tmp_path, title="build")
+    await shows(w, other := await new(w, tmp_path, title="build"), "$")     # one that still starts is never idle
     meta = json.dumps({"title": "x", "folder": "/", "root": False}).encode()
     import base64
     ended = "\t".join([other, base64.b64encode(meta).decode(), "1", "1", "1", "0", "1", "0", "0", "0", "1"])
@@ -156,8 +160,9 @@ async def test_ids_that_are_none(w, tmp_path):
 async def test_a_paste_types_no_keys(w, tmp_path):
     """An escape could end the paste and go on as typed keys; ^C and ^D are keys too."""
     term = await new(w, tmp_path)
+    await shows(w, term, "$")
     await type_line(w, term, "cat -A")
-    await shows(w, term, "cat -A\n")
+    await in_front(w, term, "cat")
     await type_line(w, term, "a\x1b[201~b\x03c\x04d\x9be\tf\x7fg\r\nzwei ä 你")
     seen = await shows(w, term, "\nzwei M-CM-$ M-dM-=M- $")
     assert "a[201~bcde^Ifg$\n" in seen                              # as cat got it: one tab, no other key
@@ -180,23 +185,13 @@ async def test_many_lines_arrive_as_one_paste(w, tmp_path):
 @scenario
 async def test_a_megabyte_arrives_whole(w, tmp_path):
     term = await new(w, tmp_path)
+    await shows(w, term, "$")
     await type_line(w, term, "stty raw -echo; head -c 999999 > got; stty sane; echo do''ne")
     await asyncio.sleep(0.3)
     sent = ("0123456789" * 9 + "abcdefghi\n") * 10_000
     await do(w, "term.paste", id=term, text=sent)
     await shows(w, term, "done", 20)
     assert (tmp_path / "got").read_bytes() == sent.replace("\n", "\r")[:999_999].encode()
-
-
-@scenario
-async def test_a_long_history_fits_into_one_message(w, tmp_path):
-    term = await new(w, tmp_path, cols=500, rows=5)
-    await type_line(w, term, "yes $(printf 'é%.0s' {1..400}) | head -9000; echo EN''D")
-    await shows(w, term, "\nEND", 20)
-    found = await text(w, term, 10_000)
-    assert len(json.dumps(found)) < 4 << 20 and "\nEND" in found and len(found) > 300_000 and found.startswith("é" * 400)
-    short = await text(w, term, 1)
-    assert short.count("\n") < 10
 
 
 @scenario

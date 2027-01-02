@@ -12,16 +12,20 @@ export type ButtonProps = {
   /** For a button that shows only its icon. */
   label?: string;
   busy?: boolean; disabled?: boolean; wide?: boolean; autoFocus?: boolean; pressed?: boolean; submit?: boolean; className?: string;
+  /** It leads to the page that is open. */
+  current?: boolean;
+  /** The id of the form that it sends from outside, as in `actions` of a sheet. */
+  form?: string;
 };
 
 /** `onClick` may answer with a promise: the button then works until it ends. */
-export function Button({ children, onClick, kind = 'soft', icon: Icon, label, busy, disabled, wide, autoFocus, pressed, submit, className = '' }: ButtonProps) {
+export function Button({ children, onClick, kind = 'soft', icon: Icon, label, busy, disabled, wide, autoFocus, pressed, current, submit, form, className = '' }: ButtonProps) {
   const [working, run] = useBusy();
   const on = busy || working;
   return (
-    <button type={submit ? 'submit' : 'button'} className={`${css.button} ${className}`} data-kind={kind} data-wide={wide || undefined}
+    <button type={submit ? 'submit' : 'button'} form={form} className={`${css.button} ${className}`} data-kind={kind} data-wide={wide || undefined}
       data-icon={!children || undefined} data-autofocus={autoFocus || undefined} aria-label={label} title={children ? undefined : label}
-      aria-pressed={pressed} aria-busy={on || undefined} disabled={disabled} onClick={() => { if (!on) void run(() => onClick?.()); }}>
+      aria-pressed={pressed} aria-current={current ? 'page' : undefined} aria-busy={on || undefined} disabled={disabled} onClick={() => { if (!on) void run(() => onClick?.()); }}>
       {on ? <span className={css.ring} aria-hidden="true" /> : Icon && !children && <Icon size={20} stroke={1.6} aria-hidden="true" />}
       {children && <span className={css.text}>{children}</span>}
     </button>
@@ -47,6 +51,7 @@ export function HoldButton({ children, onHold, disabled, word }: HoldButtonProps
   const done = () => { stop(); haptic('heavy'); void run(onHold); };
   const start = (event: PointerEvent) => {
     if (disabled || busy || event.button > 0) return;
+    clearTimeout(timer.current);                 // a second finger begins anew; the clock of the first would run on for ever
     haptic('light');
     setHeld(true);
     timer.current = window.setTimeout(done, HOLD_MS);

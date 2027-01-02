@@ -21,7 +21,7 @@ ACTIONS = [
     a("claude.account", "U/A", "Who is logged in to Claude and GitHub", "claude", words="login account plan user",
       needs=_ON, log=False),
     a("claude.login", "U/A", "Claude login", "claude", {"email": "str(200)"}, words="account switch sign in", ask="tap",
-      before={"girni": f"{_LOGIN} Everybody who uses Claude on {{pc}} then works with it.", "*": _LOGIN}, needs=_ON),
+      before={"shared": f"{_LOGIN} Everybody who uses Claude on {{pc}} then works with it.", "*": _LOGIN}, needs=_ON),
     a("claude.login_code", "U/A", "The code of the Claude login", "claude", {"text": "str(1100)"}, words="sign in",
       needs=_ON),
     a("github.login", "U/A", "GitHub login", "claude", words="gh git account sign in", ask="tap",

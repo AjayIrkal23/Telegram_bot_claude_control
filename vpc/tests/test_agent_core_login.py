@@ -157,6 +157,16 @@ async def test_a_browser_that_waits_for_its_number_stays(w):
 
 
 @in_world()
+async def test_who_waits_for_his_number_starts_anew_when_vpc_root_was_restarted(w):
+    w.root.answers["web_begin"] = {"req": "r1", "root_pub": "R", "nonce_p": "N"}
+    b = await w.visitor()
+    await b.send(t="web_begin", pub="P", commit="C")
+    await b.kind("web_challenge")
+    await w.root.stop()                         # its new start knows neither the request nor the number of this socket
+    assert await b.closed() == 1012
+
+
+@in_world()
 async def test_pairing_and_login_on_one_socket(w):
     w.root.answers["pair"] = {"device": "phone", "root_pub": "R", "mac": "M"}
     b = await w.visitor()
@@ -177,14 +187,16 @@ async def test_strangers_are_few(w):
         await w.socket(addr="198.51.100.7:99")
     assert error.value.status == 503
     others = [await w.visitor(addr=f"[2001:db8:{n % 23}::{n}]:1") for n in range(184)]
-    with pytest.raises(aiohttp.WSServerHandshakeError):
-        await w.socket(addr="192.0.2.1:1")
+    # all places are taken: the oldest silent one of an address that holds the most makes room (contracts 29, line 4)
+    await w.visitor(addr="192.0.2.1:1")
+    await mine[0].closed()
+    assert w.app.server.strangers.total() == 192
     # a login makes room, and so does somebody who leaves
-    await mine[0].send(t="auth", device="phone", sig="s", platform="android")
-    await mine[0].kind("ready")
+    await mine[1].send(t="auth", device="phone", sig="s", platform="android")
+    await mine[1].kind("ready")
     await others[0].close()
     await eventually(lambda: w.app.server.strangers.total() == 190)
-    await w.visitor(addr="192.0.2.1:1")
+    await w.visitor(addr="192.0.2.2:1")
 
 
 @in_world()
@@ -195,7 +207,7 @@ async def test_500_silent_sockets_do_not_stay(w):
             await w.socket(addr=f"10.0.{n // 250}.{n % 250}:1")
         except aiohttp.WSServerHandshakeError:
             refused += 1
-    assert refused == 308 and w.app.server.strangers.total() == 192
+    assert refused == 0 and w.app.server.strangers.total() == 192       # each one over pushed out the oldest silent one
     w.later(11)
     await eventually(lambda: not w.app.server.strangers and not w.app.waiting)
 

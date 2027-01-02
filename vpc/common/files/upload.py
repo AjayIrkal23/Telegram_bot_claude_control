@@ -1,13 +1,41 @@
 """PUT /up/<token> (contracts 15): the bytes gather in a hidden part file that says by its name which file it
 belongs to, and become the file only when all are there."""
+import errno
 import fcntl
 import hashlib
 import os
 import re
 import stat
+from contextlib import suppress
 
 from ..protocol import VpcError
-from .paths import absolute, errors, like, new_name, noreplace, shown
+from .paths import absolute, errors, keep_name, like, new_name, noreplace, shown
+
+
+def _ours(fd: int) -> bool:
+    """Locked for us until it is closed. A disk without locks (some network drives) must not refuse every upload."""
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        return False
+    except OSError:
+        pass
+    return True
+
+
+def _names(name: str, size: int, mtime: int) -> tuple[str, str]:
+    """(what the parts of this name begin with, the part file of this size and time)."""
+    tail = f".{size}-{mtime}.vpc-part"
+    stem = os.fsencode(name)
+    if len(stem) + len(tail) > 254:          # cut, and told apart by the whole name: two are never joined
+        stem = stem[:254 - len(tail) - 9] + b"~" + hashlib.sha256(stem).hexdigest()[:8].encode()
+    stem = "." + os.fsdecode(stem)
+    return stem, stem + tail
+
+
+def part_path(dir: str, name: str, size: int, mtime: int) -> str:
+    """Where the bytes of an upload gather until all are there."""
+    return os.path.join(os.path.realpath(absolute(dir)), _names(new_name(name), size, mtime)[1])
 
 
 class Upload:
@@ -19,19 +47,14 @@ class Upload:
         self.name, self.size, self.overwrite = new_name(name), size, overwrite
         self.path = os.path.join(os.path.realpath(absolute(dir)), name)
         self.fd = self.folder = -1
-        tail = f".{size}-{mtime}.vpc-part"
-        stem = os.fsencode(name)
-        if len(stem) + len(tail) > 254:          # cut, and told apart by the whole name: two are never joined
-            stem = stem[:254 - len(tail) - 9] + b"~" + hashlib.sha256(stem).hexdigest()[:8].encode()
-        stem = "." + os.fsdecode(stem)
-        self.part = stem + tail
+        stem, self.part = _names(name, size, mtime)
         try:
             with errors():
                 self.folder = os.open(os.path.dirname(self.path), os.O_RDONLY | os.O_DIRECTORY)
                 self._target()
                 for other in os.listdir(self.folder):
                     if other != self.part and re.fullmatch(re.escape(stem) + r"\.\d+-\d+\.vpc-part", other):
-                        os.unlink(other, dir_fd=self.folder)
+                        self._forget(other)
                 self.fd = self._open()
                 self._lock()
                 self.offset = os.fstat(self.fd).st_size
@@ -41,17 +64,38 @@ class Upload:
                 room = os.fstatvfs(self.folder)
                 if size - self.offset > room.f_bavail * room.f_frsize:
                     if not self.offset:
-                        os.unlink(self.part, dir_fd=self.folder)
+                        self.drop()
                     raise VpcError("failed", "The disk is full.", {"reason": "full"})
         except BaseException:
             self.close()
             raise
 
+    def _forget(self, part: str) -> None:
+        """A part of this name with another size or time goes, unless it is being written right now."""
+        try:
+            fd = os.open(part, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=self.folder)
+        except OSError:
+            return                              # gone, a link, or of somebody else
+        try:
+            if _ours(fd):
+                os.unlink(part, dir_fd=self.folder)
+        finally:
+            os.close(fd)
+
     def _lock(self) -> None:
         try:
-            fcntl.flock(self.fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError:
-            raise VpcError("busy", "This file is being uploaded already.") from None
+            # between our opening and our lock, another upload of it may have finished or dropped it
+            if _ours(self.fd) and \
+                    os.stat(self.part, dir_fd=self.folder, follow_symlinks=False).st_ino == os.fstat(self.fd).st_ino:
+                return
+        except FileNotFoundError:
+            pass
+        raise VpcError("busy", "This file is being uploaded already.")
+
+    def drop(self) -> None:
+        """The part is not to be gone on with. The error that led here is the one to tell."""
+        with suppress(OSError):
+            os.unlink(self.part, dir_fd=self.folder)
 
     def _target(self) -> os.stat_result | None:
         try:
@@ -87,8 +131,9 @@ class Upload:
                     self.offset += count
                     view = view[count:]
         except VpcError as error:
-            if error.extra.get("reason") == "full":          # a part on a full disk would keep it full
-                os.unlink(self.part, dir_fd=self.folder)
+            # a part on a full disk would keep it full, and one that the disk cannot hold will never be whole
+            if error.extra.get("reason") == "full" or getattr(error.__cause__, "errno", None) == errno.EFBIG:
+                self.drop()
                 self.close()
             raise
 
@@ -107,11 +152,16 @@ class Upload:
                         like(self.fd, source, old)
                     finally:
                         os.close(source)
-                os.fsync(self.fd)
+                try:
+                    os.fsync(self.fd)
+                except OSError:             # Linux tells it once: with this part, the next try would be told "saved"
+                    self.drop()
+                    raise
                 if old:
                     os.replace(self.part, self.name, src_dir_fd=self.folder, dst_dir_fd=self.folder)
                 else:
                     noreplace(self.folder, self.part, self.folder, self.name)
+                keep_name(self.folder)
         finally:
             self.close()
         return {"saved": shown(self.path)}

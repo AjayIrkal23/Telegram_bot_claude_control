@@ -71,6 +71,21 @@ describe('sending', () => {
     await waitFor(() => expect(screen.getAllByText('4.0 KB')).toHaveLength(3));
   });
 
+  it('says that a file is on its way already when he chooses it a second time', async () => {
+    let let_go!: () => void;
+    const { mercy } = await openApp(['mercy', 'files']);
+    await screen.findByRole('button', { name: 'report.pdf' }, { timeout: 5000 });
+    line.hold = new Promise((done) => { let_go = done; });
+    await choose('Files to send', [file('film.mp4', 4096)]);
+    await screen.findByRole('region', { name: 'Transfers' });
+    await settle(() => new Promise((done) => { setTimeout(done, 250); }));                        // the sheet has gone
+    await choose('Files to send', [file('film.mp4', 4096)]);
+    expect(await screen.findByText('1 file on the way already.')).toBeTruthy();
+    line.hold = null;
+    await settle(async () => let_go());
+    await waitFor(() => expect([...mercy.files.keys()]).toEqual(['/home/mercy/film.mp4']));
+  });
+
   it('asks once about names that are taken, and keeps both unless he says else', async () => {
     const { mercy } = await openApp(['mercy', 'files'], { before: (pcs) => { for (const name of ['a.txt', 'b.txt']) pcs.mercy.files.set(`/home/mercy/${name}`, new Uint8Array([1])); } });
     await screen.findByRole('button', { name: 'report.pdf' }, { timeout: 5000 });

@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button, isPhone, Sheet, toast, usePc } from '../../../core/index.ts';
-import { clean, type Stage } from '../stage.ts';
+import { clean, LONGEST, type Stage } from '../stage.ts';
 import type { ViewerState } from '../types/view.ts';
+import { NoInput } from './Notices.tsx';
 import css from './sheets.module.css';
 
 export type ClipSheetProps = {
@@ -16,8 +17,17 @@ export type ClipSheetProps = {
 export function ClipSheet({ stage, view, open, onClose, pasted, copies }: ClipSheetProps) {
   const pc = usePc();
   const [text, setText] = useState('');
-  const { asked, text: found } = view.clip;
-  useEffect(() => { if (open) setText(pasted ?? ''); }, [open, pasted]);
+  const { asked } = view.clip;
+  const found = view.phase === 'live' ? view.clip.text : null;       // a locked app shows nothing of the PC
+  const [silent, setSilent] = useState(false);
+  useEffect(() => { setSilent(false); if (open) setText(pasted ?? ''); }, [open, pasted]);
+  const waited = useRef(asked);
+  // The wait has ended with nothing: the PC said nothing, which otherwise looks like a dead button.
+  useEffect(() => { setSilent(waited.current && !asked && found === null); waited.current = asked; }, [asked, found]);
+  const paste = () => {
+    stage?.put(text);                                                // which says when it is too long: then he keeps what he wrote
+    if (clean(text).length <= LONGEST) onClose();
+  };
   const lines = clean(text).trimEnd().split('\n').length;
   const ready = !stage?.hands.looks;
   const copy = async () => {
@@ -29,9 +39,10 @@ export function ClipSheet({ stage, view, open, onClose, pasted, copies }: ClipSh
     }
   };
   return (
-    <Sheet open={open} onClose={onClose} pc={pc.name} title={pasted ? `Paste ${lines} lines?` : 'Clipboard'}>
+    <Sheet open={open} onClose={onClose} pc={pc.name} title={pasted ? `Paste ${lines} ${lines === 1 ? 'line' : 'lines'}?` : 'Clipboard'}>
+      {!ready && <NoInput />}
       {!copies && (
-        <form className={css.part} onSubmit={(event) => { event.preventDefault(); stage?.put(text); onClose(); }}>
+        <form className={css.part} onSubmit={(event) => { event.preventDefault(); paste(); }}>
           <label>
             <span>{pasted ? `This goes to ${pc.name} as it stands here.` : `Paste the text for ${pc.name} here.`}</span>
             <textarea value={text} rows={4} onChange={(event) => setText(event.target.value)} data-autofocus={!isPhone || undefined}
@@ -44,6 +55,7 @@ export function ClipSheet({ stage, view, open, onClose, pasted, copies }: ClipSh
         <div className={css.part}>
           {found !== null && found !== '' && <textarea readOnly value={found} rows={4} aria-label={`Clipboard of ${pc.name}`} />}
           {found === '' && <p>There is no text in the clipboard of {pc.name}.</p>}
+          {silent && <p role="status">{pc.name} did not answer.</p>}
           {found ? <Button wide kind="primary" onClick={copy}>Copy</Button> : null}
           <Button wide busy={asked} disabled={!ready} onClick={() => stage?.viewer.copy()}>Copy from {pc.name}</Button>
         </div>

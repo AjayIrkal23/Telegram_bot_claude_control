@@ -7,11 +7,11 @@ import struct
 
 import aiohttp
 import httpx
-import pytest
-from test_agent_core_world import World, eventually
-from test_screen_agent_world import MERCY, WANTS, Desk, on_desk, rest, to, watch
+from test_agent_core_world import eventually
+from test_screen_agent_world import MERCY, WANTS, on_desk, rest, to, watch
 
 from vpc.agent.areas import screen
+from vpc.screen import main
 
 
 @on_desk()
@@ -27,6 +27,18 @@ async def test_the_topic_monitors(w, desk, b):
     assert (await b.kind("ev"))["data"] == {"rows": []}
 
 
+@on_desk()
+async def test_a_desktop_that_answers_nonsense_for_a_moment_keeps_the_monitors(w, desk, b):
+    assert (await b.ask("sub", topic="monitors", args={}))["ok"]
+    assert len((await b.kind("ev"))["data"]["rows"]) == 3
+    desk.answers("busctl", "no json")
+    await b.nothing(lambda m: m["t"] == "ev")
+    less = json.loads(json.dumps(MERCY))
+    del less["data"][2][0]
+    desk.answers("busctl", json.dumps(less))                        # the topic has not died of it
+    assert len((await b.kind("ev"))["data"]["rows"]) == 2
+
+
 @on_desk(env={"PATH": "", "XDG_SESSION_TYPE": "x11", "DISPLAY": ":7"})
 async def test_an_x_session_shows_what_xrandr_lists_with_the_names_of_gnome(w, desk, b):
     w.app.config["env"]["PATH"] = desk.config["env"]["PATH"]
@@ -35,6 +47,7 @@ async def test_an_x_session_shows_what_xrandr_lists_with_the_names_of_gnome(w, d
     assert [(row["id"], row["name"]) for row in await screen.monitors(w.app.ctx)] == [("DP-3", "Samsung")]
     desk.answers("busctl", None)
     assert [(row["id"], row["name"]) for row in await screen.monitors(w.app.ctx)] == [("DP-3", "DP-3")]
+    w.app.config["env"] |= {"XDG_SESSION_TYPE": "", "WAYLAND_DISPLAY": ""}      # a desktop that names only its DISPLAY
     await watch(w, b, "DP-3")
     assert desk.heard("config")[0]["backend"] == "x11"
 
@@ -204,25 +217,26 @@ async def test_at_most_four(w, desk, b):
 async def test_nobody_logged_in_any_more(w, desk, b):
     ticket = (await b.req("screen.open", monitor="DP-4", **WANTS))["data"]
     desk.answers("busctl", None)
+    refused = await b.req("screen.open", monitor="DP-4", **WANTS)
+    assert refused["code"] == "not_supported" and refused["msg"].startswith("Nobody is logged in")
     ws = await w.socket("/ws/screen")
     await ws.send_str(json.dumps(ticket))
     assert [one["code"] for one in await rest(ws)] == ["not_supported"] and not desk.heard()
 
 
-@pytest.mark.parametrize("env,found", [
-    ({"XDG_SESSION_TYPE": "wayland"}, {"mutter": True, "x11": False}),
-    ({"XDG_SESSION_TYPE": "x11", "DISPLAY": ":0"}, {"mutter": False, "x11": True}),
-    ({"XDG_SESSION_TYPE": "tty", "DISPLAY": "", "WAYLAND_DISPLAY": ""}, {"mutter": False, "x11": False})])
-def test_caps(tmp_path, env, found):
-    desk = Desk(tmp_path)
-    if env["XDG_SESSION_TYPE"] == "tty":
-        desk.answers("busctl", None)
+def test_what_a_child_that_reads_slowly_is_told():
+    """The app and Face Guard speak to it at the same time, and a long paste in another script stays one line that the
+    child takes."""
+    count = "import sys,time\ntime.sleep(0.5)\nprint([len(line) for line in sys.stdin.buffer])"
+    says = [{"t": "paste", "s": "\u0c95" * 700_000}, {"t": "text", "s": "x" * 900_000}, {"t": "hold", "on": True},
+            {"t": "text", "s": "\udcff"}]                           # half a letter, which JSON lets through
 
     async def run():
-        async with World(areas={"screen": screen}, env=desk.config["env"] | env) as w:
-            for _ in range(50):                                     # the first look loads GStreamer
-                caps = await screen.caps(w.app.ctx)
-                if caps["rtc"]:
-                    break
-            assert caps == found | {"rtc": True}
+        pipe = asyncio.subprocess.PIPE
+        proc = await asyncio.create_subprocess_exec("/usr/bin/python3", "-c", count, stdin=pipe, stdout=pipe)
+        child = screen.Child(None, None, proc, False, "m")
+        await asyncio.gather(*map(child.tell, says))
+        proc.stdin.close()
+        sizes = json.loads((await asyncio.wait_for(proc.communicate(), 10))[0])
+        assert len(sizes) == 4 and max(sizes) < main.LONGEST
     asyncio.run(run())

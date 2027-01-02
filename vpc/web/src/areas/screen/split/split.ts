@@ -37,8 +37,8 @@ export function stepped(part: number, larger: boolean): number {
  * free room without the keyboard and with it.
  */
 export function besideKeyboard(part: number, before: number, now: number): number {
-  if (!part || now >= before) return part;
-  return Math.min(MOST, Math.max(LEAST, 1 - ((1 - part) * before) / now));
+  if (!part || !before) return part;
+  return Math.min(MOST, Math.max(LEAST, 1 - ((1 - part) * before) / Math.max(1, now)));
 }
 
 export const PANEL = { least: 240, most: 480, usual: 312, step: 24 };

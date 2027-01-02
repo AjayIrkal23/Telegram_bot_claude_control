@@ -19,7 +19,7 @@
 
 .box {
   position: absolute;
-  inset: 0;
+  inset: 0 0 var(--bars, 0px);          /* as a sheet: a change that waits for Keep stands below it */
   display: flex;
   flex-direction: column;
   padding-top: var(--safe-top);
@@ -76,6 +76,10 @@
   padding: var(--space-4) var(--space-12);
 }
 
+.open + :not(button) {
+  margin-right: var(--space-8);          /* what stands there is a value or a switch, and the pin beside it is pressed on its own */
+}
+
 .open:focus-visible {
   outline-offset: -2px;
 }
@@ -120,8 +124,25 @@ li[data-absent] small {
 .none {
   padding: var(--space-32) var(--space-16);
   color: var(--hint);
+  overflow-wrap: anywhere;
   text-align: center;
   text-wrap: balance;
+}
+
+.missed {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-12);
+  padding: var(--space-4) var(--space-12);
+  color: var(--hint);
+  font-size: var(--size-note);
+  text-wrap: pretty;
+}
+
+.missed button {
+  flex: none;
 }
 
 .field {
@@ -159,7 +180,7 @@ li[data-absent] small {
     inset: 56px auto auto 50%;
     flex-direction: column-reverse;
     width: min(640px, calc(100% - 48px));
-    max-height: min(640px, calc(100% - 112px));
+    max-height: min(640px, calc(100% - 112px - var(--bars, 0px)));
     overflow: hidden;
     padding-top: 0;
     border-radius: var(--radius-sheet);

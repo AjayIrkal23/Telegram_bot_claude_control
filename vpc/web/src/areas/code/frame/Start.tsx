@@ -1,6 +1,5 @@
-import { IconFolderCode } from '@tabler/icons-react';
 import { useEffect, useState } from 'react';
-import { ErrorState, Loading, Row, Section, useAct, type VpcError } from '../../../core/index.ts';
+import { Empty, ErrorState, Loading, Row, Section, useAct, type VpcError } from '../../../core/index.ts';
 import type { Desk } from '../work/desk.ts';
 import { asError } from '../work/error.ts';
 import css from './frame.module.css';
@@ -18,8 +17,9 @@ export function Start({ desk, onOpen }: { desk: Desk; onOpen: (folder: string) =
   const others = folders?.projects.filter(({ path }) => !recent.some(({ root }) => root === path)) ?? [];
   return (
     <div className={css.start}>
-      {recent.length > 0 && <Section title="Open last">{recent.map(({ root, name }) => <Row key={root} icon={IconFolderCode} title={name} note={root} onClick={() => onOpen(root)} />)}</Section>}
-      {folders ? others.length > 0 && <Section title={`Projects on ${desk.pc}`}>{others.map(({ name, path }) => <Row key={path} icon={IconFolderCode} title={name} onClick={() => onOpen(path)} />)}</Section>
+      {recent.length > 0 && <Section title="Open last">{recent.map(({ root, name }) => <Row key={root} title={name} note={root} onClick={() => onOpen(root)} />)}</Section>}
+      {others.length > 0 && <Section title={`Projects on ${desk.pc}`}>{others.map(({ name, path }) => <Row key={path} title={name} onClick={() => onOpen(path)} />)}</Section>}
+      {folders ? !recent.length && !others.length && <Empty text={`There is no project on ${desk.pc} yet.`} />
         : error ? <ErrorState error={error} onRetry={() => { setError(null); setRound(round + 1); }} /> : <Loading count={6} />}
     </div>
   );

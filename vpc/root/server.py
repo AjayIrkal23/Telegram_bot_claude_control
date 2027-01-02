@@ -2,6 +2,7 @@
 import asyncio
 import inspect
 import json
+import math
 import os
 import re
 import socket
@@ -16,7 +17,7 @@ from . import ops
 LINE = 4 * 1024 * 1024 + 65536              # a body of 4 MiB in its wrapping
 UNSENT_MAX, AT_ONCE, CONNECTIONS = 32 << 20, 64, 128
 CARRIED = {"term_attach": ({"sid": "str(64)", "attach": "str(64)", "cols": "int", "rows": "int"}, "attach"),
-           "stream": ({"sid": "str(64)", "token": "str(64)"}, "token")}
+           "stream": ({"sid": "str(64)", "token": "str(64)", "sum": "str(64)?"}, "token")}
 
 
 class Connection:
@@ -36,6 +37,13 @@ class Connection:
             line = json.dumps({"id": message.get("id"), "ok": False, "code": "failed", "extra": {},
                                "msg": "The answer is too long."}).encode() + b"\n"
         self.writer.write(line)
+
+
+def _number(text: str) -> float:
+    """1e999 and NaN are numbers for Python, which would write them back as something that no browser can read."""
+    if not math.isfinite(value := float(text)):
+        raise ValueError("no number")
+    return value
 
 
 def refusal(error: VpcError) -> dict:
@@ -66,6 +74,7 @@ class Server:
     async def close(self) -> None:
         self._server.close()
         self.core.note_time()
+        self.core.audit.sweep()                     # lines that wait for room would be gone with this process
         for conn in list(self._open):
             conn.writer.close()
         os.close(self.core.held)
@@ -133,7 +142,7 @@ class Server:
     @staticmethod
     def _parse(line: bytes, conn: Connection) -> dict | None:
         try:
-            request = json.loads(line)
+            request = json.loads(line, parse_float=_number, parse_constant=_number)
             if not isinstance(request, dict):
                 raise ValueError("not an object")
         except (ValueError, RecursionError):
@@ -146,10 +155,14 @@ class Server:
     async def _answer(self, conn: Connection, request: dict) -> None:
         number = request.get("id")
         if request.get("op") == "events":
-            self._events(conn, number)
+            await self._events(conn, number)
             return
         try:
-            work, given = ops.find(request, conn.root)
+            if request.get("op") == "upload_drop":
+                from .verbs import rootfiles        # late: an area that does not load must not stop vpc-root
+                work, given = rootfiles.drop, ops.fields(request, {"sid": "str(64)", "about": "obj"})
+            else:
+                work, given = ops.find(request, conn.root)
             data = work(self.core, **given)
             if inspect.isawaitable(data):
                 data = await data
@@ -160,7 +173,7 @@ class Server:
             self.core.broke(error)
             conn.send({"id": number, **refusal(VpcError("failed", "That did not work."))})
 
-    def _events(self, conn: Connection, number) -> None:
+    async def _events(self, conn: Connection, number) -> None:
         """This is the agent's main connection from now on. An agent that was started again has no browser left."""
         if self.main is not conn:
             self.main = None
@@ -169,10 +182,15 @@ class Server:
         conn.send({"id": number, "ok": True, "data": True})
         for change in self.core.changes.all():
             conn.send({"event": "change", **change})
-        for job in self.core.jobs.all():
+        for job in self.core.jobs.each():       # as it is when its turn comes: the rows of all are too much at once
             conn.send({"event": "job", **job})
+            await self._drain(conn.writer)
         if self.core.store.state["off"]:
             conn.send({"event": "off"})
+        if self.core.peers.all:
+            conn.send({"event": "pcs"})
+        for host in self.core.invites.to_call():    # a joining, or a move that is not told yet
+            conn.send({"event": "join", "host": host})
 
     async def _carry(self, conn: Connection, request: dict, reader, writer) -> None:
         """Hands the connection to the root terminal or the root file that the ticket was made for."""
@@ -188,7 +206,7 @@ class Server:
             session, stream, args = self.core.tickets.take(given.pop("sid"), given.pop(name))
             rctx = self.core.context(session, stream, respond=respond)
             task = asyncio.ensure_future(self.core.areas.streams[stream](rctx, {**args, **given}, reader, writer))
-            self.core.tickets.hold(session.sid, task, writer.transport)
+            self.core.tickets.hold(session.sid, task, writer.transport, stream)
             try:
                 await task
             finally:

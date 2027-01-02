@@ -8,6 +8,7 @@ import type { SettingRow } from '../types/registry.ts';
 import css from './settings.module.css';
 
 const FEW = 8;
+const SHOWN = 50;
 
 /** A list: what is in it, and a sheet to add, take away and reorder. `options` name what may stand in it. */
 export function ListRow({ row, absent, onSave, menu }: {
@@ -28,7 +29,12 @@ export function ListRow({ row, absent, onSave, menu }: {
 function Editor({ row, items, name, onClose, onSave }: {
   row: SettingRow; items: unknown[]; name: (item: unknown) => string; onClose: () => void; onSave: (value: unknown[]) => Promise<unknown>;
 }) {
-  const [draft, setDraft] = useState(items);
+  // What he changed belongs to the list that the PC had then, as on Displays: untouched, or when the PC has another list, the sheet shows the PC's.
+  const real = JSON.stringify(items);
+  const [own, setOwn] = useState<{ from: string; items: unknown[] } | null>(null);
+  if (own && own.from !== real) setOwn(null);       // dropped, not passed over: the PC may come back to the old one
+  const draft = own?.from === real ? own.items : items;
+  const setDraft = (change: (old: unknown[]) => unknown[]) => setOwn((old) => ({ from: real, items: change(old?.from === real ? old.items : items) }));
   const [text, setText] = useState('');
   const move = (from: number, to: number) => setDraft((old) => {
     const next = [...old];
@@ -36,11 +42,15 @@ function Editor({ row, items, name, onClose, onSave }: {
     return next;
   });
   const add = (item: unknown) => { setDraft((old) => [...old, item]); setText(''); };
-  const left = (row.options ?? []).filter(({ v, label }) => !draft.includes(v) && label.toLowerCase().includes(text.toLowerCase()));
-  const changed = JSON.stringify(draft) !== JSON.stringify(items);
+  const wanted = text.trim();
+  const left = (row.options ?? []).filter(({ v, label }) => !draft.includes(v) && label.toLowerCase().includes(wanted.toLowerCase()));
+  const more = left.length > SHOWN ? `${left.length - SHOWN} more. Type in Find to see them.` : wanted && !left.length ? `Nothing called "${wanted}".` : null;
+  // A line that he typed and did not add is meant to be in the list too.
+  const whole = wanted && !row.options ? [...draft, wanted] : draft;
+  const changed = JSON.stringify(whole) !== real;
   return (
     <Sheet open wide onClose={onClose} title={row.label}
-      actions={<><Button onClick={onClose}>Cancel</Button><Button kind="primary" disabled={!changed} onClick={async () => { await onSave(draft); onClose(); }}>Save</Button></>}>
+      actions={<><Button onClick={onClose}>Cancel</Button><Button kind="primary" disabled={!changed} onClick={async () => { await onSave(whole); onClose(); }}>Save</Button></>}>
       {draft.length ? (
         <ul className={css.items}>
           {draft.map((item, i) => (
@@ -53,10 +63,11 @@ function Editor({ row, items, name, onClose, onSave }: {
           ))}
         </ul>
       ) : <p className={css.none}>Nothing in this list.</p>}
-      {row.options ? (
+      {row.options ? row.options.some(({ v }) => !draft.includes(v)) && (
         <Section title="Add">
           {row.options.length > FEW && <div className={css.find}><SearchField value={text} onChange={setText} placeholder="Find" /></div>}
-          {left.slice(0, 50).map(({ v, label }) => <Row key={String(v)} title={label} icon={IconPlus} onClick={() => add(v)} />)}
+          {left.slice(0, SHOWN).map(({ v, label }) => <Row key={String(v)} title={label} icon={IconPlus} onClick={() => add(v)} />)}
+          {more && <p className={css.none}>{more}</p>}
         </Section>
       ) : (
         <form className={css.add} onSubmit={(event) => { event.preventDefault(); if (text.trim()) add(text.trim()); }}>

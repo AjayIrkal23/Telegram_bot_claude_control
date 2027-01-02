@@ -5,13 +5,14 @@
 export type { Pc, PcName, Session } from './types/pc.ts';
 export type { ActionMeta, SettingRow } from './types/registry.ts';
 export type { AreaDef, Quick } from './types/area.ts';
-export type { Job } from './types/wire.ts';
+export type { Job, LiveChange } from './types/wire.ts';
 export { APP_NAME, APP_SHORT } from './name.ts';
 export { VpcError } from './net/error.ts';
 
-export { useActivity, useLink, useLinkState, usePc, usePcs, useSession, useTopic } from './state/hooks.ts';
+export { useActivity, useLink, useLinkState, useNow, usePc, usePcs, useSession, useTopic } from './state/hooks.ts';
 export { getAreas } from './state/app.ts';
 export { setPref, usePref } from './state/prefs.ts';
+export { keep } from './state/keep.ts';
 export type { SystemWords } from './types/system.ts';
 export { useSystem } from './system.ts';
 export { useAct } from './act/useAct.ts';
@@ -33,11 +34,12 @@ export { PcBadge, PcScope } from './kit/PcBadge.tsx';
 export { KeyRow, QrCode, VirtualList } from './kit/Lists.tsx';
 export { QuickGrid, QuickSwitch } from './kit/Quick.tsx';
 export { SettingRows } from './settings/SettingRows.tsx';
+export { useChanges } from './settings/useRows.ts';
 export { toast } from './state/overlays.ts';
 export { keepPicture } from './state/picture.ts';
 export { useSize } from './state/size.ts';
 
-export { inTelegram, isPhone, openOutside, tg } from './telegram/telegram.ts';
+export { inTelegram, isPhone, openOutside, saveFile, tg } from './telegram/telegram.ts';
 export { haptic } from './telegram/haptic.ts';
 export { useBackButton, useMainButton } from './telegram/buttons.ts';
 export { formatAgo, formatBytes, formatDuration, formatRate, formatTime, formatWhen } from './lib/format.ts';

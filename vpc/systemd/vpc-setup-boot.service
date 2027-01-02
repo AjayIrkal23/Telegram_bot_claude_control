@@ -1,0 +1,14 @@
+[Unit]
+Description=Docketrun Assist: finishes an update that a power cut broke
+# before anything that runs from /opt/vpc or the venv
+After=local-fs.target
+Before=vpc-root.service claude-rc-bot.service user@@uid@.service
+ConditionPathExists=/var/lib/vpc-setup/journal
+StartLimitIntervalSec=0
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I -B /usr/local/lib/vpc-setup-boot
+
+[Install]
+WantedBy=multi-user.target

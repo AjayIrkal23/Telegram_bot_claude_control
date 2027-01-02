@@ -43,6 +43,17 @@ async def test_no_message_for_a_start_or_an_action_and_one_for_a_new_device(lab)
 
 
 @scenario
+async def test_long_buttons_stand_one_below_the_other(lab):
+    """A phone cuts two long labels of one row."""
+    async with lab() as it:
+        it.core.notices.guessing()
+        await it.settle(lambda: it.telegram.calls)
+        rows = it.telegram.calls[0][1]["reply_markup"]["inline_keyboard"]
+        assert [[button["text"] for button in row] for row in rows] == [
+            ["Web login"], ["Switch the password off"], ["Close the browser door"], ["OK", "Lock everything"]]
+
+
+@scenario
 async def test_a_connected_browser_comes_with_a_button_that_removes_it(lab):
     async with lab() as it:
         it.core.notices.web_added("Chrome on Windows", "0123456789abcdef")
@@ -74,7 +85,7 @@ async def test_wrong_pins_are_told_with_sound_and_a_change_that_went_back_withou
         said = [(body["text"].split("\n", 1)[1], body["disable_notification"]) for _, body in it.telegram.calls[1:]]
         assert said == [
             ("5 wrong PINs from phone; it waits 15 minutes.", False),
-            ("Text size on mercy went back after 60 s.", True),
+            ("Text size on mercy went back after 60\u00a0s.", True),
             ("Bluetooth on mercy could not be put back. Look at it.", True),
         ]
 
@@ -99,7 +110,9 @@ async def test_a_message_waits_for_the_network_and_the_token_is_never_written_do
             if "status 0" in err:
                 break
             await asyncio.sleep(0.02)
-        assert "could not be sent" in err and TOKEN not in err and "secret" not in err
+        assert "waits for Telegram" in err and TOKEN not in err and "secret" not in err
+        kept = json.loads(it.core.store.path("state").read_bytes())["chat"]
+        assert [note["payload"]["text"] for note in kept] == ["<b>mercy</b>\nfour"]  # not given up
 
 
 @scenario

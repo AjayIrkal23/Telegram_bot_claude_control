@@ -1,0 +1,1 @@
+{"ubuntu": "22.04", "cloud": "jammy", "desktop": true, "session": "x11", "monitors": 2, "memory": 4096, "cpus": 4, "disk": "25G"}

@@ -15,11 +15,12 @@ def kernel_synced() -> bool:
 
 
 class Clock:
-    def __init__(self, offset_file: str | None = None, synced=kernel_synced):
+    def __init__(self, offset_file: str | None = None, synced=kernel_synced, told: bool = True):
         self._file = offset_file
         self._synced = synced if offset_file is None else lambda: False
+        self._told = offset_file is not None and told   # test mode: a time server has answered, unless this says no
         self._base, self._ticks0, self._last = 0.0, 0.0, 0.0
-        self._doubt = False             # the time of day at the start was too far ahead to believe
+        self._unanswered = True         # no time server has answered since the start
         self.lead = 0.0                 # how far now() was ahead of a time of day that is right
         self.start(0)
 
@@ -43,8 +44,8 @@ class Clock:
         """A PC whose clock comes up months ahead would end every pairing for good, and now() cannot go back. So it
         goes on at the time written down until a time server has said that so much time has passed."""
         wall = self.wall()
-        self._doubt = bool(saved) and wall - saved > FAR and not self._synced()
-        self._base, self._ticks0 = saved if self._doubt else max(wall, saved), self._ticks()
+        doubt = bool(saved) and wall - saved > FAR and not self._synced()
+        self._base, self._ticks0 = saved if doubt else max(wall, saved), self._ticks()
         self._last = self._base
 
     def now(self) -> float:
@@ -60,12 +61,16 @@ class Clock:
         make old proofs fresh; a clock that a time server put right may go back."""
         return self.wall() if self._synced() else max(self.wall(), self.now() - self.lead)
 
+    def synced(self) -> bool:
+        """Whether a time server has set the clock, so that its time of day can be held against another PC's."""
+        return self._told or self._synced()
+
     def look(self) -> None:
         """Once a second: whether a time server has put the time of day right."""
         if not self._synced():
             return
-        if self._doubt:                 # once a start, and only forward: later jumps end no wait early
-            self._doubt = False
+        if self._unanswered:            # once a start, and only forward: later jumps end no wait early
+            self._unanswered = False
             self._base += max(0.0, self.wall() - self.now())
         self.trust()
 

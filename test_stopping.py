@@ -102,6 +102,66 @@ def test_a_look_at_all_sessions_says_which_one_is_being_stopped(tmp_path: Path, 
     asyncio.run(run())
 
 
+def ended(folder: Path):
+    return sessions.start(folder, ["sh", "-c", "exit 1"])
+
+
+def test_the_number_of_an_ended_claude_may_belong_to_another_program_now(tmp_path: Path, monkeypatch):
+    other, real = subprocess.Popen(["sleep", "60"]), sessions._tmux
+
+    async def reused(*args):
+        code, out = await real(*args)
+        return code, out.replace(out.split(",")[1], str(other.pid), 1) if args[:2] == ("list-panes", "-s") else out
+
+    async def run():
+        s = await ended(tmp_path)
+        while not (await sessions.find(tmp_path)).dead:
+            await asyncio.sleep(0.05)
+        monkeypatch.setattr(sessions, "GRACE", 1.0)
+        monkeypatch.setattr(sessions, "_tmux", reused)
+        await sessions.stop(s.name)
+        assert await sessions.list_sessions() == []
+
+    try:
+        asyncio.run(run())
+        assert other.poll() is None
+    finally:
+        other.kill()
+        other.wait()
+
+
+def test_clear_takes_what_has_ended_and_keeps_what_was_started_anew_a_moment_ago(tmp_path: Path, monkeypatch):
+    real = sessions.list_sessions
+
+    async def a_moment_old():
+        return [sessions.Session(s.name, s.folder, True) for s in await real()]
+
+    async def run():
+        runs = await begin(tmp_path, "api")
+        (tmp_path / "shop").mkdir()
+        over = await ended(tmp_path / "shop")
+        while not (await sessions.find(tmp_path / "shop")).dead:
+            await asyncio.sleep(0.05)
+        await sessions.clear([runs.name])
+        assert {s.name for s in await real()} == {runs.name, over.name}      # not what he did not name either
+        monkeypatch.setattr(sessions, "list_sessions", a_moment_old)
+        await sessions.clear([runs.name, over.name])
+        assert [(s.name, s.dead) for s in await real()] == [(runs.name, False)]
+
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize("interactive", [False, True])
+def test_a_started_session_says_itself_which_kind_it_is(interactive, tmp_path: Path):
+    """Where its link stands depends on that: in a resumed chat, any other link is only a quoted one."""
+    async def run():
+        assert (await begin(tmp_path, "api", interactive)).interactive == interactive
+        again = await sessions.start(tmp_path / "api", ["true"], not interactive)      # it runs already and is handed out
+        assert again.interactive == interactive
+
+    asyncio.run(run())
+
+
 def test_a_session_that_goes_during_the_look_does_not_hide_the_others(tmp_path: Path):
     async def run():
         found = [await begin(tmp_path, name) for name in ("api", "shop", "web")]

@@ -45,6 +45,7 @@ def test_vpc_error_carries_code_message_and_extra():
 def test_the_codes_of_contracts_5_5():
     assert set(protocol.CODES) == {
         "bad_args", "unknown_action", "need_signed", "not_found", "not_supported", "locked", "need_pin", "wrong_pin",
-        "wrong_token", "locked_out", "need_pin_setup", "need_danger", "refused", "busy", "failed", "timeout"}
+        "wrong_token", "locked_out", "need_pin_setup", "wrong_login", "login_held", "need_phone", "not_shown",
+        "pass_refused", "clock_wrong", "need_danger", "refused", "busy", "failed", "timeout"}
     assert (protocol.CLOSE_NOT_ALLOWED, protocol.CLOSE_LOCKED_OUT, protocol.CLOSE_NO_AUTH,
             protocol.CLOSE_TOO_BIG, protocol.CLOSE_RESTARTING) == (4001, 4003, 4008, 4009, 1012)

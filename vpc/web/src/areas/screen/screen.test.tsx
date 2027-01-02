@@ -1,8 +1,10 @@
-import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { expect, test, vi } from 'vitest';
 import { VpcError } from '../../core/index.ts';
 import { holdToConfirm, typePin } from '../../core/testing.tsx';
-import { DESK } from './testing/fakes.ts';
+import { enterTelegram, leaveTelegram } from '../../core/testing/fakeTelegram.ts';
+import { MonitorMap } from './parts/MonitorMap.tsx';
+import { be, DESK } from './testing/fakes.ts';
 import { button, last, open, opened, pageState, says, tell, usePage } from './testing/page.tsx';
 
 /** The page as he sees it: every state of the table in ui-screen.md 1 with its one next step. */
@@ -49,6 +51,34 @@ test('All shows one small picture for each monitor, as they stand on the desk, a
   expect(pageState.sockets.slice(1, 4).every(({ readyState }) => readyState === 3)).toBe(true);
 });
 
+// The mark says "Keyboard goes to mercy" and shrinks to "mercy" when the keyboard is let go: a click beside the short words was lost.
+test('on a computer\'s whole display a press on the mark keeps the keyboard until the controls are open', async () => {
+  be('computer');
+  await open();
+  fireEvent.click(await button('Full screen'));
+  const mark = await screen.findByTitle('Controls');
+  expect(fireEvent.pointerDown(mark)).toBe(false);                           // the default, which would move the focus, is held back
+  fireEvent.click(mark);
+  await button('Leave full screen');
+});
+
+test('a monitor on its end is marked in the map, so that its name can stand along it', () => {
+  const [wide] = DESK;
+  render(<MonitorMap rows={[{ ...wide, id: 'a', name: 'Upright', w: 1080, h: 1920 }, { ...wide, id: 'b', name: 'Wide' }]} chosen="b" onChoose={() => {}} />);
+  expect(screen.getByRole('button', { name: 'Upright' }).parentElement!.hasAttribute('data-upright')).toBe(true);
+  expect(screen.getByRole('button', { name: 'Wide' }).parentElement!.hasAttribute('data-upright')).toBe(false);
+});
+
+test('a name that its place in the map cannot hold stands below the map in full', () => {
+  // jsdom lays nothing out: the place of the long name is lower than its text.
+  vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(30);
+  vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockImplementation(function (this: Element) { return this.textContent!.length > 20 ? 90 : 30; });
+  const long = 'A very long name of a monitor (HDMI-A-1)';
+  render(<MonitorMap rows={[{ ...DESK[0], id: 'a', name: long }, { ...DESK[0], id: 'b', name: 'Short' }]} chosen="b" onChoose={() => {}} />);
+  expect(screen.getAllByText(long)).toHaveLength(2);                           // in its place, cut, and whole below
+  expect(screen.getAllByText('Short')).toHaveLength(1);
+});
+
 test('a PC with one monitor offers no other', async () => {
   await open({ pc: 'girni', topics: { monitors: { rows: [DESK[0]] } } });
   expect(screen.queryByRole('button', { name: /Choose another monitor/ })).toBeNull();
@@ -59,11 +89,11 @@ test('locked desktop: Unlock asks, takes the PIN and opens the picture again', a
   const { link } = await open();
   await tell({ t: 'closed', reason: 'locked' });
   await says('mercy\'s desktop is locked.');
-  fireEvent.click(await button('Unlock'));
+  fireEvent.click(await button('Unlock mercy\'s desktop'));
   await holdToConfirm();
   await waitFor(() => expect(screen.getByRole('button', { name: '2' })).toBeTruthy());
   for (const digit of '246813') fireEvent.click(screen.getByRole('button', { name: digit }));         // `typePin` would find our own [Unlock] too
-  fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+  fireEvent.click(document.querySelector('dialog [data-kind="primary"]')!);
   await waitFor(() => expect(link.ran.map(({ id }) => id).filter((id) => id !== 'settings.list')).toEqual(['screen.open', 'power.unlock', 'screen.open']));
 });
 
@@ -80,7 +110,7 @@ test('Face Guard, only looking, somebody at the desk: a banner with its button',
   const { link } = await open();
   await tell({ t: 'control', granted: false, reason: 'face_guard' });
   await says('Face Guard is locked. Your input is held.');
-  fireEvent.click(await button('Unlock Face Guard'));
+  fireEvent.click(await button('Unlock Face Guard on mercy'));
   await holdToConfirm();
   await typePin();
   await waitFor(() => expect(link.ran.at(-1)!.id).toBe('guard.unlock'));
@@ -105,8 +135,15 @@ test('nobody logged in, no monitor, no codec, too many screens, a locked app', a
 
   pageState.codecs = [];
   view = await open({}, false);
-  await says('This app cannot show the screen here. Open in a browser.');
+  await says('This browser cannot show the live screen. Try Chrome or Edge.');
   view.unmount();
+
+  enterTelegram();
+  view = await open({}, false);
+  await says('This app cannot show the screen here. Open in a browser.');
+  await button('Open in browser');
+  view.unmount();
+  leaveTelegram();
 
   pageState.codecs = ['jpeg'];
   view = await open({ act: () => { throw new VpcError('busy', '4 screens are open already. Close one first.'); } }, false);
@@ -122,13 +159,13 @@ test('nobody logged in, no monitor, no codec, too many screens, a locked app', a
   await waitFor(() => expect(pageState.sockets).toHaveLength(1));
 });
 
-test('no answer: after 10 seconds there is Retry', async () => {
+test('no answer: after 10 seconds there is "Try again"', async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   const { link } = await open({ act: () => new Promise(() => {}) }, false);
   await says('Connecting…');
   await act(async () => { await vi.advanceTimersByTimeAsync(10_100); });
   await says('mercy has not answered.');
-  fireEvent.click(await button('Retry'));
+  fireEvent.click(await button('Try again'));
   await waitFor(() => expect(opened(link)).toHaveLength(2));
 });
 

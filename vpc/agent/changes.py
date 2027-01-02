@@ -54,7 +54,7 @@ class Changes:
     def __init__(self, app):
         self.app = app
         self.own: Change | None = None
-        self._left: dict = dict(app.state.get("changes") or {})     # from before this start; they go back first
+        self._left = self._noted()              # from before this start; they go back first
         self._root: dict[str, tuple[dict, float]] = {}          # id -> (change, when it came)
 
     # what every browser hears
@@ -93,11 +93,25 @@ class Changes:
 
     # the agent's own
 
+    def _noted(self) -> dict:
+        """Nothing when the file is damaged: that must not keep the agent from starting."""
+        noted = self.app.state.get("changes")
+        return dict(noted) if isinstance(noted, dict) else {}
+
     def _note(self, change_id: str, entry: dict | None) -> None:
         """On the disk, so that a crash does not lose the way back."""
-        noted = dict(self.app.state.get("changes") or {})
+        noted = self._noted()
         noted.pop(change_id, None)
         self.app.state["changes"] = noted | ({change_id: entry} if entry else {})
+
+    def _forget(self, change_id: str) -> bool:
+        """False when the disk did not take it: the next start then takes the change back."""
+        try:
+            self._note(change_id, None)
+        except OSError as error:
+            log.error("the note of a change cannot be taken away (%s)", type(error).__name__)
+            return False
+        return True
 
     async def guard(self, ctx: Ctx, kind: str, what: str, seconds: int, save: Callable, apply: Callable,
                     restore: Callable, keep: Callable | None) -> dict:
@@ -130,6 +144,7 @@ class Changes:
                 except Exception as error:
                     change.state, change.msg = "failed", _words(error, "This change could not be applied.")
                     change.by = ctx             # he sees it in the app: no message in the chat
+            change.decided.set()                # from here on a Keep comes too late
             if change.decision == "keep" and change.state == "pending":
                 await self._keep(change, keep)
             else:
@@ -140,8 +155,9 @@ class Changes:
             change.over.set()
 
     async def _keep(self, change: Change, keep) -> None:
-        self._note(change.id, None)                     # from here on a restart leaves it as it is
         change.state = "kept"
+        if not self._forget(change.id):                 # from here on a restart leaves it as it is
+            change.msg = "It holds now, but this could not be noted: a restart would take it back."
         try:
             if keep:
                 await _step(keep)
@@ -163,7 +179,7 @@ class Changes:
                     await self.app.clock.sleep(10)
         else:
             change.state, failed = "failed", {"code": "failed"}
-        self._note(change.id, None)
+        self._forget(change.id)
         await (change.by or self.app.ctx).root.log("change_reverted", {"what": change.what} | failed)
 
     async def decide(self, ctx: Ctx, change_id: str, decision: str) -> None:

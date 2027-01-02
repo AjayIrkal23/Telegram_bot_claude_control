@@ -7,6 +7,9 @@ import tempfile
 import time
 from pathlib import Path
 
+from ..common import pcs
+from ..common.files.paths import keep_name
+
 log = logging.getLogger("vpc.agent")
 TEST_KEYS = ("state_dir", "clock", "fixtures", "env", "screen_cmd", "door_bin", "door_args")
 
@@ -44,6 +47,17 @@ def read_json(path, default):
         return default
 
 
+def origins(config: dict) -> list[str]:
+    """The pages that may open a socket: with `pcs` in agent.json those of that list, read again when it has changed."""
+    return (pcs.origins() if config.get("pcs") else None) or config["origins"]
+
+
+def page(config: dict) -> dict:
+    """config.json of the pages of this PC, read again each time: its build, and whether its DNS entry stands."""
+    found = read_json(config.get("page") or Path(config["web_root"], "config.json"), {})
+    return found if isinstance(found, dict) else {}
+
+
 def write_json(path, data) -> None:
     """Whole or not at all, and on the disk when it returns."""
     folder = os.path.dirname(path)
@@ -58,10 +72,16 @@ def write_json(path, data) -> None:
     except BaseException:
         os.unlink(beside)
         raise
+    entry = os.open(folder, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        keep_name(entry)        # else a power cut right after gives the file of before back
+    finally:
+        os.close(entry)
 
 
 class Saved(dict):
-    """A dict that is written to its file at every change of its own keys (not of what lies inside a value)."""
+    """A dict that is written to its file at every change of its own keys (not of what lies inside a value). A change
+    that cannot be written is undone, so that nobody takes for noted what a restart would not find."""
 
     def __init__(self, path: str):
         found = read_json(path, {})
@@ -71,31 +91,34 @@ class Saved(dict):
     def save(self) -> None:
         write_json(self.path, self)
 
+    def _written(self, change, *args, **kwargs):
+        before = dict(self)
+        value = change(*args, **kwargs)
+        try:
+            self.save()
+        except BaseException:
+            dict.clear(self)
+            dict.update(self, before)
+            raise
+        return value
+
     def __setitem__(self, key, value):
-        super().__setitem__(key, value)
-        self.save()
+        self._written(super().__setitem__, key, value)
 
     def __delitem__(self, key):
-        super().__delitem__(key)
-        self.save()
+        self._written(super().__delitem__, key)
 
     def pop(self, *args):
-        value = super().pop(*args)
-        self.save()
-        return value
+        return self._written(super().pop, *args)
 
     def setdefault(self, key, default=None):
-        value = super().setdefault(key, default)
-        self.save()
-        return value
+        return self._written(super().setdefault, key, default)
 
     def update(self, *args, **kwargs):
-        super().update(*args, **kwargs)
-        self.save()
+        self._written(super().update, *args, **kwargs)
 
     def clear(self):
-        super().clear()
-        self.save()
+        self._written(super().clear)
 
 
 class Clock:

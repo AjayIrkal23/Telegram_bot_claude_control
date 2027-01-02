@@ -85,6 +85,11 @@ func TestTransfersThatStandStill(t *testing.T) {
 			inside(t, func(t *testing.T, r *rig) {
 				ended := make(chan time.Time, 1)
 				r.agent.handle = func(w http.ResponseWriter, req *http.Request) {
+					// A first piece goes through before the visitor stops taking. ReverseProxy flushes once by a timer of its own; when that one meets a
+					// write that stands, it waits for a mutex, and then fake time does not go on: one run in three hung here.
+					io.WriteString(w, "beginning")
+					w.(http.Flusher).Flush()
+					time.Sleep(time.Second)
 					for {
 						if _, err := w.Write(make([]byte, 1<<16)); err != nil || req.Context().Err() != nil {
 							ended <- time.Now()

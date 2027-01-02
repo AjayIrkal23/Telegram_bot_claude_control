@@ -1,5 +1,7 @@
 # One bot, two PCs
 
+**Replaced.** No PC leads another any more and none goes over ssh: see `CLAUDE.md` (one listener, the list of PCs on the bot).
+
 **Goal.** `/start` checks both PCs and shows one card for each PC that is online. A tap on a card chooses the PC, and every action of the bot
 (projects, new session, resume, sessions, output, stop, account) then works on that PC. The PCs are called **mercy** (this one) and **girni**
 (`docketrun@192.168.29.133`). The bot also answers when one of them is switched off.

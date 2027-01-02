@@ -19,8 +19,18 @@
   gap: var(--space-8);
 }
 
+/* A mark at each: the sentences are long, and without one they read as one text. */
 .news li {
+  position: relative;
+  padding-left: var(--space-16);
   text-wrap: pretty;
+}
+
+.news li::before {
+  position: absolute;
+  left: 0;
+  color: var(--hint);
+  content: '•';
 }
 
 .steps {
@@ -60,10 +70,12 @@
   padding-bottom: var(--space-12);
 }
 
+/* So narrow that Save stands beside the two on a phone of 360 px. "10:30 PM" with its clock needs more: Save then goes below at 360 px. */
 .times div {
   display: grid;
-  flex: 0 1 9rem;
+  flex: 1 1 7.5rem;
   gap: var(--space-4);
+  max-width: 9rem;
 }
 
 .times input {
@@ -79,6 +91,13 @@
 }
 
 .times label {
+  color: var(--hint);
+  font-size: var(--size-note);
+}
+
+/* Why Save is off, under the two fields. */
+.times p {
+  flex-basis: 100%;
   color: var(--hint);
   font-size: var(--size-note);
 }

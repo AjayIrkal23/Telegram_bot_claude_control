@@ -18,7 +18,7 @@ export async function fakeNet(options: Record<string, Partial<FakeOptions>> = {}
   const pcs: Record<string, FakePc> = {};
   for (const pc of registry.pcs) {
     pcs[pc.name] = await new FakePc({
-      pc, actions: registry.actions[pc.name], ...options[pc.name], caps: { ...CAPS[pc.name], ...options[pc.name]?.caps },
+      pc, actions: registry.actions[pc.name], levels: registry.topics, ...options[pc.name], caps: { ...CAPS[pc.name], ...options[pc.name]?.caps },
       topics: { ...topics(pc.shared), ...options[pc.name]?.topics }, acts: { ...acts, ...options[pc.name]?.acts },
     }).start();
   }

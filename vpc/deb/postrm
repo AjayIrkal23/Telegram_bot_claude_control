@@ -1,0 +1,24 @@
+#!/bin/sh
+# `apt purge`: what a removal kept. The removal wrote the list; only folders of this program are taken from it.
+set -u
+LIST=/var/lib/vpc-setup/purge.json
+[ "${1:-}" = purge ] || exit 0
+# set up again since that removal (install.sh): what the list names belongs to the setup that is there now
+[ -f /etc/vpc/setup.json ] && exit 0
+[ -f "$LIST" ] || exit 0
+held=
+sed -n 's/^"\(.*\)",\{0,1\}$/\1/p' "$LIST" | while IFS= read -r path; do
+    case "$path" in
+        *..*) ;;
+        keep:/*/.local/state/vpc/certs)
+            # certificates whose account a CAA entry of his DNS names are moved aside, not deleted
+            certs=${path#keep:}
+            [ -d "$certs" ] && mv -n "$certs" "${certs%/.local/state/vpc/certs}/docketrun-assist-acme"
+            [ -d "$certs" ] && held=${certs%/certs} ;;     # the move failed: their folder stays
+        /var/log/vpc)
+            [ -d "$path" ] && { chattr -R -a "$path" 2>/dev/null; rm -rf -- "$path"; } ;;
+        /var/lib/vpc | /var/lib/vpc-setup | /*/.local/state/vpc | /*/.local/state/claude-rc-bot)
+            [ "$path" = "$held" ] || rm -rf -- "$path" ;;
+    esac
+done
+exit 0

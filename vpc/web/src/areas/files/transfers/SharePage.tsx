@@ -28,7 +28,7 @@ export function SharePage() {
   if (!all.length) {
     return (
       <Screen title="Shared">
-        <Empty text="No file has come from another app" note="When this device has no room left, it cannot take one. Send it from Files instead."
+        <Empty text="No file has come from another app" note="To send a file from this device, open Files, go into the folder and upload it there."
           action={<Button kind="primary" onClick={() => replace([own.name, 'files'])}>Open Files</Button>} />
       </Screen>
     );
@@ -40,14 +40,16 @@ export function SharePage() {
     replace([name, 'files', 'transfers']);
   };
   const drop = async () => { await dropShared(all.map(({ id }) => id)); replace([own.name, 'files']); };
+  // "Do not send" stands below, not beside the title: with the unlock button of a locked PC there the title would have no room.
   return (
-    <Screen title={`Send ${files(all.length)}`} actions={<Button kind="plain" onClick={drop}>Do not send</Button>}>
+    <Screen title={`Send ${files(all.length)}`}>
       <div className={css.asks}>
         <Section note={all.length > SHOWN ? `and ${all.length - SHOWN} more, ${formatBytes(size)} in all` : all.length > 1 && `${formatBytes(size)} in all`}>
           {all.slice(0, SHOWN).map((one) => <Row key={one.id} title={brief(one.name)} value={formatBytes(one.file.size)} />)}
         </Section>
         {pcs.length > 1 && <Segmented label="To which PC" value={name} onChange={setName} options={pcs.map((pc) => ({ v: pc.name, label: pc.name }))} />}
         <PcScope key={name} pc={pcs.find((pc) => pc.name === name)!} className={css.asks}><Where onSend={send} /></PcScope>
+        <Button kind="plain" wide onClick={drop}>Do not send</Button>
       </div>
     </Screen>
   );
@@ -78,11 +80,13 @@ function Where({ onSend }: { onSend: (dir: Ref) => Promise<void> }) {
   return (
     <>
       <div className={css.chips} role="group" aria-label={`Folder on ${pc.name}`}>
-        {options.map((ref) => <Button key={keyOf(ref)} pressed={Boolean(to) && keyOf(ref) === keyOf(to)} onClick={() => setChosen(ref)}>{shortPath(ref.path, home, words)}</Button>)}
+        {/* The chosen one is no button: a press on it would change nothing. */}
+        {options.map((ref) => (to && keyOf(ref) === keyOf(to) ? <span key={keyOf(ref)} className={css.chosen} aria-current="true">{shortPath(ref.path, home, words)}</span>
+          : <Button key={keyOf(ref)} onClick={() => setChosen(ref)}>{shortPath(ref.path, home, words)}</Button>))}
         <Button kind="plain" onClick={() => setPicks(true)}>Another folder…</Button>
       </div>
       {to && <Button kind="primary" wide onClick={() => onSend(to)}>{`Send to ${placeName(pc.name, to.path)} on ${pc.name}`}</Button>}
-      {picks && <PickFolder pc={pc.name} title="Where to" word="Send" onClose={() => setPicks(false)} onPick={(dir) => { setPicks(false); setChosen(dir); }} />}
+      {picks && <PickFolder pc={pc.name} title="Where to" does="Choose" onClose={() => setPicks(false)} onPick={(dir) => { setPicks(false); setChosen(dir); }} />}
     </>
   );
 }

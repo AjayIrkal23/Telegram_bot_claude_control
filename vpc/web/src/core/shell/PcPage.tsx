@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { absent } from '../act/texts.ts';
 import { requestUnlock } from '../act/unlock.tsx';
 import { Button } from '../kit/Button.tsx';
@@ -6,15 +6,16 @@ import { PcScope } from '../kit/PcBadge.tsx';
 import { Screen } from '../kit/Screen.tsx';
 import { Empty } from '../kit/States.tsx';
 import { Activity } from '../pages/Activity.tsx';
+import { PcsPage } from '../pages/pcs/PcsPage.tsx';
 import { AwayPage } from '../pages/AwayPage.tsx';
 import { Paired } from '../pages/Paired.tsx';
 import { SettingsList } from '../pages/SettingsList.tsx';
 import { ThisApp } from '../pages/ThisApp.tsx';
 import { findLink, getAreas } from '../state/app.ts';
 import { NeedUnlockContext, useActivity, useLinkState, usePc, useSession } from '../state/hooks.ts';
-import { go, replace } from '../state/nav.ts';
+import { go, replace, usePath } from '../state/nav.ts';
 import { useSize } from '../state/size.ts';
-import { serves } from '../system.ts';
+import { DESKTOP_PAGES, serves } from '../system.ts';
 import type { AreaDef } from '../types/area.ts';
 import type { Pc } from '../types/pc.ts';
 import { Boundary } from './Boundary.tsx';
@@ -53,12 +54,12 @@ function Page({ pc, path }: { pc: Pc; path: string[] }) {
   const state = useLinkState();
   const [tab, id, ...rest] = path;
   if (tab === 'settings') return <Settings pc={pc} id={id} rest={rest} />;
-  const inside = getAreas().find((one) => one.tab === tab && one.id === id && id !== tab);        // a page of its own inside the tab: the editor
-  const area = getAreas().find((one) => one.tab === tab && one.id === tab) ?? getAreas().find((one) => one.tab === tab);
-  if (!area || !serves(state, tab)) return <Detail><Missing /></Detail>;
-  if (inside) return <Detail><AreaPage pc={pc} area={inside} rest={rest} /></Detail>;
   const link = findLink(pc.name);
   if (tab === 'overview' && !id && link && state.state === 'offline') return <Detail><AwayPage link={link} /></Detail>;
+  const inside = getAreas().find((one) => one.tab === tab && one.id === id && id !== tab);        // a page of its own inside the tab: the editor
+  const area = getAreas().find((one) => one.tab === tab && one.id === tab) ?? getAreas().find((one) => one.tab === tab);
+  if (!area || !serves(state, tab)) return <Detail><Missing page={tab} /></Detail>;
+  if (inside) return <Detail><AreaPage pc={pc} area={inside} rest={rest} /></Detail>;
   return <Detail><area.Page rest={path.slice(1)} /></Detail>;
 }
 
@@ -75,9 +76,21 @@ function Settings({ pc, id, rest }: { pc: Pc; id?: string; rest: string[] }) {
     else if (!both && shown) replace([pc.name, 'settings', shown]);
   }, [pc.name, id, both, shown]);
   const use = () => { used.current = !id; };
+  // The list stays where he scrolled it: kit/Screen keeps a place for each path, and every page that he chooses is another one.
+  const list = useRef<HTMLDivElement>(null);
+  const kept = useRef<number>(undefined);
+  const place = usePath().join('/');
+  useLayoutEffect(() => {
+    const box = list.current?.firstElementChild?.firstElementChild;          // the scrolling part of that Screen
+    if (box && kept.current !== undefined) box.scrollTop = kept.current;
+  }, [place]);
   return (
     <>
-      {(both || !shown) && <div className={both ? css.list : css.detail}><SettingsList selected={shown} /></div>}
+      {(both || !shown) && (
+        <div ref={list} className={both ? css.list : css.detail} onScrollCapture={(event) => { kept.current = (event.target as Element).scrollTop; }}>
+          <SettingsList selected={shown} />
+        </div>
+      )}
       {shown && (
         <div className={css.detail} onClickCapture={use} onInputCapture={use}>
           <Boundary key={shown}><SettingsPage pc={pc} id={shown} rest={rest} /></Boundary>
@@ -91,7 +104,9 @@ const Detail = ({ children }: { children: ReactNode }) => <div className={css.de
 
 function SettingsPage({ pc, id, rest }: { pc: Pc; id: string; rest: string[] }) {
   const state = useLinkState();
-  if (!serves(state, id)) return <Missing />;
+  // The list of the PCs belongs to the app and not to this PC: it opens whatever pages the PC names.
+  if (id === 'pcs') return <PcsPage rest={rest} />;
+  if (!serves(state, id)) return <Missing page={id} />;
   if (id === 'paired') return <Paired rest={rest} />;
   if (id === 'activity') return <Activity />;
   if (id === 'app') return <ThisApp />;
@@ -101,13 +116,18 @@ function SettingsPage({ pc, id, rest }: { pc: Pc; id: string; rest: string[] }) 
 
 /** The page of an area, or why this PC cannot have it. */
 function AreaPage({ pc, area, rest }: { pc: Pc; area: AreaDef; rest: string[] }) {
-  const { caps } = useSession();
-  const reason = absent(area.needs, caps, pc);
+  const { caps, ready } = useLinkState();
+  const reason = ready && absent(area.needs, caps, pc);          // before its first answer nobody knows what this PC has
   if (reason) return <Screen title={area.title}><Empty icon={area.icon} text={reason} /></Screen>;
   return <area.Page rest={rest} />;
 }
 
 /** An address or a button of the chat can name a page that this version, or a PC with this system, does not have. */
-function Missing() {
-  return <Screen><Empty text={`There is no such page on ${usePc().name}.`} action={<Button onClick={() => go([])}>Your PCs</Button>} /></Screen>;
+function Missing({ page = '' }: { page?: string }) {
+  const { name } = usePc();
+  const { caps } = useLinkState();
+  if (caps.gnome === false && DESKTOP_PAGES.has(page)) {
+    return <Screen wide><Empty text={`${name} has no desktop.`} action={<Button onClick={() => go([name, 'overview'])}>Overview</Button>} /></Screen>;
+  }
+  return <Screen wide><Empty text={`There is no such page on ${name}.`} action={<Button onClick={() => go([])}>Your PCs</Button>} /></Screen>;
 }

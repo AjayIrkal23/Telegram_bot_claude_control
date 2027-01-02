@@ -68,7 +68,9 @@ class Claude:
         return self._widen()
 
     async def _widen(self) -> None:
-        """tmux needs a moment to see that its client is gone; idle.py looks again for what is missed here."""
+        """His keys at the PC at once. For the width tmux needs a moment to see that its client is gone; idle.py looks
+        again for what is missed here."""
+        await claude.widen_again()
         for _ in range(100):
             if claude.looking[self.name]:
                 return                                  # whoever is last does it
@@ -128,7 +130,7 @@ async def _keys(ws, viewer: Viewer) -> None:
                     viewer.resize(int(said["cols"]), int(said["rows"]))
                 elif said["t"] == "ack":
                     viewer.ack(int(said["n"]))
-            except (ValueError, KeyError, TypeError, OverflowError):
+            except (ValueError, KeyError, TypeError, OverflowError, RecursionError):    # the last: endless brackets
                 raise VpcError("bad_args", "That is no message of a terminal.") from None
 
 

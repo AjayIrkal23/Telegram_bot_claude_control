@@ -44,7 +44,7 @@ class Known:
         if self.app.off or not house or 0 <= now - times.get(device, float("-inf")) < ANEW:
             return
         self._houses.pop(house, None)
-        self._houses[house] = times | {device: now}
+        self._houses[house] = times | {device: max(now, times.get(device, now))}    # a clock may start out behind
         while len(self._houses) > MOST:
             del self._houses[next(iter(self._houses))]
         self._changed()

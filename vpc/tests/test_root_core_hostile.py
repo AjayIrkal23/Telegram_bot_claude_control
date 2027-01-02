@@ -4,8 +4,13 @@ import asyncio
 import os
 import random
 
+import pytest
+from cryptography.hazmat.primitives.asymmetric import ec
+from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
+
 from vpc.common.protocol import VpcError
 from vpc.root import ops
+from vpc.root.auth import keys
 from vpc.tests.fixtures.rootlab import b64u, browser, lab, refused, scenario, telegram  # noqa: F401
 from vpc.tests.fixtures.rootparts import Wire  # noqa: F401
 
@@ -16,6 +21,8 @@ FIVE = {
     "web_reveal": {"nonce", "req", "n_b", "browser", "os", "own", "addr", "origin"},
     "web_resume": {"nonce", "req", "sig", "addr", "origin"},
 }
+# may be left out and then says nothing; test_login_root_pass.py hands them rubbish, `own` of `pair` is a yes or no
+OPTIONAL = {"auth": {"pub", "pass"}, "pair": {"own"}, "web_begin": {"window"}}
 
 
 @scenario
@@ -60,7 +67,7 @@ async def test_broken_input_in_every_field_of_a_strangers_messages_is_refused(la
         host = it.host
         count = 0
         for op, names in FIVE.items():
-            assert set(ops.OPS[op][1]) == names
+            assert set(ops.OPS[op][1]) == names | OPTIONAL.get(op, set())
             for name in sorted(names):
                 for value in rubbish:
                     nonce = (await it.op("nonce"))["nonce"]
@@ -112,6 +119,19 @@ async def test_broken_input_in_every_field_of_a_strangers_messages_is_refused(la
         await phone.auth()
         await asyncio.sleep(0.1)
         assert it.telegram.calls == []
+
+
+def test_a_key_or_an_object_in_another_form_is_refused():
+    public = ec.generate_private_key(ec.SECP256R1()).public_key()
+    whole = public.public_bytes(Encoding.X962, PublicFormat.UncompressedPoint)
+    assert keys.public_key(whole)
+    short = public.public_bytes(Encoding.X962, PublicFormat.CompressedPoint)  # a second id for the same key
+    for point in (short, whole[:-1], whole + b"\0", b"\x06" + whole[1:], b""):
+        with pytest.raises(VpcError):
+            keys.public_key(point)
+    for text in ('{"a": NaN}', '{"a": -Infinity}', '{"a": 1, "a": 2}', "[1]", "7", '{"a":' * 100_000):
+        with pytest.raises(ValueError):
+            keys.strict_json(text)
 
 
 @scenario

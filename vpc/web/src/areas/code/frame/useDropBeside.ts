@@ -1,9 +1,8 @@
 import { useState, type DragEvent } from 'react';
-import type { Desk } from '../work/desk.ts';
 import { TAB } from './Tabs.tsx';
 
 /** A tab that he draws to the right half of the text stands beside the other one from then on. */
-export function useDropBeside(desk: Desk, on: boolean) {
+export function useDropBeside(openBeside: (path: string) => void, on: boolean) {
   const [half, setHalf] = useState(false);
   const right = (event: DragEvent) => {
     if (!on || !event.dataTransfer.types.includes(TAB)) return false;
@@ -20,7 +19,7 @@ export function useDropBeside(desk: Desk, on: boolean) {
         setHalf(false);
         if (!now) return;
         event.preventDefault();
-        desk.openBeside(event.dataTransfer.getData(TAB));
+        openBeside(event.dataTransfer.getData(TAB));
       },
     },
   };

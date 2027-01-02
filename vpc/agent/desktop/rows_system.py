@@ -55,7 +55,7 @@ ROWS = [
     r("ntp", "Set the clock by itself", "toggle", words="automatic time network ntp", via="ntp",
       act={"id": "sys.ntp", "arg": "on"}),
     r("time", "Date and time", "text", words="set clock", via="time", act={"id": "sys.time", "arg": "iso"},
-      hint="As 2026-12-23T10:00"),
+      hint="Type it as 2026-12-23T10:00."),
     r("timezone", "Time zone", "text", words="city zone", via="timezone",
       act={"id": "sys.timezone", "arg": "zone"}, hint="As Asia/Kolkata"),
     r("autotz", "Time zone by itself", "toggle", "dt:automatic-timezone", "automatic location", via="autotz"),

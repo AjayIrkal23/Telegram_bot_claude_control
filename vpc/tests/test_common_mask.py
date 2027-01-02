@@ -57,6 +57,20 @@ SECRETS = [
     ["lftp", "-u", "bob,EXAMPLE", "ftp://h"], ["lftp", "-e", "open -u bob,EXAMPLE h; ls"],
     ["lftp", "--user", "bob,EXAMPLE"], ["mongo", "--eval", "db.auth('a','EXAMPLE')"],
     ["mongosh", "shop", "--eval=db.auth('a', 'EXAMPLE')"], "mongo --eval \"db.auth('a', 'EXAMPLE')\" --quiet",
+    # the program hides behind a shell's separators, or inside the JSON of a saved command
+    ["sh", "-c", "cd /srv&&mysql -uroot -pEXAMPLE shop"], "cd /x;mysql -pEXAMPLE", "echo $(mysql -pEXAMPLE db)",
+    "echo `mysql -pEXAMPLE db`", "a&&sshpass -p EXAMPLE ssh h", "true||(redis-cli -a EXAMPLE ping)",
+    '{"name": "x", "command": "mysql -pEXAMPLE"}', '[{"cmd":"curl -u a:EXAMPLE x"}]',
+    ["redis-cli", "AUTH", "EXAMPLE"], ["redis-cli", "-h", "db", "auth", "bob", "EXAMPLE"],
+    ["valkey-cli", "-a", "EXAMPLE"],
+    ["redis-cli", "config", "set", "requirepass", "EXAMPLE"], ["redis-cli", "config", "set", "masterauth", "EXAMPLE"],
+    ["ngrok", "config", "add-authtoken", "EXAMPLE"], ["ngrok", "authtoken", "EXAMPLE"],
+    ["sqlcmd", "-S", "x", "-U", "sa", "-P", "EXAMPLE"], ["twine", "upload", "-u", "__token__", "-p", "EXAMPLE"],
+    ["unrar", "x", "-pEXAMPLE", "a.rar"], ["rar", "a", "-hpEXAMPLE", "a.rar"],
+    ["ldapmodify", "-D", "cn=a", "-w", "EXAMPLE"], ["ldappasswd", "-s", "EXAMPLE", "-x"],
+    ["hydra", "-l", "a", "-p", "EXAMPLE", "ssh://h"],
+    *(f"run {prefix}EXAMPLEabcdefghijklmnop" for prefix in
+      ("pypi-AgE", "sk_live_", "rk_live_", "whsec_", "ya29.", "glsa_", "shpat_", "dop_v1_")),
 ]
 
 
@@ -83,6 +97,8 @@ READABLE = [
     ["ssh", "-L", "8080:localhost:3000", "host"], ["node", "server.js", "--max-old-space-size=4096"],
     ["loginctl", "show-session", "2", "-p", "Type"], ["openssl", "x509", "-in", "cert.pem", "-noout"],
     ["xdotool", "key", "ctrl+c"], ["rsync", "-a", "--exclude=.git", "src/", "dst/"],
+    ["sh", "-c", "cd /srv;ls -la&&ssh -p 22 host"], ["redis-cli", "-p", "6380", "ping"], ["rar", "l", "a.rar"],
+    ["pip", "install", "pypi-simple-index-helper"],
     # seen running on mercy: the X server's -auth names a file
     ["/usr/bin/Xwayland", ":0", "-rootless", "-auth", "/run/user/1000/.mutter-Xwaylandauth.Z2ML03"],
 ]
@@ -180,20 +196,58 @@ def test_holds_secret_is_not_a_word_about_secrets_or_a_commit_id():
     assert mask.holds_secret(TYPESCRIPT) is False
     assert mask.holds_secret("fixes 8856e58fd24b705c8b67d1d1ae06876a57e4bc34, -----BEGIN here") is False
     assert mask.holds_secret("") is False
-    started = time.perf_counter()
+    started = time.process_time()
     for piece in ("a", "-----BEGIN ", "123456:", "eyJ."):
         mask.holds_secret(piece * (2_097_152 // len(piece)))
-    assert time.perf_counter() - started < 5
+    assert time.process_time() - started < 5
+
+
+# made up: the line of the server (contracts 27.2), the join secret in it, a bot token, a password of the web login
+LINE = "vpc1." + b64u(json.dumps({"v": 1, "join": "0f9a" * 16}).encode())
+JOIN, TOKEN, PASSWORD = "0f9a" * 16, f"123456789:{LONG}", "correct-horse-7staple"
+AROUND = [
+    lambda named, value: f"error: {named} {value} was not taken", lambda named, value: ["prog", f"--{named}", value],
+    lambda named, value: ["prog", f"--{named}={value}"], lambda named, value: f"wss://a.example.in/x?{named}={value}&n=1",
+    lambda named, value: json.dumps({named: value, "n": 1}), lambda named, value: json.dumps({"server": {named: value}}),
+    lambda named, value: ["curl", "-d", json.dumps({named: value})],
+    lambda named, value: f'{{"domain": "x", "{named}": "{value}", "cut', lambda named, value: f"{named.upper()}={value}",
+    lambda named, value: f"curl -d '{{\\\"{named}\\\": \\\"{value}\\\"}}' u",
+]
+
+
+@pytest.mark.parametrize("named,value", [("join", JOIN), ("password", PASSWORD), ("line", LINE), ("token", TOKEN)])
+def test_what_lets_a_pc_or_a_person_in_never_survives(named, value):
+    for around in AROUND:
+        line = around(named, value)
+        assert value[-20:] not in mask.command(line), line
+    for given in ({named: value}, {"server": {named: value}}, {"items": [f"{named}={value}"]}):
+        assert value[-20:] not in json.dumps(mask.args("files.download", given)), given
+
+
+@pytest.mark.parametrize("secret", [LINE, TOKEN])
+def test_a_line_and_a_token_are_known_by_their_shape_alone(secret):
+    for line in (secret, f"could not use {secret} here", ["vpc", "setup", secret], f"https://pc.example.in/#{secret}",
+                 f"https://api.example.org/bot{secret}/getMe"):
+        assert secret[-20:] not in mask.command(line), line
+    assert secret[-20:] not in json.dumps(mask.args("files.download", {"name": f"x {secret} y"}))
+
+
+def test_no_draft_is_kept_of_a_file_with_the_line_or_the_join_secret():
+    assert mask.holds_secret(f"server\n{LINE}\n") is True
+    assert mask.holds_secret(f'{{"front": {{\n  "join": "{JOIN}"\n}}}}') is True
+    assert mask.holds_secret("vpc1 join, vpc1.txt, joined " + "0f" * 20) is False
+    assert mask.command("sha256 " + JOIN) == "sha256 " + JOIN       # a checksum stays readable
 
 
 HOSTILE = ["a", "=", ":", "@", "-", "1", "?", "&", "'", '"', "|", ".", "eyJ", "123456:", "://a:", "a@", "a ", "a:",
-           "--password ", "password= ", "' ", "echo x | ", "a=&", "token:", "<<<", "-----BEGIN ", "x?key=&", "A1a-"]
+           "--password ", "password= ", "' ", "echo x | ", "a=&", "token:", "<<<", "-----BEGIN ", "x?key=&", "A1a-",
+           ";", "((", '{"', "a;mysql ", "-hp", "vpc1.", "join=", "join                 "]
 
 
 @pytest.mark.parametrize("piece", HOSTILE)
 def test_hostile_long_input_stays_fast(piece):
     text = piece * (200_000 // len(piece))
-    started = time.perf_counter()
+    started = time.process_time()                     # not the clock on the wall: this PC may be busy with others
     for line in (text, [text], "https://" + text, "--password=" + text):
         mask.command(line)
-    assert time.perf_counter() - started < 3          # a pattern that backtracks takes minutes here
+    assert time.process_time() - started < 3          # a pattern that backtracks takes minutes here

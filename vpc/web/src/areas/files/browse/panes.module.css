@@ -16,6 +16,17 @@
   min-height: 0;
 }
 
+/* From three PCs: which one the second half shows. The other half begins as far down, so both lists start in one line. */
+.which {
+  flex: none;
+  height: calc(var(--row) + var(--space-8));
+  padding: var(--space-8) var(--edge) 0;
+}
+
+.panes:has(.which) > .pane:not(:has(> .which)) {
+  padding-top: calc(var(--row) + var(--space-8));
+}
+
 /* Whose half it is, while there is no folder in it */
 .whose {
   display: flex;

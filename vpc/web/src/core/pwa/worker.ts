@@ -42,10 +42,23 @@ function running(registration: ServiceWorkerRegistration): Promise<ServiceWorker
 /** Only in a browser: Telegram's window has neither an offline page nor notifications. */
 export async function startWorker(): Promise<void> {
   if (!workersWork()) return;
-  navigator.serviceWorker.addEventListener('message', ({ data }) => { if (data?.t === 'open') openAddress(data.to); });
+  navigator.serviceWorker.addEventListener('message', ({ data, ports }) => {
+    if (data?.t !== 'open') return;
+    ports[0]?.postMessage(true);                 // without this the worker takes the page for one that hears nothing, and loads it anew
+    openAddress(data.to);
+  });
   try {
-    await workerFor(getConfig().pc);
+    // The PC may have been updated while the app was closed: the offline page then still has the old names and colours.
+    (await workerFor(getConfig().pc)).active?.postMessage({ t: 'renew' });
   } catch { /* the page works without it; only the offline page is missing */ }
+}
+
+/** A PC that is not his any more leaves no worker here. Only its own registration: a browser names the one around an unknown scope. */
+export async function dropWorker(pc: PcName): Promise<void> {
+  if (!workersWork()) return;
+  const scope = `/push/${encodeURIComponent(pc)}/`;
+  const known = await navigator.serviceWorker.getRegistration(scope);
+  if (known && new URL(known.scope).pathname === scope) await known.unregister();
 }
 
 /** The PC has another version: the workers look for a new file, and the offline page gets the present names. */

@@ -1,9 +1,11 @@
-// Runs before every build: Telegram's script has to be the one that was read (security.md 4, rule 5), and the PNG icons have to
-// belong to icon.svg. They are drawn again, with the installed Chrome, only when the drawing or this file changed.
+// Runs before every build: Telegram's script has to be the one that was read (security.md 4, rule 5), and the PNG icons and launch
+// pictures have to belong to icon.svg. They are drawn again, with the installed Chrome, only when the drawing or their lists changed.
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { chrome } from './chrome.mjs';
+import { launchPictures } from './launch.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const icons = resolve(here, '../public/icons');
@@ -22,9 +24,10 @@ const ICONS = [
   { file: 'icon-192.png', size: 192 }, { file: 'icon-512.png', size: 512 },
   { file: 'maskable-512.png', size: 512, inset: 0.89 }, { file: 'apple-180.png', size: 180, inset: 0.89 },
   { file: 'badge-96.png', size: 96, badge: true },
+  ...launchPictures(),
 ];
 const stamp = resolve(here, 'icons.sha256');
-const wanted = sha(drawing, readFileSync(fileURLToPath(import.meta.url)));
+const wanted = sha(drawing, ...['prebuild.mjs', 'launch.mjs'].map((name) => readFileSync(resolve(here, name))));
 const drawn = existsSync(stamp) && readFileSync(stamp, 'utf8').trim() === wanted && ICONS.every(({ file }) => existsSync(resolve(icons, file)));
 
 /** One colour on nothing, for the small sign of a notification: the mark with the larger hole. */
@@ -40,17 +43,22 @@ function svgFor({ inset, badge }) {
 
 if (!drawn) {
   const { chromium } = await import('@playwright/test');
-  const browser = await chromium.launch({ channel: 'chrome' });
+  const browser = await chromium.launch(chrome);
   try {
+    mkdirSync(resolve(icons, 'launch'), { recursive: true });
     for (const icon of ICONS) {
-      const page = await browser.newPage({ viewport: { width: icon.size, height: icon.size } });
-      await page.setContent(`<style>body{margin:0;background:none}svg{display:block;width:100vw;height:100vh}</style>${svgFor(icon)}`);
-      await page.screenshot({ path: resolve(icons, icon.file), omitBackground: true });
+      const { size, width = size, height = size, ground, mark } = icon;
+      const page = await browser.newPage({ viewport: { width, height } });
+      // A launch picture: the icon as it is, in the middle of the page's own ground.
+      await page.setContent(ground
+        ? `<style>body{margin:0;display:grid;place-content:center;height:100vh;background:${ground}}svg{display:block;width:${mark}px;height:${mark}px}</style>${drawing}`
+        : `<style>body{margin:0;background:none}svg{display:block;width:100vw;height:100vh}</style>${svgFor(icon)}`);
+      await page.screenshot({ path: resolve(icons, icon.file), omitBackground: !ground });
       await page.close();
     }
   } finally {
     await browser.close();
   }
   writeFileSync(stamp, `${wanted}\n`);
-  console.log(`drew ${ICONS.length} icons`);
+  console.log(`drew ${ICONS.length} pictures`);
 }

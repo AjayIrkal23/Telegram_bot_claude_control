@@ -35,6 +35,9 @@ it('what he has not saved stays before him and is a draft at once; everything el
   expect(screen.queryByRole('tree')).toBeNull();
   expect(screen.queryByText(/face_detect|camera-by-name/)).toBeNull();
   await type('more ');
+  // In the notice itself: with the keyboard of a phone open, nothing else of the app is in view.
+  await settle(async () => { fireEvent.click(within(screen.getByText(/What you have not saved stays here/).parentElement!).getByRole('button', { name: 'Unlock mercy' })); });
+  await no();
   await settle(async () => view.link.set({ unlocked: true }));
   await waitFor(() => expect(screen.getByRole('tree')).toBeTruthy());
   expect(text()).toBe('mine more one\ntwo\n');

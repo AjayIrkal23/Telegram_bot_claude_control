@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 
+from vpc.agent.term import terminals
 from vpc.agent.term.terminals import Terminals, scope, unit, where
 from vpc.tests.data.term_files.terms import desk, do, own_shell, rows, shows  # noqa: F401
 
@@ -75,6 +76,37 @@ def test_each_has_a_scope_and_closing_with_everything_leaves_nothing(tmp_path, s
     asyncio.run(run())
 
 
+def test_a_scope_is_empty_before_systemd_is_asked_to_stop_it(tmp_path, scoped, monkeypatch):
+    """Where the file watches of the PC are used up, systemd never hears that a scope has emptied and waits out its whole time.
+    What does not listen to TERM is ended too."""
+    full, run_it = [], terminals.run
+
+    async def watched(argv, **more):
+        if argv[2:3] == ["stop"]:
+            _, group, _ = await run_it(["systemctl", "--user", "show", argv[3], "-p", "ControlGroup", "--value"], env=more["env"])
+            events = Path(f"/sys/fs/cgroup{group.strip()}/cgroup.events")
+            full.append(bool(group.strip()) and events.exists() and "populated 1" in events.read_text())
+        return await run_it(argv, **more)
+    monkeypatch.setattr(terminals, "run", watched)
+    monkeypatch.setattr(terminals, "STOP", 1)
+
+    async def run():
+        async with desk() as w:
+            terms = scoped(w.terms)
+            for word in ("", "trap \"\" TERM; "):
+                term = await terms.new(str(tmp_path), None, 80, 24, {})
+                scoped.made.append(unit(term))
+                await shows(w, term, "$")
+                pid_file = tmp_path / f"pid-{len(full)}"
+                await do(w, "term.paste", id=term, text=f"setsid sh -c '{word}echo $$ > {pid_file}; exec sleep 300' &")
+                await terms.tmux("send-keys", "-t", f"={term}:", "Enter")
+                await settled(lambda: pid_file.exists() and pid_file.read_text().strip())
+                await do(w, "term.close", id=term, everything=True)
+                assert not os.path.exists(f"/proc/{pid_file.read_text().strip()}")
+    asyncio.run(run())
+    assert full == [False, False]
+
+
 def test_a_scope_of_that_name_that_something_still_holds(tmp_path, scoped):
     async def run():
         async with desk() as w:
@@ -97,8 +129,9 @@ def test_the_line_of_a_scope():
     assert scope("vpcterm-t1.scope", 259, "-p", "x=1") == [*line, "-p", "x=1", "-p", "OOMPolicy=continue", "--"]
 
 
-def test_the_folder_for_tmux():
-    assert where("/") == "/" and where("/a/") == "/a/" and where("/a #(x);") == "/a ##(x);/"
+def test_the_folder_as_an_argument_of_tmux():
+    """Only its end matters: `env` goes there, and tmux, which reads # in its own ways, never gets it as a folder."""
+    assert where("/") == "/" and where("/a/") == "/a/" and where("/a #(x);") == "/a #(x);/"
 
 
 def test_only_the_real_state_folder_means_the_real_server(tmp_path):

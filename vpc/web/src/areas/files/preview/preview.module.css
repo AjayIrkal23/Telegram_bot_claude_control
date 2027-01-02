@@ -1,3 +1,9 @@
+/* The column is as wide as the sheet, not as wide as the longest line: with large type the search would leave the window */
+.preview,
+.text {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .preview {
   display: grid;
   gap: var(--space-8);
@@ -49,7 +55,14 @@
 }
 
 .tools > form {
-  flex: 1 1 11rem;
+  flex: 1 1 9rem;
+}
+
+/* Where there is no room beside the field they go below it together, not the last arrow alone */
+.steps {
+  display: flex;
+  flex: none;
+  align-items: center;
 }
 
 .tools output {
@@ -59,9 +72,10 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* A short text takes the room of its lines, and leaves the buttons below it on view. `--rows`: how many it has */
 .lines {
   position: relative;
-  height: min(40vh, 28rem);
+  height: min(40vh, 28rem, calc((var(--rows) + 2) * 1.4 * var(--size-note)));
   overflow: hidden;
   border: var(--hairline);
   border-radius: var(--corner);

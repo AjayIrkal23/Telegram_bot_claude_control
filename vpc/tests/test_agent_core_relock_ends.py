@@ -118,6 +118,27 @@ async def test_a_lock_that_ends_late_does_not_forget_a_later_unlock(w, desk):
 
 
 @desk_test
+async def test_a_lock_on_its_way_lets_a_new_unlock_stand(w, desk):
+    b, other = await w.browser(unlocked=True), await w.browser("laptop", unlocked=True)
+    await b.signed("power.unlock")
+    started, go = asyncio.Event(), asyncio.Event()
+
+    async def slow(ctx, args):
+        started.set()
+        await go.wait()
+        return await desk.unlock(ctx, args)
+    w.app.areas.handlers["power.unlock"] = slow
+    await other.send(t="root", id=99, body=json.dumps({"act": "power.unlock"}), sig="s")
+    await asyncio.wait_for(started.wait(), 5)
+    w.root.event("locked", sid=b.ready["sid"], reason="idle")   # the first one's end, while the second unlocks
+    await b.kind("locked")
+    go.set()
+    await other.until(lambda m: m.get("id") == 99)
+    await quiet(w, desk)
+    assert desk.calls == ["unlock", "unlock"] and not desk.locked
+
+
+@desk_test
 async def test_his_own_lock_ends_it(w, desk):
     b = await w.browser(unlocked=True)
     ws = await watch(w, b)

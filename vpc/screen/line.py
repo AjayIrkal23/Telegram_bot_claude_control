@@ -1,5 +1,14 @@
 """Calls that keep their order although some of them have to wait: a new keyboard needs a moment before its first key, a
 program needs one to fetch the clipboard. The main loop goes on meanwhile."""
+import traceback
+
+
+def _tried(call) -> None:
+    """One that fails must not take those behind it along: the release of a key may be among them."""
+    try:
+        call()
+    except Exception:
+        traceback.print_exc()
 
 
 class Line:
@@ -27,7 +36,7 @@ class Line:
         waiting, self._waiting = self._waiting, None
         for one in waiting:
             if callable(one):
-                self.do(one)
+                self.do(lambda one=one: _tried(one))
             else:
                 self.wait(one)
 
@@ -36,7 +45,7 @@ class Line:
         waiting = self.clear()
         for one in waiting:
             if callable(one):
-                one()
+                _tried(one)
 
     def clear(self) -> list:
         self._turn += 1

@@ -4,6 +4,7 @@ import { usePlaces } from '../hooks/usePlaces.ts';
 import { pathTo } from '../lib/refs.ts';
 import { shortPath } from '../lib/words.ts';
 import { Line } from './ItemLine.tsx';
+import { fitName } from './lib/names.ts';
 import { pickedFiles, pickedFolder } from './lib/tree.ts';
 import { files, nameOf } from './lib/words.ts';
 import { send } from './queue/control.ts';
@@ -24,14 +25,21 @@ export function LostLines() {
 }
 
 function LostLine({ one }: { one: Lost }) {
-  const { id, pc, from, dir, root, n, name, folder } = one;
+  const { id, pc, from, dir, root, n, name, folder, begun } = one;
   const field = useRef<HTMLInputElement>(null);
   const { home } = usePlaces();
   const words = useSystem();
-  const chosen = (list: File[]) => { if (list.length) { send(folder ? pickedFolder(list) : pickedFiles(list), { pc, dir, root }); forgetLost(id); } };
+  const chosen = (list: File[]) => {
+    if (!list.length) return;
+    const picked = folder ? pickedFolder(list) : pickedFiles(list);
+    send(picked, { pc, dir, root });
+    // He may choose something else under this note: it stays until what it names has been chosen. A folder is named as on that PC, a file as on this device.
+    const top = picked.folders[0]?.[0];
+    if (folder ? top && fitName(top, words.path) === name : list.some((file) => file.name === name)) forgetLost(id);
+  };
   if (from) {
     return (
-      <Line name={nameOf({ name: name || 'What you had selected', files: n })} note={`${from} had not taken over the copy yet. Select them again.`} detail={`${from} to ${pc}`} tone="wrong">
+      <Line name={nameOf({ name: name || 'What you had selected', files: n })} note={`${begun ? 'The copy was not finished.' : `${from} had not taken over the copy yet.`} Select ${n === 1 && name ? 'it' : 'them'} again.`} detail={`${from} to ${pc}`} tone="wrong">
         <Button onClick={() => { forgetLost(id); go(pathTo(from, dir, false)); }}>Show</Button>
       </Line>
     );

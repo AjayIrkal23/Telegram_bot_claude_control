@@ -43,7 +43,7 @@ test('the language of a file, by its name and by its first line', () => {
   const names: Record<string, string> = {
     'app.ts': 'TypeScript', 'App.tsx': 'TSX', 'a.mjs': 'JavaScript', 'a.jsx': 'JSX', 'guard.py': 'Python', 'main.go': 'Go', 'package.json': 'JSON', 'compose.yaml': 'YAML', 'a.scss': 'CSS',
     'index.html': 'HTML', 'README.MD': 'Markdown', 'a.sql': 'SQL', 'deploy.sh': 'Shell', '.zshrc': 'Shell', Dockerfile: 'Dockerfile', 'Dockerfile.dev': 'Dockerfile', 'pyproject.toml': 'TOML',
-    'uv.lock': 'TOML', '.env': 'Settings', '.env.local': 'Settings', 'vpc.service': 'Settings', 'xauusd.pine': PLAIN, LICENSE: PLAIN, 'a.unknown': PLAIN,
+    'uv.lock': 'TOML', '.env': 'INI', '.env.local': 'INI', 'vpc.service': 'INI', 'xauusd.pine': PLAIN, LICENSE: PLAIN, 'a.unknown': PLAIN,
   };
   for (const [name, language] of Object.entries(names)) expect([name, languageOf(name, '')]).toEqual([name, language]);
   for (const [line, language] of [['#!/usr/bin/env python3', 'Python'], ['#!/bin/bash -e', 'Shell'], ['#!/usr/bin/env -S node --test', 'JavaScript'], ['#!/usr/bin/zsh', 'Shell'], ['#! /usr/bin/python3.12', 'Python'], ['# a note', PLAIN]]) {
@@ -54,7 +54,7 @@ test('the language of a file, by its name and by its first line', () => {
 const SAMPLES: Record<string, string> = {
   TypeScript: 'const a: number = 1; // x', TSX: 'const a = <b c="d">{1}</b>;', JavaScript: 'let a = "b";', JSX: 'let a = <b/>;', Python: 'def a():\n  return "b"', Go: 'package main\nfunc a() int { return 1 }',
   JSON: '{"a": 1}', YAML: 'a: "b" # c', CSS: 'a { color: red; }', HTML: '<p class="a">b</p>', Markdown: '# a\n**b**', SQL: "SELECT 1 FROM a WHERE b = 'c'", Shell: 'if [ -f a ]; then echo "b"; fi # c',
-  Dockerfile: 'FROM node:24\nRUN npm ci', TOML: 'a = "b" # c', Settings: 'a=b\n# c',
+  Dockerfile: 'FROM node:24\nRUN npm ci', TOML: 'a = "b" # c', INI: 'a=b\n# c',
 };
 test.each(LANGUAGES.map(({ name }) => name))('%s colours its text', async (name) => {
   const doc = SAMPLES[name];
@@ -78,6 +78,8 @@ test('what looks like a secret is one here and on the PC', () => {
   const cases = JSON.parse(readFileSync('../tests/data/code/secrets.json', 'utf8')) as [string, boolean][];
   expect(cases.length).toBeGreaterThan(10);
   for (const [text, secret] of cases) expect([text, holdsSecret(`before ${text}\nafter`)]).toEqual([text, secret]);
+  // The word KEY within the 60 signs from -----BEGIN, to the sign, as `mask.holds_secret` counts them.
+  expect([47, 48].map((far) => holdsSecret(`-----BEGIN${' '.repeat(far)}KEY`))).toEqual([true, false]);
 });
 
 test('"42:7" is a place, words are none', () => {

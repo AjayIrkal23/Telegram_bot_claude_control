@@ -71,11 +71,12 @@ async def _ask(rctx) -> dict:
 
 
 async def bmc(rctx) -> dict:
-    """It takes 4.6 s, so an answer holds for 30 s, and whoever comes meanwhile waits for the same one."""
+    """It takes 4.6 s, so an answer holds for 30 s, and whoever comes meanwhile waits for the same one, however long a
+    busy board takes: asked by two at once it would only get slower."""
     if not os.path.exists(BOARD):
         raise VpcError("not_supported", f"{rctx.config.pc} has no board controller.")
     when, task = _ASKED.get(rctx.core, (0, None))
-    if not task or rctx.clock.now() - when > _KEPT or (task.done() and (task.cancelled() or task.exception())):
+    if not task or (task.done() and (rctx.clock.now() - when > _KEPT or task.cancelled() or task.exception())):
         task = rctx.core.spawn(_ask(rctx))
         _ASKED[rctx.core] = (rctx.clock.now(), task)
     return await asyncio.shield(task)

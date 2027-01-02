@@ -32,7 +32,7 @@ def v4(uuid=HOME, method="auto", addresses="", gateway="", dns="", own="no") -> 
     )
 
 
-def v6(uuid=HOME, method="auto", addresses="", gateway="", dns="", own="no") -> dict:
+def v6(uuid=HOME, method="auto", addresses="", gateway="", dns="", own="no", search="") -> dict:
     return shown(
         uuid,
         ipv6__method=method,
@@ -40,6 +40,7 @@ def v6(uuid=HOME, method="auto", addresses="", gateway="", dns="", own="no") -> 
         ipv6__gateway=gateway,
         ipv6__dns=dns,
         ipv6__ignore_auto_dns=own,
+        ipv6__dns_search=search,
     )
 
 

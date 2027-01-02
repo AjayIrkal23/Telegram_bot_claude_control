@@ -6,6 +6,7 @@ import fcntl
 import os
 import struct
 
+import face_guard
 import httpx
 
 from .. import env as programs
@@ -13,11 +14,14 @@ from ..context import VpcError
 
 DEV = "/dev"
 BY_ID = "/dev/v4l/by-id"
-# face-guard holds its camera all the time, so ffmpeg could not open it: it is asked for its own frame first
-FACE_GUARD = "http://127.0.0.1:8765/api/snapshot.jpg?raw=1"
+# face-guard holds its camera all the time, so ffmpeg could not open it: it is asked for its own frame first, at the
+# address that the rest of the app asks it at (empty: this PC has none)
+FACE_GUARD = f"{face_guard.URL.rstrip('/')}/api/snapshot.jpg?raw=1" if face_guard.URL else ""
 QUERYCAP = 0x80685600                   # VIDIOC_QUERYCAP, its struct v4l2_capability has 104 bytes
 CAPTURE, DEVICE_CAPS = 0x00000001, 0x80000000
+JPEG = b"\xff\xd8"
 LARGEST = 4 * 1024 * 1024
+_ONE = asyncio.Lock()                   # a camera serves one program: a second picture waits for the first
 
 
 def describe(fd: int) -> tuple[str, int]:
@@ -97,7 +101,7 @@ def _ffmpeg(path: str, mjpeg: bool) -> list[str]:
     # -ss after -i: the first second is dark while the camera sets its exposure
     wanted = ["-input_format", "mjpeg"] if mjpeg else []
     return ["ffmpeg", "-hide_banner", "-loglevel", "error", "-f", "v4l2", *wanted, "-i", path, "-ss", "1",
-            "-frames:v", "1", "-f", "mjpeg", "pipe:1"]
+            "-frames:v", "1", "-q:v", "4", "-f", "mjpeg", "pipe:1"]     # without -q:v ffmpeg's one frame is blurred
 
 
 async def snapshot(ctx, args: dict) -> dict:
@@ -105,10 +109,11 @@ async def snapshot(ctx, args: dict) -> dict:
     camera = next((c for c in found if c["id"] == args["id"]), None)
     if not camera:
         raise VpcError("not_found", "That camera is not there any more.")
-    picture = await _from_face_guard() if camera == found[0] else None      # it watches the first one
-    if not picture:
-        picture = await grab(_ffmpeg(camera["path"], True)) or await grab(_ffmpeg(camera["path"], False))
-    if not picture.startswith(b"\xff\xd8") or len(picture) > LARGEST:
+    async with _ONE:
+        picture = await _from_face_guard() if FACE_GUARD and camera == found[0] else None   # it watches the first one
+        if not (picture or b"").startswith(JPEG):          # something else may answer on its port
+            picture = await grab(_ffmpeg(camera["path"], True)) or await grab(_ffmpeg(camera["path"], False))
+    if not picture.startswith(JPEG) or len(picture) > LARGEST:
         raise VpcError("failed", "The camera gave no picture. Another program may be using it.")
     await ctx.root.log("camera", {"id": camera["id"]})
     return {"jpeg": base64.urlsafe_b64encode(picture).decode().rstrip("=")}

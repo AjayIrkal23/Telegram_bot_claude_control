@@ -9,49 +9,37 @@ import re
 import socket
 from fnmatch import fnmatchcase
 from functools import lru_cache
-from pathlib import Path
 
+from . import pcs
 from .protect_rules import (APP, CONTAINER, DESKTOP, DESKTOP_SHARED, PACKAGE, PACKAGES, RULES, SHARED_PACKAGES,
                             UNITS, UNKNOWN)
 from .protect_rules import GIRNI_DEPENDS as GIRNI_DEPENDS  # for power.impact
 
-PCS = Path(__file__).resolve().parents[1] / "pcs.json"
 _RANK = {"danger": 1, "refuse": 2}
 _SUFFIX = re.compile(r"\.(service|socket|timer|target|mount|automount|path|scope|slice|swap|device)$")
 _ALIASES = {"sshd.service": "ssh.service", "gdm3.service": "gdm.service",
             "dbus-org.freedesktop.resolve1.service": "systemd-resolved.service"}
 _STOPPING = ("stop", "restart", "disable", "mask")
 _STOP_KEYS = ("RequiredBy", "RequisiteOf", "BoundBy", "ConsistsOf", "PropagatesStopTo")
+_QUOTES = re.compile(r"[\"'$]")                  # none of them can be in the name of a unit
 _DOCKER_ID = re.compile(r"docker[-/]([0-9a-f]{64})")
 _BUS_UNITS = ("dbus.service", "dbus-broker.service")
 _BUS = ("dbus-daemon", "dbus-broker", "dbus-broker-launch")
 
 
-@lru_cache
-def _listed(pc: str) -> dict:
-    """The PC's entry in pcs.json, {} when there is none."""
-    try:
-        return next(p for p in json.loads(PCS.read_text()) if p["name"] == pc)
-    except (OSError, ValueError, KeyError, TypeError, StopIteration):
-        return {}
-
-
 def is_shared(pc: str) -> bool:
-    """A PC that the list does not name counts as shared."""
-    return _listed(pc).get("shared") is not False
+    """A PC that nothing names counts as shared."""
+    return pcs.is_shared(pc)
 
 
 def shared_pcs() -> list[str]:
-    """The PCs where others can log in. Each runs the bot, so each holds its token (security.md 1)."""
-    try:
-        return [p["name"] for p in json.loads(PCS.read_text()) if p.get("shared") is not False]
-    except (OSError, ValueError, KeyError, TypeError, AttributeError):
-        return ["a shared PC"]
+    """The PCs where others can log in and whose bot is this one's: each holds its token (security.md 1)."""
+    return pcs.holders()
 
 
 def system_of(pc: str) -> str:
-    """"linux" or "windows" (contracts 24); an entry without it counts as linux."""
-    return _listed(pc).get("system", "linux")
+    """"linux" or "windows" (contracts 24)."""
+    return pcs.system_of(pc)
 
 
 def _strictest(found) -> tuple[str, str] | None:
@@ -107,7 +95,9 @@ def stop_map(text: str) -> dict[str, set[str]]:
     for block in text.split("\n\n"):
         props = dict(line.split("=", 1) for line in block.splitlines() if "=" in line)
         if "Id" in props:
-            units[props["Id"]] = [name for key in _STOP_KEYS for name in props.get(key, "").split()]
+            listed = " ".join(props.get(key, "") for key in _STOP_KEYS)
+            # other than in Id, a name with a backslash stands in quotes there, with the backslash doubled
+            units[props["Id"]] = _QUOTES.sub("", listed).replace("\\\\", "\\").split()
     out = {}
     for unit, direct in units.items():
         seen, todo = set(), list(direct)
@@ -120,8 +110,10 @@ def stop_map(text: str) -> dict[str, set[str]]:
     return out
 
 
-def docker_names(path: str = "/var/run/docker.sock") -> dict[str, tuple[str, str]]:
+def docker_names(path: str = "/var/run/docker.sock", pid: str = "/var/run/docker.pid") -> dict[str, tuple[str, str]]:
     """container id -> (name, compose project). Only these are read: the rest of Docker's answers holds secrets."""
+    if not os.path.exists(pid):
+        raise OSError("Docker is off")          # systemd listens on the socket then, and a look would start it
     conn = http.client.HTTPConnection("docker", timeout=3)
     conn.sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     try:

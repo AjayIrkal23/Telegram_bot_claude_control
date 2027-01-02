@@ -17,18 +17,25 @@ export const writable = (can: boolean) => writing.reconfigure(locked(can));
 export const speaking = (support: LanguageSupport | null) => language.reconfigure(support ?? []);
 const steps = (unit: string): Extension => [indentUnit.of(unit), EditorState.tabSize.of(unit === '\t' ? 4 : Math.max(2, unit.length))];
 export const stepping = (unit: string) => indentation.reconfigure(steps(unit));
-export const wrapping = (on: boolean) => lines.reconfigure(on ? [EditorView.lineWrapping, hanging] : []);
+export const wrapping = (on: boolean) => lines.reconfigure(on ? wrapped : []);
 export const showing = (on: boolean) => signs.reconfigure(on ? [highlightWhitespace(), highlightTrailingWhitespace()] : []);
 
 export const changeable = (canWrite: boolean, unit: string): Extension =>
   [writing.of(locked(canWrite)), language.of([]), indentation.of(steps(unit)), lines.of([]), signs.of([]), merging.of([])];
 
-/** What follows of a line that breaks stands four signs further in than its beginning. */
+/** What follows of a line that breaks stands four signs further in than its beginning, but never beyond two fifths of the width: on a phone nothing would be left for the text. */
 const HANG = 4;
-const hang = new Map<number, Decoration>();
-const hangBy = (deep: number): Decoration => {
-  if (!hang.has(deep)) hang.set(deep, Decoration.line({ attributes: { style: `text-indent: -${deep}ch; padding-left: calc(${deep}ch + var(--code-side))` } }));
-  return hang.get(deep)!;
+const ALWAYS_FITS = 12;
+export const hangOf = (line: string): string => {
+  const before = /^[ \t]*/.exec(line.slice(0, 80))![0];
+  // With a tab in front the browser counts from the beginning of the text, so such a line hangs by the four alone.
+  const deep = before.includes('\t') ? HANG : Math.min(before.length, 40) + HANG;
+  return deep <= ALWAYS_FITS ? `${deep}ch` : `min(${deep}ch, 40cqi)`;
+};
+const hang = new Map<string, Decoration>();
+const hangBy = (by: string): Decoration => {
+  if (!hang.has(by)) hang.set(by, Decoration.line({ attributes: { style: `text-indent: calc(-1 * ${by}); padding-left: calc(${by} + var(--code-side))` } }));
+  return hang.get(by)!;
 };
 const hanging = ViewPlugin.fromClass(class {
   decorations: DecorationSet;
@@ -43,14 +50,14 @@ const hanging = ViewPlugin.fromClass(class {
         at = line.to + 1;
         if (line.from <= last) continue;                    // two ranges can lie in one long line
         last = line.from;
-        const before = /^[ \t]*/.exec(line.text.slice(0, 80))![0];
-        // With a tab in front the browser counts from the beginning of the text, so such a line hangs by the four alone.
-        found.add(line.from, line.from, hangBy(before.includes('\t') ? HANG : Math.min(before.length, 40) + HANG));
+        found.add(line.from, line.from, hangBy(hangOf(line.text)));
       }
     }
     return found.finish();
   }
 }, { decorations: (plugin) => plugin.decorations });
+/** Lines broken as the editor breaks them; two versions are always shown this way. */
+export const wrapped: Extension = [EditorView.lineWrapping, hanging];
 
 /** The lines that somebody else has just changed are marked for a moment. */
 export const flash = StateEffect.define<ChangeSet>();

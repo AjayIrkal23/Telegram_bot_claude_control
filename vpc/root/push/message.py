@@ -41,7 +41,9 @@ def in_quiet_hours(quiet: str, moment: float) -> bool:
 
 
 def _clean(text: str) -> str:
-    return "".join(c for c in text if c == "\n" or c.isprintable())
+    """Without control characters and direction marks. A tab or a hard space still keeps two words apart, and the
+    joiners stay, without which Hindi and some emoji are written wrongly."""
+    return "".join(c if c in "\n\u200c\u200d" or c.isprintable() else " " if c.isspace() else "" for c in text)
 
 
 def full_tag(pc: str, note: Note) -> str:

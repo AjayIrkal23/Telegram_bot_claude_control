@@ -4,6 +4,7 @@ import json
 
 import pytest
 
+from vpc.common.protocol import VpcError
 from vpc.root import guard
 from vpc.tests.fixtures.rootlab import PIN, browser, lab, refused, scenario, telegram  # noqa: F401
 from vpc.tests.fixtures.rootparts import states
@@ -111,6 +112,14 @@ async def test_not_while_apt_or_fwupd_is_at_work(lab):
 
 
 @scenario
+async def test_who_only_keeps_the_pc_awake_does_not_stop_him(lab):
+    """A backup of the system that holds off the sleep, not the shutdown."""
+    async with lab(answers=[held(["sleep:idle", "backup", "at work", "block", 0, 99])]) as it:
+        await it.verb("power.off", {"delay_min": 15})
+        assert runs(it) == [["shutdown", "-h", "+15"]]
+
+
+@scenario
 async def test_apt_that_began_during_the_countdown(lab):
     async with lab(answers=[held()]) as it:
         await it.verb("power.reboot", {"delay_min": 0})
@@ -118,6 +127,23 @@ async def test_apt_that_began_during_the_countdown(lab):
         it.pass_time(11)
         await it.settle(lambda: states(it)[-1] == "failed")
         assert runs(it) == [] and "APT" in it.events[-1]["msg"]
+
+
+@scenario
+async def test_a_logind_that_hangs_does_not_keep_him_from_restarting(lab):
+    """That is when he needs it."""
+    async with lab() as it:
+        real = it.core.runner.recorded
+
+        def stuck(argv, stdin=False):
+            if argv[: len(INHIBITORS)] == INHIBITORS:
+                raise VpcError("timeout", "busctl took too long.")
+            return real(argv, stdin)
+
+        it.core.runner.recorded = stuck
+        await it.verb("power.reboot", {"delay_min": 0})
+        it.pass_time(11)
+        await it.settle(lambda: runs(it) == [["systemctl", "reboot", "--check-inhibitors=no"]])
 
 
 @scenario

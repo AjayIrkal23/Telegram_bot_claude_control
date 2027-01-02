@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { web } from './built.mjs';
 
 /** The worker of this scope. Chrome stops an idle one; evaluate() starts it again. */
-async function worker(context, scope) {
+export async function worker(context, scope) {
   for (const one of context.serviceWorkers()) {
     if (await one.evaluate(() => new URL(self.registration.scope).pathname).catch(() => '') === scope) return one;
   }
@@ -26,7 +26,7 @@ const clear = async (context, scope) => (await worker(context, scope)).evaluate(
  * Hands a message to a registration as the browser would after decrypting it, and gives back the notification. Chrome's own tool loses one
  * now and then (once in about eighty), so it is handed over again when nothing came of it.
  */
-async function deliver({ page, context, origin }, scope, text) {
+export async function deliver({ page, context, origin }, scope, text) {
   const cdp = await context.newCDPSession(page);          // stays open until the page goes: closed at once, the message is lost
   const found = {};
   cdp.on('ServiceWorker.workerRegistrationUpdated', ({ registrations }) => registrations.forEach(({ scopeURL, registrationId }) => { found[new URL(scopeURL).pathname] = registrationId; }));
@@ -53,7 +53,7 @@ async function until(look, what) {
 
 const message = (over = {}) => ({ web_push: 8030, notification: {
   title: 'mercy', body: 'Upgrade 12 packages has ended.', lang: 'en', navigate: '/?pc=mercy&view=activity', tag: 'mercy:job:1', silent: false, ...over } });
-const tap = async (context, scope, action = '') => (await worker(context, scope)).evaluate(async (chosen) => {
+export const tap = async (context, scope, action = '') => (await worker(context, scope)).evaluate(async (chosen) => {
   const [notification] = await self.registration.getNotifications();
   self.dispatchEvent(new NotificationEvent('notificationclick', { notification, action: chosen }));
 }, action);

@@ -19,8 +19,9 @@ function tell(link: Link, event: LinkEvent): void {
   switch (event.type) {
     case 'toast': toast(event.text, event.kind, name); break;
     case 'change': {
-      const { state, what, msg } = event.change;
+      const { state, what, msg, kind } = event.change;
       if (state === 'kept') { haptic('success'); toast(`Kept: ${what}`, 'info', name); }
+      else if (state === 'reverted' && kind === 'timed') toast(`Over: ${what}`, 'info', name);        // it was meant to end by itself
       else if (state === 'reverted') { haptic('warning'); toast('Went back, nothing changed', 'info', name); }
       else if (state === 'cancelled') toast('Cancelled', 'info', name);
       else toast(msg || `${what} did not work`, 'warn', name);

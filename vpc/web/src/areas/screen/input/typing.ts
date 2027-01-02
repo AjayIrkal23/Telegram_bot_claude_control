@@ -1,3 +1,5 @@
+import { pastes } from './keys.ts';
+
 /**
  * The keyboard of a phone. It names no keys: it changes the text of a field, puts words together, corrects them, writes with a swipe. So the field is
  * compared with what it held before, and the difference goes to the PC: Backspace for what is gone, then the new letters. That is right for every
@@ -25,8 +27,9 @@ export function difference(before: string, after: string): { gone: number; text:
   return { gone: letters(before.slice(same)), text: after.slice(same) };
 }
 
-/** Keys of a real keyboard at a phone or tablet, which name themselves. The field gives what Backspace and Enter do. */
+/** Keys of a real keyboard at a phone or tablet, which name themselves. The field gives what Backspace and Enter do, without a held key. */
 const NAMED = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Tab', 'Escape', 'Home', 'End', 'PageUp', 'PageDown', 'Delete', 'Insert']);
+const FIELDS = new Set(['Backspace', 'Enter']);
 
 export class Typing {
   #field: HTMLTextAreaElement;
@@ -73,9 +76,10 @@ export class Typing {
   }
 
   /** The code of a key that names itself, or null for what the field will say. */
-  static named({ key, code, keyCode, ctrlKey, altKey, metaKey }: Pick<KeyboardEvent, 'key' | 'code' | 'keyCode' | 'ctrlKey' | 'altKey' | 'metaKey'>): string | null {
-    if (keyCode === 229) return null;
-    if (NAMED.has(key) || /^F\d+$/.test(key)) return key;
+  static named(event: Pick<KeyboardEvent, 'key' | 'code' | 'keyCode' | 'ctrlKey' | 'altKey' | 'metaKey' | 'shiftKey'>): string | null {
+    const { key, code, keyCode, ctrlKey, altKey, metaKey, shiftKey } = event;
+    if (keyCode === 229 || pastes(event)) return null;
+    if (NAMED.has(key) || /^F\d+$/.test(key) || (FIELDS.has(key) && (ctrlKey || altKey || metaKey || shiftKey))) return key;
     return (ctrlKey || altKey || metaKey) && code && code !== 'Unidentified' && key.length === 1 ? code : null;
   }
 

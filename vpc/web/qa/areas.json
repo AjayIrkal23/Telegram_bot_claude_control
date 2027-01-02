@@ -1,0 +1,24 @@
+{
+  "core": [
+    "src/main.tsx", "src/vite-env.d.ts", "src/core/**", "src/styles/**", "!src/core/pin/**", "!src/core/pages/{Connect,PairCode,ByNumber,Approve}.tsx",
+    "!src/core/pages/{Home,PcColumn,HomeLists,AwayPage,Away,OwnPage}.tsx", "!src/core/pages/pcs/**", "page:paired", "page:activity", "page:app", "page:search-box"
+  ],
+  "login": ["src/core/pin/**", "src/core/pages/{Connect,PairCode,ByNumber,Approve}.tsx", "page:login", "page:connect"],
+  "pcs": ["src/core/pages/{Home,PcColumn,HomeLists,AwayPage,Away,OwnPage}.tsx", "src/core/pages/pcs/**", "page:pcs", "page:home"],
+  "overview": ["src/areas/overview/**", "page:overview", "page:overview/cpu", "page:overview/memory", "page:overview/gpu", "page:overview/disks"],
+  "talk": ["src/areas/talk/**", "page:overview/talk"],
+  "screen": ["src/areas/screen/**", "page:screen"],
+  "terminal": ["src/areas/terminal/**", "page:terminal"],
+  "files": ["src/areas/files/**", "!src/areas/files/transfers/**", "page:files"],
+  "transfer": ["src/areas/files/transfers/**", "page:files/transfers", "page:files/chat-files"],
+  "code": ["src/areas/code/**", "page:files/code"],
+  "claude": ["src/areas/claude/**", "page:claude", "page:github"],
+  "network": ["src/areas/network/**", "page:wifi", "page:cable", "page:addresses", "page:vpn", "page:hotspot", "page:proxy", "page:firewall", "page:ports", "page:usage", "page:speed"],
+  "devices": ["src/areas/devices/**", "page:bluetooth", "page:sound", "page:media", "page:printers", "page:cameras", "page:drives"],
+  "system": ["src/areas/system/**", "page:power", "page:processes", "page:services", "page:containers", "page:logs", "page:updates", "page:users"],
+  "desktop": [
+    "src/areas/desktop/**", "page:displays", "page:mouse", "page:keyboard", "page:appearance", "page:dock", "page:multitasking",
+    "page:notifications", "page:search", "page:apps", "page:windows", "page:clipboard", "page:accessibility", "page:privacy",
+    "page:sharing", "page:color", "page:accounts", "page:guard", "page:datetime", "page:region", "page:about"
+  ]
+}

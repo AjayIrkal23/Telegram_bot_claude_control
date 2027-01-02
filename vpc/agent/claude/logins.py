@@ -6,6 +6,7 @@ was right, and `gh auth logout` would end the login of every PC that has the sam
 Nothing of a login is written down: its link goes straight into the answer, never into a job; the code of the page comes as
 `text`, which the audit log leaves out, and leaves here only through the stdin of the bot's program."""
 import asyncio
+import hashlib
 import re
 import weakref
 
@@ -16,10 +17,21 @@ from .bot import call
 
 GITHUB = "https://github.com/login/device"
 ONE_TIME = re.compile(r"[A-Z0-9]{4}-[A-Z0-9]{4}")
-PIECE = 12                              # so many characters of a code in a row are a part of it
-# app -> {device: the state of the Claude login that it began last}, for account.outdated. By the device and not by the page:
-# it holds over a reload, and a phone that was at the sign-in page comes back with a new connection.
-_seen: weakref.WeakKeyDictionary = weakref.WeakKeyDictionary()
+
+
+class _Begun:
+    """The Claude login that a device has begun last, and how its code ended: a phone may lose the network before it hears that,
+    and then it sends the same code again, to a login that is over."""
+
+    def __init__(self, state: str | None = None):
+        self.state = state                      # for account.outdated
+        self.turn = asyncio.Lock()              # the same code again waits for the first
+        self.sent, self.answer = b"", None      # a hash of the code, never the code
+
+
+# app -> {device: _Begun}. By the device and not by the page: it holds over a reload, and a phone that was at the sign-in page
+# comes back with a new connection.
+_begun: weakref.WeakKeyDictionary = weakref.WeakKeyDictionary()
 
 
 async def who(ctx, args):
@@ -29,12 +41,6 @@ async def who(ctx, args):
 
 # Claude
 
-def _without(text: str, code: str) -> str:
-    """The last lines of the screen without those that hold the code or a part of it: a narrow screen breaks it."""
-    pieces = {code[at:at + PIECE] for at in range(max(1, len(code) - PIECE + 1))}
-    return "\n".join(line for line in text.splitlines() if not any(piece in line for piece in pieces))
-
-
 async def login(ctx, args):
     email = args["email"].strip()
     if not account.EMAIL_RE.fullmatch(email):
@@ -42,7 +48,7 @@ async def login(ctx, args):
     found = await call(ctx, "login", 50, email=email)
     if not found["url"]:
         raise VpcError("failed", "Claude gave no sign-in page.", {"screen": found["screen"]})
-    _seen.setdefault(ctx.app, {})[ctx.device] = account.state_of(found["url"])
+    _begun.setdefault(ctx.app, {})[ctx.device] = _Begun(account.state_of(found["url"]))
     return {"url": found["url"]}
 
 
@@ -50,11 +56,22 @@ async def login_code(ctx, args):
     code = args["text"].strip()
     if not account.CODE_RE.fullmatch(code):
         raise VpcError("bad_args", "That is not the code from the page.")
+    mine, mark = _begun.setdefault(ctx.app, {}).setdefault(ctx.device, _Begun()), hashlib.sha256(code.encode()).digest()
+    async with mine.turn:
+        if mine.sent == mark:
+            return mine.answer
+        answer = await _submit(ctx, code, mine.state)
+        if answer["result"] in ("ok", "failed"):        # its end; the other two may be something else a moment later
+            mine.sent, mine.answer = mark, answer
+        return answer
+
+
+async def _submit(ctx, code: str, seen: str | None) -> dict:
     try:
-        found = await call(ctx, "login_code", 50, code=code, seen=_seen.get(ctx.app, {}).get(ctx.device))
+        found = await call(ctx, "login_code", 50, code=code, seen=seen)
     except VpcError as error:
-        raise VpcError(error.code, _without(error.msg, code) or "Claude did not take the code.") from None
-    return {"result": found["result"], "screen": _without(found["screen"], code), "at": found["at"],
+        raise VpcError(error.code, account.without(error.msg, code) or "Claude did not take the code.") from None
+    return {"result": found["result"], "screen": account.without(found["screen"], code), "at": found["at"],
             "running": len(found["running"])}
 
 

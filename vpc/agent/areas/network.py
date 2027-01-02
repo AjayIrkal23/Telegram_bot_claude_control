@@ -5,7 +5,7 @@ import shutil
 
 from .. import env as programs
 from ..context import Stream, Topic, VpcError
-from ..network import counters, netuse, proxy, reach, record, speedtest, status, wifi
+from ..network import commands, counters, netuse, proxy, reach, record, speedtest, status, wifi
 
 RECORD: dict = {}                       # state_dir -> Record of the running agent
 
@@ -18,8 +18,10 @@ async def history(ctx, args: dict) -> dict:
 
 
 async def set_proxy(ctx, args: dict) -> None:
-    await proxy.set_(ctx, args)
-    status.STATUS.forget()              # the page shows the new setting at its next turn
+    try:
+        await proxy.set_(ctx, args)
+    finally:
+        status.STATUS.forget()          # the page shows what holds now at its next turn, also after half a save
 
 
 HANDLERS = {
@@ -43,4 +45,5 @@ async def teardown(app) -> None:
 
 
 async def caps(ctx) -> dict:
-    return {"wifi": bool(await programs.in_thread(counters.wireless)), "warp": shutil.which("warp-cli") is not None}
+    return {"wifi": bool(await programs.in_thread(counters.wireless)), "warp": shutil.which("warp-cli") is not None,
+            "nm": await commands.managed(ctx)}

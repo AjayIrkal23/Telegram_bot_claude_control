@@ -13,7 +13,7 @@ LISTENING = ["ss", "-H", "-tulpn"]
 
 
 async def cable(rctx, args: dict, secret: dict) -> dict | None:
-    """Off goes back by itself when the link runs over it. On always does: a cable goes before Wi-Fi, also one that
+    """Off goes back by itself when the link may run over it. On always does: a cable goes before Wi-Fi, also one that
     leads nowhere."""
     nm.settled(rctx)
     iface, up = args["iface"], args["up"]
@@ -22,17 +22,23 @@ async def cable(rctx, args: dict, secret: dict) -> dict | None:
         raise VpcError("not_found", f"{rctx.config.pc} has no port {iface!r}.")
     if port.type != "ethernet":                     # Wi-Fi has a switch of its own, with a rule of its own
         raise VpcError("refused", f"{iface} is no port for a cable.")
+    # the ends of containers and what another program holds: the app shows these as `readonly`
+    if port.state in ("unmanaged", "connected (externally)"):
+        raise VpcError("refused", f"NetworkManager does not manage {iface}.")
     if bool(port.uuid) == up:
         raise VpcError("refused", f"{iface} is {'on' if up else 'off'} already.")
     if port.state == "unavailable":
         raise VpcError("refused", f"No cable is plugged into {iface}.")
 
+    argv = ["nmcli", "-w", "30", "device", "connect" if up else "disconnect", iface]
+    if not up and not await nm.carries(rctx, iface):
+        return await nm.direct(rctx, argv, timeout=35)
+
     async def apply() -> None:
-        await out(rctx, ["nmcli", "-w", "30", "device", "connect" if up else "disconnect", iface], timeout=35)
-    if not up and iface not in await nm.links(rctx):
-        return await apply()
+        await nm.call(rctx, argv, timeout=35)
+    # `connect` makes a profile where none fits, which would join by itself later: the way back takes it away
     return await nm.change(rctx, f"Port {iface} {'on' if up else 'off'}", [iface], apply,
-                           [nm.back("port", iface, "-" if up else port.uuid)])
+                           [nm.back("port", iface, "-" if up else port.uuid)], new_profiles=up)
 
 
 def listening(text: str) -> list[dict]:

@@ -1,7 +1,9 @@
 #!/bin/bash
 # A stand-in for Claude Code, for tests: it prints what the bot looks for and keeps nothing but notes in ~/fake.
 #   ~/fake/mode   "dies": ends while it starts     "silent": runs without a link     "stuck": ignores Ctrl-C for a while
+#                 "late": a resumed chat shows its link only when ~/fake/online is there
 #                 "any-state": a login does not look at what stands behind the # of a code
+#   ~/fake/link   the link of the next logins, printed as Claude 2.1.358 does; without it a plain one with a `state`
 #   ~/fake/slow   when it is there, a session needs two seconds after its last Ctrl-C
 #   ~/fake/ran    one line for each start: the folder, then the arguments     ~/fake/keys   one line for each Ctrl-C
 fake=$HOME/fake
@@ -18,7 +20,11 @@ case "$1 $2" in
   "auth login")
     n=$(number)
     [ "$mode" = dies ] && { echo "Error: no network"; exit 1; }
-    echo "If the browser didn't open, visit: https://claude.com/cai/oauth/authorize?code=true&login_hint=$4&state=state-$n-0123456789"
+    if link=$(cat "$fake/link" 2>/dev/null); then
+      printf 'If the browser didn'"'"'t open, visit:\n\e]8;;%s\a%s\e]8;;\a\n' "$link" "$link"
+    else
+      echo "If the browser didn't open, visit: https://claude.com/cai/oauth/authorize?code=true&login_hint=$4&state=state-$n-0123456789"
+    fi
     while :; do
       printf 'Paste code here if prompted > '
       read -r code || exit 1
@@ -42,6 +48,7 @@ case "$1 $2" in
       echo "Connecting, this takes a while"
     elif [ $presses = 2 ]; then
       echo "you: see https://claude.ai/code/session_OLD"
+      while [ "$mode" = late ] && [ ! -e "$fake/online" ]; do sleep 0.1; done
       echo "/remote-control is active · Continue here, or at https://claude.ai/code/session_RESUMED"
       echo "and again https://claude.ai/code/session_QUOTED"
     else

@@ -1,0 +1,8 @@
+{
+  "src/areas/files/actions/DeleteSheet.tsx#DeleteSheet/form.onSubmit[0]": "Enter in the field where the name of the folder is typed; the press run sends no Enter to a field. It starts the same `remove` as the button 'Delete on {pc}', with the same guard `typed.ready` (DeleteSheet.tsx).",
+  "src/areas/files/browse/Find.tsx#Find/SearchField.onSubmit[0]": "Enter in the search field; the press run sends no Enter to a field. It calls the same `start` as the button 'Start the search' (Find.tsx); found.test.tsx submits the form.",
+  "src/areas/files/preview/TextView.tsx#TextView/SearchField.onSubmit[0]": "Enter in 'Find in this text'; the press run sends no Enter to a field. It calls `show(at + 1)`, as the button 'Next place' beside it does (TextView.tsx).",
+  "src/areas/files/browse/Edge.tsx#Edge/div.onPointerCancel[0]": "Only the browser cancels a pointer. It is the same function as onPointerUp, which is pressed (`end` in Edge.tsx).",
+  "src/areas/files/browse/Edge.tsx#Edge/div.onDoubleClick[0]": "The press run has no double click. It calls `onEnd(0.5)`, the function that the arrow keys call with another width (Edge.tsx).",
+  "question:vpc.chat.files": "The button that asks it stands on the page 'Files for the chat' (transfers/ChatPage.tsx), which is of the area transfer and is pressed there."
+}

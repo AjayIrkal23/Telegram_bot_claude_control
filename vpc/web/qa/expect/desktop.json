@@ -1,0 +1,134 @@
+{
+  "src/areas/desktop/AppsPage.tsx#AppsPage/button.onClick[0]": [
+    { "pc": "mercy", "id": "apps.permissions", "args": {"id":"org.example.app0.desktop"} },
+    { "pc": "mercy", "id": "apps.permissions", "args": {"id":"org.example.app1.desktop"} },
+    { "pc": "mercy", "id": "apps.permissions", "args": {"id":"firefox.desktop"} },
+    { "pc": "mercy", "id": "apps.permissions", "args": {"id":"org.gnome.Nautilus.desktop"} }
+  ],
+  "src/areas/desktop/AppSheet.tsx#AppSheet/Button.onClick[0]": [
+    { "pc": "mercy", "id": "apps.launch", "args": {"id":"org.example.app0.desktop"} },
+    { "pc": "mercy", "id": "apps.launch", "args": {"id":"org.example.app1.desktop"} }
+  ],
+  "src/areas/desktop/AppSheet.tsx#AppSheet/Toggle.onChange[0]": [
+    { "pc": "mercy", "id": "apps.autostart", "args": {"id":"org.example.app0.desktop","on":false} },
+    { "pc": "mercy", "id": "apps.autostart", "args": {"id":"org.example.app1.desktop","on":true} }
+  ],
+  "src/areas/desktop/AppSheet.tsx#AppSheet/Button.onClick[1]": [
+    { "pc": "mercy", "id": "apps.default", "args": {"type":"browser","id":"org.example.app1.desktop"} },
+    { "pc": "mercy", "id": "settings.list", "args": {"panel":"apps"} }
+  ],
+  "src/areas/desktop/AppSheet.tsx#AppSheet/Toggle.onChange[1]": [
+    { "pc": "mercy", "id": "apps.permission", "args": {"app":"org.example.app0","table":"background","id":"background","allow":false} },
+    { "pc": "mercy", "id": "apps.permission", "args": {"app":"org.example.app0","table":"devices","id":"camera","allow":true} },
+    { "pc": "mercy", "id": "apps.permissions", "args": {"id":"org.example.app0.desktop"} },
+    { "pc": "mercy", "id": "apps.permissions", "args": {"id":"org.example.app1.desktop"} }
+  ],
+  "src/areas/desktop/AppSheet.tsx#AppSheet/Toggle.onChange[2]": [
+    { "pc": "mercy", "id": "apps.snap_connect", "args": {"snap":"a-very-long-snap-name-here","plug":"removable-media-with-a-very-long-plug-name","on":false} },
+    { "pc": "mercy", "id": "apps.permissions", "args": {"id":"org.example.app0.desktop"} },
+    { "pc": "mercy", "id": "apps.permissions", "args": {"id":"org.example.app1.desktop"} }
+  ],
+  "src/areas/desktop/AppSheet.tsx#AppSheet/ErrorState.onRetry[0]": [
+    { "pc": "mercy", "id": "apps.permissions", "args": {"id":"org.example.app1.desktop"} }
+  ],
+  "src/areas/desktop/WindowsPage.tsx#WindowsPage/Button.onClick[0]": [
+    { "pc": "mercy", "id": "windows.activate", "args": {"id":1} }
+  ],
+  "src/areas/desktop/WindowsPage.tsx#WindowsPage/Button.onClick[1]": [
+    { "pc": "mercy", "id": "windows.minimize", "args": {"id":1} }
+  ],
+  "src/areas/desktop/WindowsPage.tsx#WindowsPage/Button.onClick[2]": [
+    { "pc": "mercy", "id": "windows.close", "args": {"id":1} }
+  ],
+  "src/areas/desktop/ClipboardPage.tsx#ClipboardPage/Button.onClick[0]": [
+    { "pc": "mercy", "id": "clip.get", "args": {} }
+  ],
+  "src/areas/desktop/GuardPage.tsx#GuardPage/Button.onClick[0]": [
+    { "pc": "mercy", "id": "guard.lock", "args": {} }
+  ],
+  "src/areas/desktop/GuardPage.tsx#GuardPage/Button.onClick[1]": [
+    null
+  ],
+  "src/core/settings/SettingRows.tsx#OneRow/Toggle.onChange[0]": [
+    { "pc": "mercy", "id": "settings.set", "args": {"id":"night.on","value":"false"} },
+    { "pc": "mercy", "id": "settings.set", "args": {"id":"night.on","value":"true"} },
+    { "pc": "mercy", "id": "settings.set", "args": {"id":"left","value":"true"} },
+    { "pc": "mercy", "id": "settings.set", "args": {"id":"per_window","value":"true"} },
+    { "pc": "mercy", "id": "settings.set", "args": {"id":"per_window","value":"false"} },
+    { "pc": "mercy", "id": "sys.ntp", "args": {"on":false} },
+    { "pc": "mercy", "id": "settings.set", "args": {"id":"clock24","value":"false"} },
+    { "pc": "mercy", "id": "settings.set", "args": {"id":"clock24","value":"true"} },
+    { "pc": "mercy", "id": "settings.set", "args": {"id":"dock","value":"false"} },
+    { "pc": "mercy", "id": "settings.set", "args": {"id":"dnd","value":"true"} },
+    { "pc": "mercy", "id": "settings.set", "args": {"id":"dnd","value":"false"} },
+    { "pc": "mercy", "id": "settings.set", "args": {"id":"lockscreen","value":"false"} },
+    { "pc": "mercy", "id": "settings.set", "args": {"id":"lockscreen","value":"true"} },
+    { "pc": "mercy", "id": "notify.forward", "args": {"on":true} },
+    { "pc": "mercy", "id": "settings.set", "args": {"id":"a.0","value":"false"} },
+    { "pc": "mercy", "id": "settings.set", "args": {"id":"a.0","value":"true"} },
+    { "pc": "mercy", "id": "settings.set", "args": {"id":"a.1","value":"true"} },
+    { "pc": "mercy", "id": "settings.set", "args": {"id":"a.1","value":"false"} },
+    { "pc": "mercy", "id": "settings.set", "args": {"id":"lock","value":"true"} },
+    { "pc": "mercy", "id": "settings.set", "args": {"id":"camera","value":"false"} },
+    { "pc": "mercy", "id": "settings.set", "args": {"id":"camera","value":"true"} }
+  ],
+  "answer:refused": [
+    { "pc": "mercy", "id": "settings.set", "args": {"id":"night.on","value":"false"} }
+  ],
+  "answer:busy": [
+    { "pc": "mercy", "id": "settings.set", "args": {"id":"night.on","value":"false"} }
+  ],
+  "answer:need_phone": [
+    { "pc": "mercy", "id": "settings.set", "args": {"id":"night.on","value":"false"} }
+  ],
+  "src/core/kit/Sheet.tsx#Open/dialog.onClick[0]": [
+    { "pc": "mercy", "id": "settings.reset", "args": {"id":"night.on"} },
+    { "pc": "mercy", "id": "settings.list", "args": {"panel":"displays"} },
+    { "pc": "mercy", "id": "settings.set", "args": {"id":"accel","value":"\"flat\""} },
+    { "pc": "mercy", "id": "settings.set", "args": {"id":"style","value":"\"default\""} },
+    { "pc": "mercy", "id": "apps.permission", "args": {"app":"org.example.app0","table":"background","id":"background","allow":false} },
+    { "pc": "mercy", "id": "apps.permissions", "args": {"id":"org.example.app0.desktop"} },
+    { "pc": "mercy", "id": "apps.permission", "args": {"app":"org.example.app0","table":"devices","id":"camera","allow":true} },
+    { "pc": "mercy", "id": "apps.snap_connect", "args": {"snap":"a-very-long-snap-name-here","plug":"removable-media-with-a-very-long-plug-name","on":false} },
+    { "pc": "mercy", "id": "apps.default", "args": {"type":"browser","id":"org.gnome.Calculator.desktop"} }
+  ],
+  "src/core/settings/SettingRows.tsx#OneRow/SliderRow.onChange[0]": [
+    { "pc": "mercy", "id": "settings.set", "args": {"id":"night.warmth","value":"2800"} },
+    { "pc": "mercy", "id": "settings.set", "args": {"id":"night.warmth","value":"2700"} },
+    { "pc": "mercy", "id": "settings.set", "args": {"id":"night.warmth","value":"4700"} },
+    { "pc": "mercy", "id": "settings.set", "args": {"id":"night.warmth","value":"1700"} },
+    { "pc": "mercy", "id": "settings.set", "args": {"id":"speed","value":"0.3"} },
+    { "pc": "mercy", "id": "settings.set", "args": {"id":"speed","value":"0.25"} },
+    { "pc": "mercy", "id": "settings.set", "args": {"id":"speed","value":"1"} },
+    { "pc": "mercy", "id": "settings.set", "args": {"id":"speed","value":"-1"} }
+  ],
+  "src/areas/desktop/CustomShortcuts.tsx#CustomShortcuts/Button.onClick[3]": [
+    { "pc": "mercy", "id": "settings.set", "args": {"id":"custom","value":"[]"} },
+    { "pc": "mercy", "id": "settings.list", "args": {"panel":"keyboard"} }
+  ],
+  "src/areas/desktop/Shortcuts.tsx#Shortcuts/ShortcutSheet.onClose[0]": [
+    { "pc": "mercy", "id": "settings.reset", "args": {"id":"shortcuts.wm.a39"} },
+    { "pc": "mercy", "id": "settings.list", "args": {"panel":"keyboard"} },
+    { "pc": "mercy", "id": "settings.reset", "args": {"id":"shortcuts.wm.a0"} },
+    { "pc": "mercy", "id": "settings.set", "args": {"id":"shortcuts.wm.a1","value":"[\"<Super><Control><Shift>Page_Up\",\"<Control><Alt>Left\",\"<Super>q\"]"} }
+  ],
+  "src/areas/desktop/AppsPage.tsx#AppsPage/AppSheet.onAutostart[0]": [
+    { "pc": "mercy", "id": "apps.autostart", "args": {"id":"org.example.app0.desktop","on":false} },
+    { "pc": "mercy", "id": "apps.autostart", "args": {"id":"org.example.app1.desktop","on":true} }
+  ],
+  "src/core/act/ask.tsx#Hold/HoldButton.onHold[0]": [
+    { "pc": "mercy", "id": "windows.force_quit", "args": {"id":1} }
+  ],
+  "src/core/settings/SettingRows.tsx#OneRow/Button.onClick[0]": [
+    { "pc": "mercy", "id": "settings.set", "args": {"id":"history.clear","value":"true"} }
+  ],
+  "src/core/settings/SettingRows.tsx#SettingRows/ErrorState.onRetry[0]": [
+    { "pc": "mercy", "id": "settings.list", "args": {"panel":"mouse"} }
+  ],
+  "src/areas/overview/Unread.tsx#Unread/ErrorState.onRetry[0]": [
+    { "pc": "mercy", "id": "settings.list", "args": {"panel":"keyboard"} }
+  ],
+  "src/areas/desktop/AppSheet.tsx#AppSheet/form.onSubmit[0]": [
+    { "pc": "mercy", "id": "apps.open", "args": {"target":"https://example.org/a/very/long/address/that/goes/on"} }
+  ]
+}

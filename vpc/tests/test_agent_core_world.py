@@ -5,6 +5,7 @@ import shutil
 import tempfile
 import types
 from pathlib import Path
+from unittest.mock import Mock
 
 import aiohttp
 from test_agent_core_fakeroot import FakeRoot
@@ -12,6 +13,8 @@ from test_agent_core_fakeroot import FakeRoot
 from vpc.agent.app import App
 from vpc.agent.areas import Areas
 from vpc.agent.areas import core as core_area
+from vpc.agent.context import VpcError
+from vpc.root import ops
 
 ORIGIN = "https://pc.docketrun.in"
 WAIT = 5
@@ -92,6 +95,7 @@ class World:
         self.door = "door_bin" in config
         self.app = self._app()
         self.root = FakeRoot(self.config["root_socket"], self.app.clock)
+        self.root.answers["log"], self.refused = self._line, []
         self.http: aiohttp.ClientSession | None = None
         self.kept: list = []
 
@@ -108,11 +112,20 @@ class World:
         self.http = aiohttp.ClientSession(connector=aiohttp.UnixConnector(f"{self.dir}/agent.sock", limit=0))
         return self
 
-    async def __aexit__(self, *_):
+    def _line(self, message: dict):
+        """An audit line as vpc-root takes it: one that it would refuse fails the test."""
+        try:
+            return ops.log(Mock(), message.get("ev"), message.get("detail"), message.get("sid"))
+        except VpcError as error:
+            self.refused.append(message)
+            return error
+
+    async def __aexit__(self, failed=None, *_):
         await self.http.close()
         await self.app.stop()
         await self.root.stop()
         shutil.rmtree(self.dir, ignore_errors=True)
+        assert failed or not self.refused, f"vpc-root would refuse these audit lines: {self.refused}"
 
     async def restart(self):
         """The agent ends without a chance to clean up, and starts again."""

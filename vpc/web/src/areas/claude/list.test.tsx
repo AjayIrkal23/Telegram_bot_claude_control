@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { act, screen, within } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 import { VpcError } from '../../core/index.ts';
 import { FakeLink } from '../../core/testing/fakeLink.ts';
@@ -87,11 +87,16 @@ it('shows an error of the PC in its words, with another try', async () => {
     topics: { claude: new VpcError('failed', 'tmux does not answer') },
   });
   expect(await reads('No such file or directory')).toBeTruthy();
-  expect(seen().getByText('tmux does not answer')).toBeTruthy();
+  const part = (name: string) => within(seen().getByRole('region', { name }));
   bad = false;
-  await press('Try again');
+  await act(async () => { part('Projects').getByRole('button', { name: 'Try again' }).click(); });
   expect(await reads('No folders yet in /x')).toBeTruthy();
   expect(it.ran('claude.projects')).toHaveLength(2);
+  // What runs is a topic, which is asked for in other words then: the same ones would bring the same error.
+  expect(part('Running').getByText('tmux does not answer')).toBeTruthy();
+  const asked = vi.spyOn(it.link, 'topic');
+  await act(async () => { part('Running').getByRole('button', { name: 'Try again' }).click(); });
+  expect(asked).toHaveBeenCalledWith('claude', { now: expect.stringMatching(/again 1$/) });
 });
 
 it('is the first page under System and has a place among the quick switches of Overview, not on Home', () => {

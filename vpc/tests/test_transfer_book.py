@@ -2,6 +2,7 @@
 and files.room (contracts 22.1)."""
 
 import json
+from unittest.mock import patch
 
 import pytest
 from test_agent_core_world import in_world
@@ -9,6 +10,7 @@ from test_agent_core_world import in_world
 import chatfiles
 from vpc.agent.areas import files, transfers
 from vpc.agent.transferbook import drop_part
+from vpc.common.files import Upload
 from vpc.common.protocol import VpcError
 
 AREAS = {"files": files, "transfers": transfers}
@@ -30,6 +32,19 @@ async def test_the_list_stays_small(w):
     kept = json.loads(open(f"{w.dir}/transfers.json").read())["rows"]
     assert len(kept) == 200 and kept[0]["name"] == "waits" and kept[-1]["name"] == "f299"
     assert len(book.shown([])) == 60 and book.shown([])[0]["name"] == "waits"
+
+
+@in_world(areas=AREAS)
+async def test_an_upload_that_fails_in_no_foreseen_way_says_so_in_words(w):
+    b = await w.browser(unlocked=True)
+    answer = (await b.req("files.upload", dir=w.dir, name="a.bin", size=3, mtime=1, overwrite=False))["data"]
+    with patch.object(Upload, "finish", side_effect=ZeroDivisionError):
+        async with w.http.put(f"http://agent{answer['url']}", data=b"abc", headers={"X-Offset": "0"}) as heard:
+            told = await heard.json()
+    assert told["code"] == "failed"
+    assert told["msg"] == f"Something went wrong on {w.app.pc}. The log of vpc-agent says what."
+    row = w.app.transfers.book.rows[answer["id"]]
+    assert (row["state"], row["code"]) == ("failed", "failed")
 
 
 @in_world(areas=AREAS)

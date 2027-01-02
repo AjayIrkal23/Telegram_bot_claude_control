@@ -1,6 +1,7 @@
-import { act, cleanup, fireEvent, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { askedText, holdToConfirm, renderArea, sayYes, typePin } from '../../core/testing.tsx';
+import { VpcError } from '../../core/index.ts';
+import { askedText,holdToConfirm, renderArea, sayYes, typePin } from '../../core/testing.tsx';
 import { PowerPage } from './PowerPage.tsx';
 import { usedNote } from './quick.tsx';
 import { UsersPage } from './UsersPage.tsx';
@@ -27,11 +28,14 @@ describe('the page Power', () => {
     await vi.waitFor(() => expect(last(view)).toMatchObject({ id: 'power.profile', args: { name: 'performance' } }));
   });
 
-  it.each([['Restart', 'power.reboot'], ['Switch off', 'power.off']])('%s asks with the held button, in the chosen time, and runs %s', async (button, id) => {
+  it.each([
+    ['Restart mercy', 'power.reboot', 'Restart mercy in 5 minutes?'], ['Switch mercy off', 'power.off', 'Switch mercy off in 5 minutes?'],
+  ])('%s asks with the held button, names the chosen time, and runs %s', async (button, id, question) => {
     const view = show();
     fireEvent.click(await screen.findByRole('button', { name: /^WhenIn 10 seconds/ }));
     fireEvent.click(await screen.findByRole('radio', { name: 'In 5 minutes' }));
     await press(button);
+    expect((await askedText()).startsWith(question)).toBe(true);
     await confirm();
     await vi.waitFor(() => expect(last(view)).toMatchObject({ id, args: { delay_min: 5 }, signed: true }));
   });
@@ -67,8 +71,33 @@ describe('the page Power', () => {
     await vi.waitFor(() => expect(last(again)).toMatchObject({ id: 'power.cancel' }));
   });
 
+  it('offers no second plan while one waits: the PC would refuse it after the held button and the PIN', async () => {
+    const view = show();
+    await screen.findByRole('button', { name: 'Restart mercy' });
+    await act(async () => view.link.set({ changes: [{ id: 'c1', kind: 'count', what: 'Restart', net: false, seconds_left: 900, state: 'pending', undo_act: 'power.cancel', endsAt: Date.now() + 900_000 }] }));
+    expect(screen.queryByRole('button', { name: /^(Restart mercy|Switch mercy off|When.*)$/ })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Lock desktop' })).toBeTruthy();
+    await act(async () => view.link.set({ changes: [] }));
+    expect(screen.getByRole('button', { name: 'Restart mercy' })).toBeTruthy();
+  });
+
+  it('says why who is logged in is old, or cannot be read', async () => {
+    const view = show();
+    expect(await screen.findByText('docketrun')).toBeTruthy();
+    await act(async () => view.link.tell('sessions', new VpcError('failed', 'logind does not answer.')));
+    expect(screen.getByRole('alert').textContent).toBe('logind does not answer.Try again');
+    expect(screen.getByText('docketrun')).toBeTruthy();
+    cleanup();
+    show({ topics: { sessions: new VpcError('failed', 'logind does not answer.') } });
+    expect((await screen.findByRole('alert')).textContent).toBe('logind does not answer.Try again');
+    expect(screen.queryByText('Nobody is logged in.')).toBeNull();
+  });
+
   it('switches on a PC that this one can wake, and only then', async () => {
     const view = show();
+    expect(await screen.findByText('It is on.')).toBeTruthy();                   // girni answers this page
+    expect(screen.queryByRole('button', { name: 'Send signal' })).toBeNull();
+    await act(async () => view.links.girni.set({ state: 'offline' }));
     await press('Send signal');
     await sayYes();
     await vi.waitFor(() => expect(last(view)).toMatchObject({ id: 'power.wake', args: { name: 'girni' } }));
@@ -78,6 +107,12 @@ describe('the page Power', () => {
     expect(await screen.findByText('A server is never put to sleep.')).toBeTruthy();
   });
 
+  it('who is logged in waits with grey bars until the PC answers', async () => {
+    show({ topics: {} });
+    const group = (await screen.findByText('Logged in')).closest('section')!;
+    expect(await within(group).findByRole('status', { name: 'Loading from mercy' })).toBeTruthy();
+  });
+
   it('says who is logged in and when a colleague used a shared desk', async () => {
     show({ pc: 'girni' });
     expect(await screen.findByText('A colleague used the desk 3 min ago.')).toBeTruthy();
@@ -85,6 +120,33 @@ describe('the page Power', () => {
     cleanup();
     show({ pc: 'girni', topics: { sessions: sessions(4000) } });
     expect(screen.queryByText(/A colleague used/)).toBeNull();
+  });
+
+  it('says why there is nothing for the desktop while nobody is logged in', async () => {
+    show({ caps: { desktop: false } });
+    expect(await screen.findByText('Nobody is logged in at mercy, so there is no desktop.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Lock desktop|Screens off|Log out/ })).toBeNull();
+  });
+
+  it('says of a server that it has no desktop, not that nobody is logged in', async () => {
+    show({ caps: { desktop: false, gnome: false } });
+    expect(await screen.findByText('mercy has no desktop.')).toBeTruthy();
+    expect(screen.queryByText(/Nobody is logged in at/)).toBeNull();
+  });
+
+  it('draws no button for what the PC does not have', async () => {
+    const view = show();
+    await screen.findByRole('button', { name: 'Restart mercy' });
+    await act(async () => view.link.set({ actions: new Map() }));
+    expect(screen.queryByRole('button', { name: /Restart|Switch mercy off|Lock desktop|Log out|Send signal/ })).toBeNull();
+    expect(screen.queryByText('Desktop')).toBeNull();
+  });
+
+  it('says nothing of a lock for a login that has no screen', async () => {
+    const tty = { id: '9', user: 'colleague', type: 'tty', state: 'active', remote: true, locked: false, idle_s: null };
+    show({ topics: { sessions: { rows: [...sessions().rows, tty] } } });
+    expect(await screen.findByText('from afar')).toBeTruthy();
+    expect(screen.getAllByText('unlocked')).toHaveLength(1);
   });
 
   it('writes the note only for a use within the last hour', () => {
@@ -133,10 +195,10 @@ describe('the page Users', () => {
     fireEvent.click(await screen.findByRole('switch', { name: 'Administrator' }));
     await confirm();
     await vi.waitFor(() => expect(last(view)).toMatchObject({ id: 'user.admin', args: { name: 'guest', on: true } }));
-    fireEvent.change(screen.getByLabelText('New password'), { target: { value: 'neu' } });
+    fireEvent.change(screen.getByLabelText('New password'), { target: { value: 'neues geheim' } });
     await press('Set password');
     await confirm();
-    await vi.waitFor(() => expect(last(view)).toMatchObject({ id: 'user.password', secret: { password: 'neu' } }));
+    await vi.waitFor(() => expect(last(view)).toMatchObject({ id: 'user.password', secret: { password: 'neues geheim' } }));
     await press('Delete with files');
     await confirm();
     await vi.waitFor(() => expect(last(view)).toMatchObject({ id: 'user.delete', args: { name: 'guest', remove_files: true } }));

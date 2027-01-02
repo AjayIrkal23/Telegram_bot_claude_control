@@ -19,4 +19,9 @@ async def change(rctx, args: dict, secret: dict) -> None:
         raise VpcError("not_found", "That container is not there any more.")
     whole, name, project = found[0]
     may(rctx, protect.check("container", name, args["op"], rctx.config.pc, also=[project]), "container.protected", args)
-    await out(rctx, ["docker", args["op"], "--", whole], timeout=100)
+    try:        # the first line says why; the last one of `docker start` only names the container
+        await out(rctx, ["docker", args["op"], "--", whole], line=0)
+    except VpcError as error:
+        if error.code == "timeout":                 # only our docker command was ended, not the daemon's work
+            error = VpcError("timeout", f"Docker is still busy with {name} after a minute. Look at it again soon.")
+        raise error from None

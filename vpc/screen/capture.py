@@ -12,6 +12,7 @@ from dbus_fast.aio import MessageBus
 NAME, PATH = "org.gnome.Mutter.InputCapture", "/org/gnome/Mutter/InputCapture"
 BUS = "org.freedesktop.DBus"
 AGAIN = 10                                      # seconds until the next try to reach the bus
+ANSWER = 5                                      # seconds that it has for each answer, the first one included
 
 
 class Capture:
@@ -35,7 +36,7 @@ class Capture:
         while True:
             try:
                 await self._listen((await env())["DBUS_SESSION_BUS_ADDRESS"])
-            except (OSError, EOFError, KeyError, DBusError, asyncio.TimeoutError):
+            except Exception:           # no desktop, a bus that hangs or says nonsense: whatever it is, try again
                 pass
             self._held.clear()
             self._sure = False
@@ -43,8 +44,9 @@ class Capture:
             await asyncio.sleep(AGAIN)
 
     async def _listen(self, address: str) -> None:
-        bus = await MessageBus(bus_address=address).connect()
+        bus = MessageBus(bus_address=address)
         try:
+            await asyncio.wait_for(bus.connect(), ANSWER)
             bus.add_message_handler(self._heard)
             for rule in (f"type='signal',sender='{NAME}',interface='{NAME}.Session'",
                          f"type='signal',sender='{BUS}',member='NameOwnerChanged',arg0='{NAME}'"):
@@ -64,7 +66,7 @@ class Capture:
     async def _ask(bus, name: str, path: str, interface: str, member: str, *args: str):
         message = Message(destination=name, path=path, interface=interface, member=member, signature="s" * len(args),
                           body=list(args))
-        reply = await asyncio.wait_for(bus.call(message), 5)
+        reply = await asyncio.wait_for(bus.call(message), ANSWER)
         if reply is None or reply.message_type != MessageType.METHOD_RETURN:
             raise DBusError("org.freedesktop.DBus.Error.Failed", f"{member} failed")
         return reply.body[0] if reply.body else None

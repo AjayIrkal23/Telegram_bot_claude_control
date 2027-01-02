@@ -1,6 +1,7 @@
 """Mouse, keys, letters and clipboard of GNOME on Wayland, through the session that also shows the picture."""
 import os
 import threading
+import time
 
 import gi
 
@@ -16,7 +17,9 @@ REMOTE = "org.gnome.Mutter.RemoteDesktop"
 BUTTONS = {0: 0x110, 1: 0x112, 2: 0x111, 3: 0x113, 4: 0x114}        # left, middle, right, back, forward
 CONTROL, V, SUPER, SHIFT, ESCAPE, NO_KEY = 29, 47, 125, 42, 1, 240
 WAKE = 0.1                                      # seconds until the new mouse and keyboard are there
-PASTED = 0.12                                   # until the program has fetched what Ctrl+V gives it
+PASTED = 0.12                                   # until a program at rest has fetched what Ctrl+V gives it
+BUSY = 2                                        # so long a busy one is waited for
+STEP = 0.02                                     # between two looks whether it has
 TEXTS = ["text/plain;charset=utf-8", "text/plain", "UTF8_STRING", "STRING"]
 LONGEST = 1_000_000                             # bytes read from the clipboard
 SLOW = 3                                        # seconds that a program may be silent while its clipboard goes over
@@ -25,16 +28,20 @@ SLOW = 3                                        # seconds that a program may be 
 class Hands:
     holds_keys = True                           # programs repeat a held key themselves, and stop when it goes up
 
-    def __init__(self, bus, shortcut: bool, captured: bool | None, freed):
+    def __init__(self, bus, shortcut: bool, captured: bool | None, freed, put):
         """shortcut: whether this Mutter has Super+Shift+Escape, which takes the pointer back from Deskflow; captured:
-        whether Deskflow has it now (capture.py; None when nobody knows); freed(): we have taken it back."""
-        self._bus, self._shortcut, self.captured, self._freed = bus, shortcut, captured, freed
+        whether Deskflow has it now (capture.py; None when nobody knows); freed(): we have taken it back; put():
+        something goes in now (stamp.py)."""
+        self._bus, self._shortcut, self.captured, self._freed, self._put = bus, shortcut, captured, freed, put
         self._remote = self._stream = self._size = None
         self._line = Line(later)
         self._woken = False
         self._down: dict = {}                   # what is held, in the order in which it went down
         self._letters: dict = {}
         self._clip: str | None = None           # what we have put into the clipboard
+        # Of that text: Mutter has made its own copy, so whoever asks now is a program; and one has it.
+        self._copied, self._taken = threading.Event(), threading.Event()
+        self._patience = BUSY
         self._clip_open, self._signal = False, 0
 
     def session(self, remote, stream, size) -> None:
@@ -54,8 +61,12 @@ class Hands:
 
     # ---- what the gate calls
 
+    @property
+    def placed(self) -> bool:
+        return bool(self._size and self._size[0])
+
     def move(self, x: float, y: float) -> None:
-        if self._size and self._size[0]:
+        if self.placed:
             self._do("NotifyPointerMotionAbsolute", "(sdd)", self._stream, x * (self._size[0] - 1),
                      y * (self._size[1] - 1))
 
@@ -86,15 +97,33 @@ class Hands:
             return
         self.clip_set(text)
         self._press(CONTROL, V)
+        self.pasted()
+
+    def pasted(self) -> None:
         self._line.wait(PASTED)
+        self._line.do(lambda: self._until_taken(time.monotonic() + self._patience))
+
+    def _until_taken(self, end: float, late: bool = False) -> None:
+        """Where Ctrl+V means something else, as in a terminal, nobody ever takes the text. That holds him up once."""
+        if self._taken.is_set():
+            self._patience = BUSY
+            if late:
+                self._line.wait(PASTED)         # it still has to put the text in its place
+        elif time.monotonic() >= end:
+            self._patience = 0
+        else:
+            self._line.wait(STEP)
+            self._line.do(lambda: self._until_taken(end, True))
 
     def clip_set(self, text: str) -> None:
         if self._ready():
             self._open_clip()
 
             def put():
-                self._clip = text
-                self._send("SetSelection", "(a{sv})", {"mime-types": GLib.Variant("as", TEXTS)})
+                self._clip, self._copied, self._taken = text, threading.Event(), threading.Event()
+                copied = self._copied
+                self._send("SetSelection", "(a{sv})", {"mime-types": GLib.Variant("as", TEXTS)},
+                           answered=lambda *_: copied.set())        # it asks for its copy before it answers
             self._line.do(put)
 
     def clip_get(self, done) -> None:
@@ -141,11 +170,13 @@ class Hands:
         if self._ready():
             self._line.do(lambda: self._send(*call))
 
-    def _send(self, method: str, signature: str, *values) -> None:
+    def _send(self, method: str, signature: str, *values, answered=None) -> None:
         """Nobody waits for the answer: the bus keeps the order, and an answer would only cost time."""
         if self._remote is not None:
+            if method.startswith("Notify"):
+                self._put()
             self._bus.call(REMOTE, self._remote, f"{REMOTE}.Session", method, GLib.Variant(signature, values), None,
-                           Gio.DBusCallFlags.NO_AUTO_START, -1, None, None)
+                           Gio.DBusCallFlags.NO_AUTO_START, -1, None, answered)
 
     # ---- clipboard
 
@@ -164,7 +195,7 @@ class Hands:
 
     def _give(self, _mime: str, serial: int) -> None:
         """A program asks for the text that we have put there. In a thread, because it may read slowly."""
-        text = (self._clip or "").encode()
+        text, a_program, taken = (self._clip or "").encode(), self._copied.is_set(), self._taken
 
         def write():
             fine = False
@@ -177,19 +208,33 @@ class Hands:
             except (GLib.Error, OSError):       # the program has stopped reading
                 pass
             self._send("SelectionWriteDone", "(ub)", serial, fine)
+            if a_program:
+                taken.set()
         threading.Thread(target=write, daemon=True).start()
 
     def _read(self) -> str:
-        """The text in the clipboard of the PC. Mutter does not hand us back what we have put there ourselves."""
+        """The text in the clipboard of the PC. In a thread. Right after a copy there it changes hands: for a moment
+        nobody has it, or the one before sends nothing."""
+        for wait in (0, 0.05, 0.2):
+            time.sleep(wait)
+            if (found := self._read_now()) is not None:
+                return found
+        return ""
+
+    def _read_now(self) -> str | None:
+        """None: nothing now. Mutter does not hand us back what we have put there ourselves."""
         for mime in TEXTS:
             try:
                 file = self._file("SelectionRead", GLib.Variant("(s)", (mime,)))
             except GLib.Error as error:
                 if "own selection" in error.message:
                     return self._clip or ""
+                if "No selection owner" in error.message:
+                    break                       # the next kind of text may be there, with \u0c95 for each letter
                 continue
             try:
-                return (read_all(file, LONGEST, SLOW) or b"").decode("utf-8", "replace")
+                found = read_all(file, LONGEST, SLOW)
             finally:
                 os.close(file)
-        return ""
+            return None if found == b"" else (found or b"").decode("utf-8", "replace")
+        return None

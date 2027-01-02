@@ -1,34 +1,15 @@
 import type { VpcError } from '../../core/index.ts';
-import type { Direct, DirectEvents } from './line/direct.ts';
 import { readMedia, SOUND, VIDEO } from './line/frames.ts';
-import { Line, type Socket } from './line/line.ts';
+import { Line } from './line/line.ts';
 import { workingCodecs } from './picture/codecs.ts';
 import { Decoder } from './picture/decoder.ts';
-import type { OpenEngine, Picture } from './picture/engine.ts';
+import { sameRate } from './picture/rate.ts';
 import { openPlayer, type Player } from './sound/player.ts';
 import type { Over, ViewerState } from './types/view.ts';
+import type { ViewerNeed } from './types/viewer.ts';
 import type { FromPc, Path, Rate, ToPc } from './types/wire.ts';
 
-export type ViewerNeed = {
-  /** A ticket from the PC. `asked`: he tapped for it, so a locked PC opens the unlock sheet. */
-  open(args: object, asked: boolean): Promise<{ ticket: string }>;
-  socket(ticket: string): Socket;
-  direct: ((on: DirectEvents) => Direct) | null;
-  rate(): Rate;
-  paint(picture: Picture): void;
-  /** Where the PC's pointer is and what it looks like. */
-  pointer(message: Extract<FromPc, { t: 'pointer' | 'cursor' | 'video' }>): void;
-  /** Something is held down on the PC. */
-  held(): boolean;
-  /** Let go of everything, and tell the PC. */
-  release(): void;
-  /** The PC has let go by itself. */
-  forget(): void;
-  warn(text: string): void;
-  codecs?: () => Promise<string[]>;
-  engine?: OpenEngine;
-  player?: typeof openPlayer;
-};
+export type { ViewerNeed };
 
 const WAITS_MS = [0, 1000, 2000, 5000, 10_000];
 const STEADY_MS = 10_000;            // it ran for so long: the next break is a new one
@@ -44,6 +25,8 @@ export const BEFORE: ViewerState = {
 export class Viewer {
   /** Pictures and sound that came since he opened this monitor. */
   bytes = 0;
+  /** Its page was left or shows another monitor: a late tap or answer opens no stream again. */
+  gone = false;
   #need: ViewerNeed;
   #monitor: string;
   #state = BEFORE;
@@ -59,6 +42,7 @@ export class Viewer {
   #liveAt = 0;
   #away = false;
   #why = '';
+  #asked: Rate | null = null;        // what the stream was opened with
 
   constructor(monitor: string, need: ViewerNeed) { [this.#monitor, this.#need] = [monitor, need]; }
 
@@ -73,24 +57,33 @@ export class Viewer {
   position = (x: number, y: number, sure: boolean): void => { this.#line?.position(x, y, sure); };
   get full(): boolean { return this.#line?.full ?? false; }
 
-  async start(asked = false): Promise<void> {
+  /** `asked`: he tapped for it. `softly`: what is said over the picture stays until the PC has answered. */
+  async start(asked = false, softly = false): Promise<void> {
+    if (this.gone) return;
     const turn = ++this.#turn;
     this.#drop();
+    if (asked) this.#breaks = 0;
+    const opening = { phase: 'connecting', over: null, text: '', direct: false, listening: false } as const;
+    if (!softly || this.#away) this.#set(opening);
     if (this.#away) return;                                          // on return
-    this.#set({ phase: 'connecting', over: null, text: '', direct: false, listening: false });
     const { open, socket, direct, rate } = this.#need;
     const codecs = await (this.#need.codecs ?? workingCodecs)();
     if (turn !== this.#turn) return;
     if (!codecs.length) { this.#end('no_codec'); return; }
     let ticket: string;
     try {
-      ({ ticket } = await open({ monitor: this.#monitor, codecs, ...rate(), audio: false, rtc: Boolean(direct) }, asked));
+      this.#asked = rate();
+      ({ ticket } = await open({ monitor: this.#monitor, codecs, ...this.#asked, audio: false, rtc: Boolean(direct) }, asked));
     } catch (error) {
       if (turn === this.#turn) this.#refused(error as VpcError);
       return;
     }
     if (turn !== this.#turn) return;
     this.#why = '';
+    if (softly) {
+      this.#set(opening);
+      if (this.#away) return;                                        // he has gone while the PC was asked
+    }
     this.#decoder = new Decoder({
       draw: (picture) => { this.#need.paint(picture); if (this.#state.phase !== 'live') this.#live(); },
       ack: (seq, path) => this.#line?.ack(seq, path),
@@ -103,7 +96,11 @@ export class Viewer {
       media: mine((path: Path, buffer: ArrayBuffer) => this.#media(path, buffer)),
       direct: mine((on: boolean) => { if (on !== this.#state.direct) this.#set({ direct: on }); }),
       cut: mine(() => this.#need.release()),
-      closed: mine(() => { this.#drop(); this.#again(); }),
+      closed: mine(() => {
+        if (this.#why) { this.#closed('stopped'); return; }           // the PC has said what is wrong, and hung up
+        this.#drop();
+        this.#again();
+      }),
     }, direct, () => this.#need.held());
   }
 
@@ -124,11 +121,16 @@ export class Viewer {
     this.#player?.close();
     this.#player = null;
     this.#heardSound = -1;
+    if (this.#liveAt && performance.now() - this.#liveAt > STEADY_MS) this.#breaks = 0;
+    this.#liveAt = 0;
+    if (this.#state.clip.asked) this.#set({ clip: { asked: false, text: null } });      // the answer was on this line
   }
 
   #live(): void {
     this.#liveAt = performance.now();
     this.#set({ phase: 'live' });
+    const now = this.#need.rate();
+    if (!sameRate(now, this.#asked!)) this.send({ t: 'rate', ...now });        // he changed it before there was a line to say it on
   }
 
   #end(over: Over, text = ''): void {
@@ -138,8 +140,6 @@ export class Viewer {
 
   /** Tries once more: at once after a break, then slower and slower. The last picture stays, greyed. */
   #again(least = 0): void {
-    if (this.#liveAt && performance.now() - this.#liveAt > STEADY_MS) this.#breaks = 0;
-    this.#liveAt = 0;
     const wait = Math.max(least, WAITS_MS[Math.min(this.#breaks, WAITS_MS.length - 1)]);
     this.#breaks += 1;
     this.#set({ phase: 'connecting', direct: false, listening: false, others: false });
@@ -153,6 +153,8 @@ export class Viewer {
     else if (code === 'not_found') this.#end('monitor_gone', msg);
     else if (code === 'not_supported') this.#end('logout', msg);
     else this.#end('refused', msg);
+    // Too many screens. After a change of network they are his own old ones, which the PC keeps for half a minute more.
+    if (code === 'busy') this.#timer = window.setTimeout(() => void this.start(false, true), WAITS_MS[3]);
   }
 
   #media(path: Path, buffer: ArrayBuffer): void {
@@ -197,8 +199,10 @@ export class Viewer {
     if (on === this.#away) return;
     this.#away = on;
     if (on) {
+      if (this.#state.phase === 'over') return;                       // nothing runs; a wait for a free place ends in `start`
+      // Not live yet: a pause would be lost, and the stream would run for nobody. It is asked for anew on return.
+      if (this.#state.phase !== 'live') { this.stop(); return; }
       clearTimeout(this.#timer);
-      if (!this.#line) return;
       this.#need.release();
       this.send({ t: 'pause' });
     } else if (this.#line) {
@@ -214,9 +218,17 @@ export class Viewer {
   /** Inside a tap: a browser lets sound begin only there. */
   listen(on: boolean): void {
     this.#player?.close();
-    this.#player = on ? (this.#need.player ?? openPlayer)(() => this.listen(false)) : null;
+    this.#player = null;
+    if (on) {
+      try { this.#player = (this.#need.player ?? openPlayer)(() => this.#deaf()); } catch { this.#deaf(); return; }
+    }
     this.send({ t: 'audio', on });
     this.#set({ listening: on });
+  }
+
+  #deaf(): void {
+    this.listen(false);
+    this.#need.warn('This app cannot play the sound.');
   }
 
   copy(): void {

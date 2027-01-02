@@ -19,6 +19,7 @@ COLOURS = ("org.freedesktop.ColorManager", "/org/freedesktop/ColorManager", "org
 @pytest.fixture
 def bus(tmp_path):
     with Bus(tmp_path) as made:
+        made.dconf()
         yield made
 
 

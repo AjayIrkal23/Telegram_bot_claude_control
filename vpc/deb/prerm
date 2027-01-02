@@ -1,0 +1,26 @@
+#!/bin/sh
+# Removing the package removes the setup first. While that has not finished, the package stays. An update removes
+# nothing, and neither does the setup's own `apt-get remove` at the end of a removal.
+set -u
+SETUP=/etc/vpc/setup.json
+[ "${1:-}" = remove ] || exit 0
+[ "${DOCKETRUN_ASSIST_REMOVING:-}" = 1 ] && exit 0
+[ -f "$SETUP" ] || exit 0
+# a root terminal of the app ends with the root service; sudo drops TMUX, the scope of the terminal stays
+if grep -q '/vpcterm-' /proc/self/cgroup 2>/dev/null || case "${TMUX:-}" in /run/vpc/term.sock*) true ;; *) false ;; esac
+then
+    echo "This terminal ends with the removal. Run it at the PC or over ssh." >&2
+    exit 1
+fi
+user=$(sed -n 's/.*"user": *"\([A-Za-z0-9._$-]*\)".*/\1/p' "$SETUP" | head -n 1)
+# wait for a setup that runs; the removal takes the lock itself
+if ! ( umask 077; flock -w 120 /run/vpc-setup.lock true ); then
+    echo "Another setup is running on this PC." >&2
+    exit 1
+fi
+printf '{"kind":"remove","user":"%s","answers":{"from_apt":true},"staging":false,"purge":false,"foreground":true}\n' \
+    "$user" | /usr/bin/python3 -I -B /usr/lib/docketrun-assist/install/rootpart.py || exit $?
+# apt cannot ask which of them go too, so it names them: the setup's own [Remove] can remove them
+packages=$(awk '{print $1}' /var/lib/vpc/packages.txt 2>/dev/null | tr '\n' ' ')
+[ -z "$packages" ] || echo "These packages came with Docketrun Assist and stay: ${packages% }"
+exit 0

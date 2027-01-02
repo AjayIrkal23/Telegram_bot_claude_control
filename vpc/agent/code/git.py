@@ -36,8 +36,11 @@ def environment(root: str) -> dict:
 
 def _call(root: str, options: list[str], args: list[str], timeout: float) -> tuple[int, bytes]:
     argv = [PROGRAM, "-C", root, "--no-pager", "-c", "core.fsmonitor=false", *options, *args]
-    child = subprocess.Popen(["/bin/sh", "-c", _WATCHED, "git", str(timeout + LATER), *argv], stdin=subprocess.DEVNULL,
-                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=environment(root), start_new_session=True)
+    try:
+        child = subprocess.Popen(["/bin/sh", "-c", _WATCHED, "git", str(timeout + LATER), *argv], stdin=subprocess.DEVNULL,
+                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=environment(root), start_new_session=True)
+    except OSError as error:            # more filters than a command line can name, or no process to be had
+        raise VpcError("failed", f"git could not be started: {error.strerror}.", {"reason": "failed"}) from None
     try:
         out, err = child.communicate(timeout=timeout)
     except subprocess.TimeoutExpired:

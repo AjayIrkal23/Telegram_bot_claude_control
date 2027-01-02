@@ -25,26 +25,25 @@
   min-height: 0;
 }
 
+/* A line far to the right hangs by a share of this width at most (`parts.ts`). */
 .host {
   position: absolute;
   inset: 0;
+  container-type: inline-size;
 }
 
-/* Lies over the first lines, at the right on a computer and over the whole width on a phone. */
+/* A bar above the text, like the one of a change on the PC. The fields stand at the right on a computer, near the button that opened them. */
 .find {
   display: flex;
   flex-direction: column;
+  align-items: flex-end;
   gap: var(--space-4);
-  width: min(100%, 30rem);
-  margin-left: auto;
   padding: var(--space-4);
-  border-radius: 0 0 var(--corner-card) var(--corner-card);
-  background: var(--bar-ground);
-  box-shadow: var(--bar-edge);
+  border-bottom: var(--hairline);
+  background: var(--bar-solid);
   color: var(--text);
   font-family: var(--font);
   font-size: var(--size-row);
-  backdrop-filter: var(--bar-blur);
 }
 
 .find form {
@@ -52,6 +51,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-4);
+  width: min(100%, 30rem);
 }
 
 .wanted {
@@ -87,15 +87,21 @@
   outline: none;
 }
 
+.wanted input::placeholder {
+  color: var(--hint);
+  opacity: 1;
+}
+
 .wanted output {
   flex: none;
+  margin-left: var(--space-6);
   color: var(--hint);
   font-size: var(--size-note);
   font-variant-numeric: tabular-nums;
 }
 
 .wanted output[data-wrong] {
-  color: var(--danger);
+  color: var(--warn);
 }
 
 .find form > :global(button) {
@@ -128,7 +134,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-4) var(--space-16);
-  padding: var(--space-6) var(--space-16);
+  padding: var(--space-6) var(--space-12);
   border-bottom: var(--hairline);
   background: var(--bar-solid);
 }
@@ -137,6 +143,11 @@
   flex: 1 1 14rem;
   overflow-wrap: anywhere;
   font-weight: 500;
+}
+
+/* Beside the words, so that the three answers of a comparison fit into one row of a phone. */
+.steps {
+  display: flex;
 }
 
 .answers {

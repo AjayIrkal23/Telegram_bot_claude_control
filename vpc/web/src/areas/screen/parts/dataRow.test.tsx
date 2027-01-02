@@ -32,8 +32,8 @@ test('More says what it has used, the most that it takes, and why', async () => 
   await act(async () => { last().picture(2); });
   await waitFor(() => expect(screen.getByText('30 B')).toBeTruthy(), { timeout: 2000 });
   fireEvent.click(screen.getByRole('tab', { name: 'Sharp text' }));
+  expect(screen.getByText('Up to 4 Mbit/s')).toBeTruthy();                     // at once, the number that the line above promised
   await waitFor(() => expect(asked().kbit).toBe(4000));
-  await waitFor(() => expect(screen.getByText('Up to 4 Mbit/s')).toBeTruthy(), { timeout: 2000 });
 });
 
 test('a phone that does not tell its network, as every iPhone, and one that saves data', async () => {

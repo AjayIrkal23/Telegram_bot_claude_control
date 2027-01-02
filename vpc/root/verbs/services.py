@@ -5,7 +5,6 @@ All of that is asked of systemd each time, so that no way round leads to somethi
 import re
 
 from vpc.common import protect
-from vpc.common.protect_rules import SSH
 from vpc.common.protocol import VpcError
 
 from .common import may, out, strictest
@@ -13,12 +12,15 @@ from .common import may, out, strictest
 # no targets, slices, scopes, mounts: `start poweroff.target` would switch the PC off. No pattern either
 UNIT = re.compile(r"[A-Za-z0-9_][A-Za-z0-9:_.\\@-]{0,190}\.(?:service|socket|timer|path)")
 SHOW = ["systemctl", "show", "-p",
-        "Id,Names,LoadState,Requires,Wants,BindsTo,Conflicts,ConflictedBy,SuccessAction", "--"]
+        "Id,Names,LoadState,Requires,Wants,BindsTo,Conflicts,ConflictedBy,Before,SuccessAction", "--"]
 STOPPED = ["systemctl", "show", "-p", "Id,RequiredBy,RequisiteOf,BoundBy,ConsistsOf,PropagatesStopTo", "--"]
 _DOWN = {f"{name}.target" for name in (
     "shutdown", "final", "umount", "poweroff", "reboot", "soft-reboot", "kexec", "halt", "exit", "rescue", "emergency",
     "sleep", "suspend", "hibernate", "hybrid-sleep", "suspend-then-hibernate")}
-_CLOCK = {f"{name}.service" for name in ("systemd-timesyncd", "chrony", "chronyd", "ntp", "ntpsec", "openntpd")}
+# the services that do it: what has to run before one of them is a step of it, such as nvidia-suspend
+_ACTS = {f"systemd-{name}.service" for name in (
+    "poweroff", "reboot", "soft-reboot", "kexec", "halt", "suspend", "hibernate", "hybrid-sleep",
+    "suspend-then-hibernate")}
 
 
 async def _facts(rctx, unit: str) -> dict[str, list[str]]:
@@ -43,11 +45,10 @@ async def _verdict(rctx, unit: str, op: str) -> tuple[str, str] | None:
     found = [protect.check("unit", name, op, pc, also=along) for name in names]
     if any(name.startswith("vpc-undo-") for name in names):
         found.append(("refuse", "That is the way back of a change. Keep the change, or take it back."))
-    if op in ("stop", "disable", "mask") and names & _CLOCK and rctx.config.shared:
-        found.append(("refuse", SSH.replace("{pc}", pc)))
     if op in ("start", "restart"):
         pulls = {*facts.get("Requires", []), *facts.get("Wants", []), *facts.get("BindsTo", [])}
-        if pulls & _DOWN or facts.get("SuccessAction", ["none"]) != ["none"]:
+        acts = pulls & _DOWN or _ACTS & set(facts.get("Before", []))
+        if acts or facts.get("SuccessAction", ["none"]) != ["none"]:
             found.append(("refuse", f"That would switch {pc} off or let it sleep. Use the page Power."))
         found += [protect.check("unit", other, "stop", pc)
                   for other in {*facts.get("Conflicts", []), *facts.get("ConflictedBy", [])} if UNIT.fullmatch(other)]

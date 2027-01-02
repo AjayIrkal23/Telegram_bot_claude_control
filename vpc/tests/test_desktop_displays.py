@@ -6,12 +6,13 @@ import xml.etree.ElementTree as ET
 
 import pytest
 from data.desktop import states
+from data.desktop.bus import Bus
 from data.desktop.desktop import Desk, install
 from test_agent_core_world import World, eventually
 
 from vpc.agent.areas import desktop
 from vpc.agent.context import VpcError
-from vpc.agent.desktop import displays, layout, monitorsxml
+from vpc.agent.desktop import apply, displays, layout, monitorsxml
 
 MODE = "1920x1080@60.000"
 
@@ -41,7 +42,10 @@ def test_a_layout_is_taken_only_as_mutter_lists_it():
     wanted(HDMI_2={"primary": True}), wanted(DP_4={"extra": 1}), wanted(HDMI_2={"mirror_of": "nothing"}),
     wanted(HDMI_2={"mirror_of": "DP-4", "mode": "1280x720@60.000"}),
     wanted(DP_4={"enabled": False}, HDMI_2={"enabled": False}, HDMI_3={"enabled": False}),
-    json.dumps(json.loads(wanted())[:2]), json.dumps(json.loads(wanted()) * 2)])
+    json.dumps(json.loads(wanted())[:2]), json.dumps(json.loads(wanted()) * 2),
+    wanted(DP_4={"mode": [MODE]}), wanted(DP_4={"mode": {}}), wanted(HDMI_2={"mirror_of": ["DP-4"]}),
+    wanted(HDMI_2={"mirror_of": "DP-4", "mode": [MODE]}), wanted(DP_4={"scale": 10 ** 400}),
+    wanted(DP_4={"scale": float("nan")}), wanted(DP_4={"x": 10 ** 400})])
 def test_a_wrong_layout_is_refused(text):
     with pytest.raises(VpcError) as error:
         layout.parse(states.mercy(), text)
@@ -122,8 +126,8 @@ def test_keep_writes_monitors_xml_and_leaves_the_others(desk):
     (config / "monitors.xml").write_text(other)
 
     async def body(world, b):
-        change = (await b.req("display.apply", layout=wanted(HDMI_2={"transform": 1}, HDMI_3={"enabled": False},
-                                                             DP_4={"x": 0})))["data"]["change"]
+        change = (await b.req("display.apply", layout=wanted(HDMI_2={"transform": 1, "x": 1920}, DP_4={"x": 0},
+                                                             HDMI_3={"enabled": False})))["data"]["change"]
         world.later(1)
         await b.until(state_is("pending"))
         assert (await b.req("change.keep", id=change["id"]))["ok"]
@@ -156,6 +160,31 @@ def test_a_monitors_xml_that_cannot_be_read_is_not_written_over(tmp_path):
     assert (tmp_path / "monitors.xml").read_text() == "<monitors"
 
 
+def test_a_monitor_without_a_refresh_rate_is_not_written_down(tmp_path):
+    """A virtual or dummy monitor says 0.000, and one such line makes GNOME refuse the whole file at the next login."""
+    data = states.mercy()
+    for _, found, _ in data[1]:
+        for mode in found:
+            mode[3] = 0.0
+    (tmp_path / "monitors.xml").write_text('<monitors version="2"/>')
+    with pytest.raises(VpcError, match="refresh rate"):
+        monitorsxml.write(str(tmp_path), data, layout.parse(data, wanted()))
+    assert (tmp_path / "monitors.xml").read_text() == '<monitors version="2"/>'
+    assert [one.name for one in tmp_path.iterdir()] == ["monitors.xml"]
+
+
+def test_keep_after_a_monitor_was_unplugged_writes_nothing_and_says_so(desk):
+    async def body(world, b):
+        change = (await b.req("display.apply", layout=wanted(HDMI_2={"transform": 1})))["data"]["change"]
+        world.later(1)
+        await b.until(state_is("pending"))
+        desk.mutter[1] = desk.mutter[1][:2]                 # HDMI-3 was pulled out
+        answer = await b.req("change.keep", id=change["id"])
+        assert answer["code"] == "failed" and "unplugged" in answer["msg"]
+        assert not (desk.tmp / "config" / "monitors.xml").exists()
+    within(desk, body)
+
+
 def test_a_way_back_without_the_monitor_that_was_unplugged():
     data = states.mercy()
     saved = displays.current(data)
@@ -163,6 +192,27 @@ def test_a_way_back_without_the_monitor_that_was_unplugged():
     fitted = layout.fitted(data, saved)
     assert [one["monitors"][0]["connector"] for one in fitted] == ["DP-4", "HDMI-2"]
     assert [one["primary"] for one in fitted] == [True, False]
+
+
+@pytest.mark.parametrize("gone,x", [("HDMI-3", {"DP-4": 0, "HDMI-2": 1920}), ("DP-4", {"HDMI-3": 0, "HDMI-2": 1920}),
+                                    ("HDMI-2", {"HDMI-3": 0, "DP-4": 1920})])
+def test_the_way_back_holds_also_when_a_monitor_was_unplugged_meanwhile(desk, gone, x):
+    """Its place stays empty in the saved layout, and Mutter refuses a layout with a gap."""
+    saved = {"layout": displays.current(desk.mutter)}
+    desk.mutter[1] = [one for one in desk.mutter[1] if one[0][0] != gone]
+    asyncio.run(apply.restore(desk.ctx, saved))
+    assert {one[5][0][0]: one[0] for one in desk.mutter[2]} == x
+    assert sum(one[4] for one in desk.mutter[2]) == 1
+
+
+def test_monitors_in_a_row_are_as_wide_as_mutter_counts_them():
+    """Logical pixels under Wayland, the monitor's own under X11; a monitor on its side is as wide as it is high."""
+    data = states.mercy()
+    saved = [one | {"scale": 1.25, "transform": turned} for one, turned in zip(displays.current(data), (0, 1, 0))]
+    assert [one["x"] for one in layout.joined(data, saved)] == [0, 1536, 3072]      # HDMI-3, DP-4, HDMI-2 on its side
+    data[3]["layout-mode"]["data"] = 2
+    saved[2] |= {"transform": 1}                                                    # HDMI-3, the first from the left
+    assert [one["x"] for one in layout.joined(data, saved)] == [0, 1080, 3000]
 
 
 def test_the_topic_tells_when_a_setting_of_the_panel_changes(desk, tmp_path):
@@ -180,4 +230,7 @@ def test_the_topic_tells_when_a_setting_of_the_panel_changes(desk, tmp_path):
     async def displays_write(world, schema, key, value):
         from vpc.agent.desktop import gs
         await gs.batch(world.app.ctx, [{"op": "write", "schema": schema, "key": key, "value": value}])
-    within(desk, body)
+    with Bus(tmp_path) as bus:
+        bus.dconf()
+        desk.env |= bus.env
+        within(desk, body)

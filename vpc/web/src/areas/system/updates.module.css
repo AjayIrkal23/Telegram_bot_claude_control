@@ -1,0 +1,29 @@
+/* What only the page Updates and its sheets need. */
+.works {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+  min-height: var(--row);
+  color: var(--hint);
+  animation: appear var(--switch) 150ms both;
+}
+
+.works i {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border: 2px solid currentcolor;
+  border-top-color: transparent;
+  border-radius: 50%;
+  animation: spin var(--spin) linear infinite;
+}
+
+/* The jobs stand as far above the lists as two sections stand apart; these lie in another box, where the distance of the kit ends. */
+.jobs:not(:empty) {
+  margin-bottom: var(--between);
+}
+
+/* The bar at the bottom of a Screen is as wide as the window; its button ends where the column above it ends. */
+.column {
+  max-width: calc(45rem - 2 * var(--edge));
+}

@@ -161,3 +161,8 @@ class Asking:
 
 async def approve(phone, number: str, **seal):
     return await phone.act("vpc.web.approve", {"number": number}, seal=phone.seal(**(seal or {"pin": PIN})))
+
+
+async def taken(it) -> None:
+    """Telegram has the question: only from then on does it count when nobody answers it."""
+    await it.settle(lambda: any(box["id"] for box in it.core.web._boxes.values()))

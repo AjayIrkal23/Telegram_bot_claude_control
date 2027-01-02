@@ -125,9 +125,12 @@ class Lab:
         return Phone(self, name, tg, platform, page)
 
     async def ready(self, name: str = "phone", **more) -> Phone:
-        """A paired device with an unlocked session, on a PC with a PIN."""
+        """A paired device with an unlocked session, on a PC with a PIN. The message "The PIN was set." is left out, so
+        that a test of other messages sees only its own."""
         if not self.core.pins.is_set:
-            await self.admin("pin", new_pin=PIN)
+            with pytest.MonkeyPatch.context() as patch:
+                patch.setattr(self.core.notices, "pin_set", lambda change: None)
+                await self.admin("pin", new_pin=PIN)
         phone = self.phone(name, **more)
         await phone.pair()
         await phone.auth()

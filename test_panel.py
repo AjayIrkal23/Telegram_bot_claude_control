@@ -1,4 +1,4 @@
-"""The one panel: /start, both PCs filled in as they answer, slow and late answers, what Telegram refuses, a restart."""
+"""The one panel: /start, your PCs filled in as they answer, slow and late answers, what Telegram refuses, a restart."""
 import asyncio
 import json
 
@@ -6,7 +6,7 @@ from telegram.error import RetryAfter, TimedOut
 
 import panel
 import ui
-from fakechat import FRESH, INFO, Chat
+from fakechat import FRESH, INFO, Chat, FakePc, stand
 
 
 def test_start_shows_the_panel_at_once_and_fills_in_each_pc(two):
@@ -21,29 +21,32 @@ def test_start_shows_the_panel_at_once_and_fills_in_each_pc(two):
         chat = Chat()
         task = asyncio.create_task(chat.command("/start"))
         await chat.until(lambda: "mercy" in chat.labels() and "asking girni" in chat.text())
-        assert chat.labels() == ["mercy"]                    # already usable while girni is asked
+        assert chat.labels() == ["mercy", "girni"]           # already usable while girni is asked
         gate.set()
         await task
-        assert chat.labels() == ["mercy", "girni", "↻ Check again"] and "asking" not in chat.text()
-        assert "2 sessions, 19 GB RAM free, CPU 12 %" in chat.text() and "Not logged in to Claude or GitHub" in chat.text()
+        assert chat.labels() == ["mercy", "girni", "Face Guard", "↻ Refresh"] and "asking" not in chat.text()
+        assert "2 sessions · 19 of 31 GB free" in chat.text() and "Not logged in to Claude or GitHub" in chat.text()
         await asyncio.gather(*panel.TASKS)
         assert len(chat.bot_messages()) == 1 and chat.his_messages() == []
 
     asyncio.run(run())
 
 
-def test_a_pc_that_does_not_answer_gets_no_card(two):
+def test_with_one_pc_that_does_not_answer_there_is_no_card(monkeypatch):
+    monkeypatch.setattr(ui, "ALLOWED", {1})
+    alone = FakePc(0, "mercy", True)
+    stand(monkeypatch, alone)
+
     async def run():
         chat = Chat()
-        del two[1].answers["info"]                           # girni is switched off
         await chat.command("/start")
-        assert chat.labels() == ["mercy", "↻ Check again"] and "girni does not answer." in chat.text()
-        two[1].answers["info"] = RuntimeError("no module named x")
+        assert chat.labels() == ["↻ Check again"] and "No PC answers" in chat.text() and "mercy does not answer." in chat.text()
+        alone.answers["info"] = RuntimeError("no module named x")
         await chat.tap("Check again")
-        assert chat.labels() == ["mercy", "↻ Check again"] and "✕ girni: no module named x" in chat.text()
-        del two[0].answers["info"], two[1].answers["info"]
+        assert chat.labels() == ["↻ Check again"] and "✕ mercy: no module named x" in chat.text()
+        alone.answers["info"] = INFO
         await chat.tap("Check again")
-        assert chat.labels() == ["↻ Check again"] and "No PC answers" in chat.text()
+        assert chat.labels() == ["mercy", "↻ Check again"] and "Which PC?" in chat.text()
 
     asyncio.run(run())
 
@@ -78,22 +81,26 @@ def test_an_old_panel_that_cannot_be_deleted_loses_its_buttons(two):
 
 def test_a_slow_answer_never_lands_on_a_newer_page(two):
     async def run():
-        chat, gate = Chat(), asyncio.Event()
+        chat, gate, asked = Chat(), asyncio.Event(), []
         await chat.command("/start")
 
         async def slowly():
             await asyncio.wait_for(gate.wait(), 5)
-            return FRESH
+            return INFO
 
-        two[1].answers["info"] = lambda: slowly()
+        def info():                                          # the first one that asks waits, a later one is answered
+            asked.append(1)
+            return slowly() if len(asked) == 1 else INFO
+
+        two[0].answers["info"] = info
         home = chat.panel_id
-        slow = asyncio.create_task(chat.press("m:girni"))
-        await chat.until(lambda: two[1].did("info").__len__() == 2)
-        await chat.press("m:mercy", home)                    # he changes his mind
-        assert "● mercy" in chat.text()
+        slow = asyncio.create_task(chat.press("m:mercy"))
+        await chat.until(lambda: len(asked) == 1)
+        await chat.press("h", home)                          # he changes his mind
+        assert "Your PCs" in chat.text()
         gate.set()
         await slow
-        assert "● mercy" in chat.text() and "girni" not in chat.text()
+        assert "Your PCs" in chat.text() and "Claude:" not in chat.text()
 
     asyncio.run(run())
 
@@ -110,6 +117,7 @@ def test_a_slow_pc_shows_that_it_is_asked(two, monkeypatch):
             return FRESH
 
         two[1].answers["info"] = lambda: slowly()
+        two[1].here = True                                   # the tap moves the chat to girni's bot, which draws the page
         await chat.tap("girni")
         assert any(kind == "edit" and "◐ Asking girni" in text for kind, text in chat.history)
         assert "Claude: ○ not logged in" in chat.text()
@@ -182,6 +190,7 @@ def test_typed_words_search_the_pc_he_is_on_and_disappear(two):
         await chat.command("/start")
         await chat.type("ppl")                               # no PC chosen yet
         assert "Tap a PC first" in chat.text() and chat.his_messages() == [] and two[1].did("projects") == []
+        two[1].here = True
         await chat.tap("girni")
         await chat.type("ppl")
         assert chat.labels()[0] == "PPL_COUNT" and "other" not in chat.labels()
@@ -218,8 +227,7 @@ def test_a_stranger_gets_nothing(two, monkeypatch):
         await chat.type("alpha")
         assert [m.text for m in chat.bot_messages()] == [ui.DENY_TEXT] * 2
         data = chat._add("old panel", None, old=False, fixed=False, mine=False, kw={})
-        assert await chat.press("m:mercy", data) == [ui.DENY_TEXT]
-        assert await chat.press("fg:unlock", data) == [ui.DENY_TEXT]
+        assert await chat.press("m:mercy", data) == await chat.press("fg:unlock", data) == [ui.DENY_TEXT]
         assert two[0].calls == two[1].calls == []
 
     asyncio.run(run())
@@ -230,10 +238,13 @@ def test_buttons_and_keys_of_the_version_before_open_the_panel(two):
         chat = Chat()
         await chat.type("📂 Projects")                       # the old reply keyboard is still on his phone
         await asyncio.gather(*panel.TASKS)
-        assert "Which PC?" in chat.text() and len(chat.bot_messages()) == 1
-        for old in ("pc:1", "p:1766400000:0", "o:1766400001:3", "x:rc-api", "s1:rc-api", "acct:switch:1", "gh:1", "c:5:1", "m:gurni"):
-            assert await chat.press(old) == ["That button is from before. This is the panel now."]
-            assert "Which PC?" in chat.text()
+        assert "Your PCs" in chat.text() and len(chat.bot_messages()) == 1
+        for old in ("pc:1", "x:rc-api", "s1:rc-api", "acct:switch:1", "gh:1", "c:5:1"):
+            assert await chat.press(old) == ["That button is from before. Here is the first page."]
+            assert "Your PCs" in chat.text()
+        for gone in ("p:1766400000:0", "o:1766400001:3", "m:gurni"):       # in the form of today, about a PC that is not there
+            assert await chat.press(gone) == ["That PC is not in your list any more."]
+            assert "Your PCs" in chat.text()
         assert {op for pc in two for op, _ in pc.calls} == {"info"}
 
     asyncio.run(run())

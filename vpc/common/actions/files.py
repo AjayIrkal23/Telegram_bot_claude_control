@@ -23,7 +23,7 @@ _FILES = [
     a("files.copy", "U/A", "Copy", "files", _COPY, "duplicate", job=True),
     a("files.move", "U/A", "Move", "files", _COPY, "cut paste", job=True),
     a("files.trash", "U/A", "Move to the trash", "files", _ITEMS, "delete bin", ask="tap",
-      before={"girni": "Move {n} to the trash of {pc}? girni empties the trash every 10 minutes.",
+      before={"shared": "Move {n} to the trash of {pc}? It may be emptied there without notice.",
               "*": "Move {n} to the trash of {pc}?"}),
     a("files.trash_list", "U/A", "Trash", "files", words="bin deleted", log=False),
     a("files.restore", "U/A", "Restore from the trash", "files", {"uris": "list(str,500)"}, "undelete"),

@@ -1,0 +1,23 @@
+/* Buttons in line with the rows above them: two beside each other on a phone and the odd one below as wide as both, on a wide page as wide as they need. */
+.keys {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-8);
+  padding-block: var(--space-8);
+}
+
+.keys > :last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+
+@container app (min-width: 45rem) {
+  .keys {
+    display: flex;
+    flex-wrap: wrap;
+  }
+
+  .keys > * {
+    flex: none;
+    min-width: 7.5rem;
+  }
+}

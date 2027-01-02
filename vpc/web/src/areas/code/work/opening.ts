@@ -16,25 +16,36 @@ import { add } from './tabs.ts';
 const isApple = (): boolean => isPhone && !/Android/i.test(navigator.userAgent);
 const nameOf = (path: string): string => path.slice(Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\')) + 1);
 
+/** Windows takes both slashes, and git, the search and the names of a project come with "/": one file must not get two tabs. */
+const asOne = (path: string): string => (/^(?:[a-z]:[\\/]|\\\\)/i.test(path) ? path.replaceAll('/', '\\') : path);
+
 /** A path that he tapped somewhere. A folder becomes the project; what cannot be opened stands there as a tab that says why. */
-export async function arrive(desk: Desk, path: string, { root = false, place, folder }: { root?: boolean; place?: Place; folder?: boolean } = {}): Promise<void> {
+export async function arrive(desk: Desk, given: string, { root = false, place, folder }: { root?: boolean; place?: Place; folder?: boolean } = {}): Promise<void> {
+  const path = asOne(given);
   const known = desk.find(path, root) ?? (folder === false ? add(desk, path, root) : undefined);
-  if (known) { await desk.show(known, place); return; }
+  if (known) {
+    if (known.phase === 'failed') known.phase = 'waiting';        // what kept it from him may be over by now
+    await desk.show(known, place);
+    return;
+  }
   if (folder === false) return;                                 // twelve files with changes are open
-  let opened: Opened | VpcError;
   desk.arriving = true;
   desk.changed();
+  // It is on its way until it stands in front: between the answer and its text the start page would show for a moment.
   try {
-    const answer = await desk.calls.open(path, root);
-    if (answer.dir) { desk.choose(answer.project); return; }
-    opened = answer;
-  } catch (failed) { opened = asError(failed); } finally { desk.arriving = false; desk.changed(); }
-  if (opened instanceof VpcError && opened.code === 'locked') throw opened;
-  const file = desk.find(path, root) ?? add(desk, path, root);
-  if (!file) return;
-  if (place) file.place = place;
-  if (opened instanceof VpcError) fail(desk, file, opened); else await fill(desk, file, opened);
-  await desk.show(file, file.view ? place : undefined);
+    let opened: Opened | VpcError;
+    try {
+      const answer = await desk.calls.open(path, root);
+      if (answer.dir) { desk.choose(answer.project); return; }
+      opened = answer;
+    } catch (failed) { opened = asError(failed); }
+    if (opened instanceof VpcError && opened.code === 'locked') throw opened;
+    const file = desk.find(path, root) ?? add(desk, path, root);
+    if (!file) return;
+    if (place) file.place = place;
+    if (opened instanceof VpcError) fail(desk, file, opened); else await fill(desk, file, opened);
+    await desk.show(file, file.view ? place : undefined);
+  } finally { desk.arriving = false; desk.changed(); }
 }
 
 export async function read(desk: Desk, file: OpenFile): Promise<void> {
@@ -48,9 +59,10 @@ export async function read(desk: Desk, file: OpenFile): Promise<void> {
   desk.changed();
 }
 
-/** The text is there. A draft of it lies over it, as his own change that Undo takes back. */
+/** The text is there. A draft of it lies over it, as his own change that Undo takes back. The answer to a second tap or a second try finds a text already: he may have written in it. */
 async function fill(desk: Desk, file: OpenFile, opened: Opened): Promise<void> {
   await desk.ready;
+  if (file.phase === 'open') return;
   const now = versionOf(opened);
   file.project = opened.project;
   write(desk, file, now.doc, now.canWrite);
@@ -77,6 +89,7 @@ async function fill(desk: Desk, file: OpenFile, opened: Opened): Promise<void> {
 
 /** The file is gone, or not to be read any more. A text of his that waits here is not. */
 function fail(desk: Desk, file: OpenFile, error: VpcError): void {
+  if (file.phase === 'open') return;                                             // another try has brought it
   if (error.code === 'locked') { file.phase = 'waiting'; return; }                // the page reads it after the unlock
   const gone = error.code === 'not_found';
   const draft = gone || error.code === 'refused' ? desk.drafts.taken(file) : null;

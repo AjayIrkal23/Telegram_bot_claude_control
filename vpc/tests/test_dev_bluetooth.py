@@ -18,14 +18,15 @@ def adapter(tmp_path, monkeypatch):
     monkeypatch.setattr(bluetooth, "WINDOW", bluetooth.Window())
 
 
-def run(work, mouse=True):
+def run(work, mouse=True, fake=BlueZ):
     """work(bluez, ctx) on a private bus."""
     with private_bus() as address:
         async def go():
             bus.SYSTEM = address
-            async with BlueZ(address, mouse) as bluez:
+            async with fake(address, mouse) as bluez:
                 try:
                     ctx = FakeCtx(runs=[(["rfkill", "unblock", "bluetooth"], "")])
+                    ctx.session = None
                     return await work(bluez, ctx)
                 finally:
                     await bluetooth.close()

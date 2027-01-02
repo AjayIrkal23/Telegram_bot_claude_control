@@ -19,9 +19,15 @@ async def _state(ctx, env: dict):
 async def _put(ctx, env: dict, wanted: list) -> None:
     """With the serial of this moment; a monitor that was unplugged is left out."""
     data = await _state(ctx, env)
-    wanted = layout.fitted(data, wanted)
-    if wanted:
-        await displays.configure(ctx, env, data[0], displays.TEMPORARY, wanted)
+    left = layout.fitted(data, wanted)
+    if not left:
+        return                                  # nothing of it is plugged in; Mutter has laid out what is
+    try:
+        await displays.configure(ctx, env, data[0], displays.TEMPORARY, left)
+    except VpcError:
+        if len(left) == len(wanted):
+            raise
+        await displays.configure(ctx, env, data[0], displays.TEMPORARY, layout.joined(data, left))
 
 
 async def restore(ctx, saved: dict) -> None:
@@ -45,7 +51,11 @@ async def apply(ctx, args: dict) -> dict:
 
     async def keep():
         now = await ctx.env()
-        monitorsxml.write(str(_config(now)), await _state(ctx, now), wanted)
+        later = await _state(ctx, now)
+        if displays.modes(later).keys() != displays.modes(data).keys():
+            raise VpcError("failed", "A monitor was plugged in or unplugged meanwhile, so the layout was not saved "
+                                     "for the next login.")
+        monitorsxml.write(str(_config(now)), later, wanted)
     return {"change": await ctx.guard("rev-a", "Display settings", WAIT, save, put, restore, keep)}
 
 

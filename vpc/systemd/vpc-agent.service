@@ -1,0 +1,24 @@
+[Unit]
+Description=Docketrun Assist
+StartLimitIntervalSec=0
+
+[Service]
+Type=notify
+# after 20 s without a sign from its loop it is killed and started again, and the start takes back what was not kept
+WatchdogSec=20
+WatchdogSignal=SIGKILL
+TimeoutStartSec=90
+Restart=always
+RestartSec=1
+ExecStart=%h/.local/share/vpc/venv/bin/python /opt/vpc/vpc/agent/main.py
+KillMode=control-group
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/usr/sbin:/bin:/sbin:/snap/bin
+# every connection, transfer and terminal holds files: the usual 1024 is too little (110)
+LimitNOFILE=65536
+# a list of plugins of its own, so that the desktop's and ours never overwrite each other's (110)
+Environment=GST_REGISTRY=%h/.local/state/vpc/gstreamer.registry
+@face_guard@
+# No PrivateTmp and no TMUX_TMPDIR: the terminals are those of the user. No ProtectProc: it reads other processes (200).
+
+[Install]
+WantedBy=default.target

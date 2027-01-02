@@ -29,19 +29,45 @@
 }
 
 .pc {
+  --state-room: none;
+
   min-width: 0;
 }
 
+/* The container is the picture, not its card: one that measures itself cannot take the rows of the grid around it. */
 .picture {
+  container: card / inline-size;
   position: relative;
   display: block;
   width: 100%;
   border-radius: var(--corner);
 }
 
-/* Without a picture the sign of the PC stands there: clear of the word below it. */
-.picture [data-shape] {
-  margin: 0 0 24px 48px;
+/* A phone on its side: what can be pressed stays on the first screen. */
+@media (max-height: 30rem) and (min-width: 37.5rem) {
+  .picture > [data-pic] {
+    aspect-ratio: 3 / 1;
+    min-height: 5rem;
+  }
+}
+
+/* Without a picture the sign of the PC stands there, clear of the word below it. When only one of them has that word, the signs still
+   stand on one line. */
+.pcs:has(button.picture) .picture [data-shape] {
+  margin: 0 0 24px;
+}
+
+@container card (max-width: 10rem) {
+  .pcs:has(button.picture) .picture [data-shape] {
+    margin-bottom: 32px;
+  }
+}
+
+/* Only a wide card has room for both in the middle: with many PCs the cards are narrow in every window. */
+@container card (min-width: 12rem) {
+  .pcs:has(button.picture) .picture [data-shape] {
+    margin: 0;
+  }
 }
 
 .screen {
@@ -85,9 +111,15 @@
 }
 
 .who b {
+  overflow-wrap: anywhere;
   font-size: var(--size-name);
   font-weight: 600;
   line-height: 24px;
+}
+
+/* The button for the PC as a whole lies over the right end of its name: a long name stops before it. */
+.who > :first-child:not(:last-child) {
+  padding-right: calc(var(--target) - var(--space-12));
 }
 
 .who small {
@@ -99,53 +131,14 @@
 .ways {
   display: flex;
   flex-wrap: wrap;
+  align-content: flex-start;             /* a notice of the PC beside it makes the row higher, not its buttons */
   gap: var(--space-8);
   margin-top: var(--space-12);
 }
 
 .ways > * {
   flex: 1 1 0;
-  padding: 0 var(--space-4);
-}
-
-.figures {
-  margin-top: var(--between);
-}
-
-.figures[data-old] {
-  color: var(--hint);
-}
-
-.course {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--space-4) var(--space-8);
-  width: 100%;
-  margin-bottom: var(--space-12);
-}
-
-.course > span {
-  flex: 1;
-}
-
-.course small {
-  display: none;
-  color: var(--hint);
-  font-size: inherit;
-}
-
-.figures[data-old] .course small {
-  display: inline;
-}
-
-.course b {
-  font-size: var(--size-title);
-  font-weight: 600;
-}
-
-.course svg {
-  flex: 0 0 100%;
+  padding: 0 var(--space-8);             /* "PowerShell" may not reach the edges of its key */
 }
 
 .lists > * {
@@ -156,27 +149,30 @@
   border-radius: var(--corner);
 }
 
-@media (hover: hover) {
-  .figures button:hover {
-    color: color-mix(in srgb, var(--text) 72%, transparent);
-  }
-}
-
 @container app (min-width: 37.5rem) {
   .home {
     padding-top: var(--space-24);
   }
 
   .pcs {
-    gap: var(--space-24);
+    --apart: var(--space-24);
+
+    gap: 0 var(--apart);
+    margin-bottom: calc(-1 * var(--apart));
+  }
+
+  /* Picture, name, ways, a sentence about the figures, the figures: what one PC has more there moves the figures of all of them. */
+  .pc {
+    display: grid;
+    grid-template-rows: subgrid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-row: span 5;
+    align-content: start;
+    padding-bottom: var(--apart);
   }
 
   .picture {
     border-radius: var(--corner-card);
-  }
-
-  .picture [data-shape] {
-    margin: 0;
   }
 
   .who,
@@ -227,12 +223,9 @@
   }
 
   .pcs {
-    gap: var(--space-32);
-    align-content: start;
-  }
+    --apart: var(--space-32);
 
-  .course small {
-    display: inline;
+    align-content: start;
   }
 
   .lists {

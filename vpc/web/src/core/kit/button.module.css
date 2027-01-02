@@ -12,7 +12,7 @@
   color: var(--text);
   font-size: var(--size-row);
   font-weight: 500;
-  white-space: nowrap;
+  white-space: normal;
   transition: background-color var(--press), transform var(--press);
 }
 
@@ -24,16 +24,25 @@
   width: 100%;
 }
 
-/* A label is never shortened: where a whole line is too short for it, it takes two. */
-.button[data-wide],
-.button[data-kind='primary'],
-.button[data-kind='plain'] {
-  white-space: normal;
+/* A label is never shortened, and never broken to make room for a neighbour ("Power|Shell"): only where a whole line is too short for it, it
+   takes two. `where`: a page can still say another width. */
+.button:where([data-kind='soft'], [data-kind='danger']):where(:not([data-icon], [data-wide])) {
+  min-width: fit-content;
+  max-width: 100%;
 }
 
+/* A name without a space (a container, a file) is longer than any button. */
 .text {
+  min-width: calc(var(--target) - 2 * var(--space-12));
   padding: var(--space-4) 0;
-  text-wrap: balance;
+  padding: clamp(var(--space-4), (var(--target) - 1lh) / 2, var(--space-8)) 0;          /* two lines have air to the edge, and one line makes no button higher */
+  overflow-wrap: break-word;
+  text-align: center;
+  text-wrap-style: balance;          /* the shorthand would break a label that a page keeps on one line */
+}
+
+:where([data-kind='soft'], [data-kind='danger']) > .text {
+  overflow-wrap: anywhere;            /* with `break-word` the longest word would count for the width above */
 }
 
 .button:active:not(:disabled) {
@@ -62,10 +71,24 @@
   color: var(--danger);
 }
 
-.button[aria-pressed='true'] {
+/* Held on, or the page that he is on (`current`): the look of a chosen thing. */
+.button[aria-pressed='true'],
+.button[aria-current] {
   background: var(--chosen-ground);
   box-shadow: var(--chosen-edge);
   color: var(--text);
+}
+
+/* By day a chosen key is as white as every other: one that stands alone says with an edge that it is on. */
+.button[data-kind='soft'][aria-pressed='true']:not(:disabled) {
+  background: var(--pressed);
+  box-shadow: inset 0 0 0 1.5px var(--text);
+}
+
+.button[data-kind='primary'][aria-pressed='true']:not(:disabled) {
+  background: var(--text);
+  box-shadow: none;
+  color: var(--page);
 }
 
 .button:disabled {
@@ -74,8 +97,23 @@
   color: var(--hint);
 }
 
+/* It has no ground that could go: only its colour tells that it is off. */
 .button[data-kind='plain']:disabled {
   background: none;
+  color: color-mix(in srgb, var(--hint) 45%, transparent);
+}
+
+/* While it works the ring stands in place of the word: beside it the button grew, and a row of them broke into two lines. */
+.button[aria-busy='true']:not([data-icon]) {
+  position: relative;
+}
+
+.button[aria-busy='true']:not([data-icon]) > .ring {
+  position: absolute;
+}
+
+.button[aria-busy='true']:not([data-icon]) > .text {
+  opacity: 0;
 }
 
 @media (hover: hover) {
@@ -142,9 +180,18 @@
   transition: transform var(--hold) linear;
 }
 
+/* Also on a phone where nothing else moves (styles/motion.css): it tells how long is left. */
+:global(:root[data-slow]) .hold[data-held] .holdFill {
+  transition-duration: var(--hold) !important;
+}
+
 .holdText {
   position: relative;
+  min-width: 0;
+  max-width: 100%;
   padding: var(--space-4) 0;
+  padding: clamp(var(--space-4), (var(--target) - 1lh) / 2, var(--space-8)) 0;          /* as `.text` */
+  overflow-wrap: anywhere;
   text-wrap: balance;
 }
 

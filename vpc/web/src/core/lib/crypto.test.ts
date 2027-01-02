@@ -57,7 +57,7 @@ test('pairing, number, signatures and seal hold against the PC\'s own code, and 
   const base = { host: HOST, pub: b64u(key.pub), root: '1234567890123456789012345678901234567890' };
   const rootPub = unb64u(python({ ...base, what: 'root' }).root_pub);
   const [sid, nonce, code, nB, nonceP] = [random(16), random(32), random(16), random(32), random(32)];
-  const body = JSON.stringify({ sid: b64u(sid), seq: 1, act: 'files.write', args: { text: 'ä'.repeat(40_000) } });     // longer than a part of lp() may be
+  const body = JSON.stringify({ sid: b64u(sid), seq: 1, epoch: 'a1b2c3d4', act: 'files.write', args: { text: 'ä'.repeat(40_000) } });     // longer than a part of lp() may be; `epoch`: 6.2
   const pin = utf8('ab"\\ü 9');
   const sealed = await seal(rootPub, b64u(sid), HOST, 1766500000123, { pin, secret: { password: 'x"y' } });
   const answer = python({

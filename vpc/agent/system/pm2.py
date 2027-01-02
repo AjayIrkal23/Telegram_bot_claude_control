@@ -49,8 +49,11 @@ async def read(ctx, args) -> dict:
 
 async def op(ctx, args: dict) -> None:
     found, env = await _list(ctx)
-    if not any(p["pm_id"] == args["id"] and p["name"] == args["name"] for p in found):
+    program = next((p for p in found if p["pm_id"] == args["id"] and p["name"] == args["name"]), None)
+    if program is None:
         raise VpcError("not_found", f"pm2 has no program {args['name'][:60]} under that number any more.")
+    if args["op"] == "start" and program.get("pm2_env", {}).get("status") in ("online", "launching"):
+        return                      # somebody else was faster: `pm2 start` would restart it under his work
     rc, out, err = await ctx.run(["pm2", args["op"], str(args["id"])], env=env, timeout=90)
     if rc:
         lines = (err or out).strip().splitlines()

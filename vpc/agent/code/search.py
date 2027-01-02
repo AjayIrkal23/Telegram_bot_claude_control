@@ -24,8 +24,10 @@ from vpc.common.protocol import VpcError, b64u, unb64u  # noqa: E402
 LIMIT = 2 * 1024 * 1024                 # of a file; more the editor does not open either
 SECONDS = 20
 ROWS = 1001                             # the job keeps 1,000 and says that there are more
+ROOM = 2_000_000                        # letters of all rows: those of four searches go out in one message (topic `jobs`)
 AROUND = 300                            # characters of a line
 FLUSH = 0.1
+_SWITCHES = re.compile(r"(?:\(\?[aiLmsux]+\))*")
 
 
 class _TimeIsUp(Exception):
@@ -33,13 +35,17 @@ class _TimeIsUp(Exception):
 
 
 def pattern(q: str, case: bool, word: bool, regex: bool) -> re.Pattern:
-    flags = re.M | (0 if case else re.I)
+    flags = 0 if case else re.I
     text = q if regex else re.escape(q)
     try:
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
             found = re.compile(text, flags)
-            return re.compile(rf"(?<!\w)(?:{text})(?!\w)", flags) if word else found
+            if not word:
+                return found
+            begin = _SWITCHES.match(text).end() if regex else 0         # "(?i)" may stand at the very beginning only
+            end = "\n" if found.flags & re.X else ""                    # a comment goes on to the end of its line
+            return re.compile(rf"{text[:begin]}(?<!\w)(?:{text[begin:]}{end})(?!\w)", flags)
     except (re.error, OverflowError, RecursionError) as error:
         raise VpcError("bad_args", f"This expression does not work: {error}") from None
 
@@ -47,7 +53,7 @@ def pattern(q: str, case: bool, word: bool, regex: bool) -> re.Pattern:
 def command(root: str, q: str, case: bool, word: bool, regex: bool, only: list[str]):
     """(argv, parse) for the job. An expression that is none is refused here, before a job begins."""
     if not q or "\n" in q:
-        raise VpcError("bad_args", "Nothing to search for.")
+        raise VpcError("bad_args", "The search takes one line." if q else "Nothing to search for.")
     pattern(q, case, word, regex)
     with errors():
         os.scandir(absolute(root)).close()
@@ -56,9 +62,9 @@ def command(root: str, q: str, case: bool, word: bool, regex: bool, only: list[s
 
 
 def _glob(text: str) -> str:
-    """`*` stays inside a folder, `**` does not. Every other sign means itself."""
-    signs = {"**": ".*", "*": "[^/]*", "?": "[^/]"}
-    return "".join(signs.get(part) or re.escape(part) for part in re.split(r"(\*\*|\*|\?)", text) if part)
+    """`*` stays inside a folder, `**` does not, and `**/` is any folders or none. Every other sign means itself."""
+    signs = {"**/": "(?:.*/)?", "**": ".*", "*": "[^/]*", "?": "[^/]"}
+    return "".join(signs.get(part) or re.escape(part) for part in re.split(r"((?:^|(?<=/))\*\*/|\*\*|\*|\?)", text) if part)
 
 
 def wanted(only: list[str]):
@@ -75,6 +81,8 @@ def wanted(only: list[str]):
 def _text(path: str) -> str | None:
     """None for what is no text, too large, no plain file, or not his to read."""
     try:
+        if not stat.S_ISREG(os.lstat(path).st_mode):        # a pipe is not even opened: who waits at it would be woken up
+            return None
         fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW | os.O_CLOEXEC)
     except OSError:
         return None
@@ -87,7 +95,7 @@ def _text(path: str) -> str | None:
     if b"\0" in data or len(data) > LIMIT:
         return None
     try:
-        return data.decode().replace("\r\n", "\n")
+        return data.decode("utf-8-sig").replace("\r\n", "\n")      # the page counts without the mark at the beginning
     except UnicodeDecodeError:
         return None
 
@@ -98,41 +106,38 @@ def _units(text: str) -> int:
 
 
 def hits(text: str, looked: re.Pattern) -> Iterator[dict]:
-    """The first place in each line that has one. An expression sees one line at a time, as in every editor."""
-    at, counted, line = 0, 0, 1
-    while at <= len(text) and (near := looked.search(text, at)):
-        begin = text.rfind("\n", 0, near.start()) + 1
-        end = text.find("\n", near.start())
-        end = len(text) if end < 0 else end
-        found = next((one for one in looked.finditer(text, begin, end) if one.end() > one.start()), None)
-        if found:
-            line += text.count("\n", counted, begin)
-            counted = begin
-            first = 0 if end - begin <= AROUND else max(0, min(found.start() - begin - AROUND // 3, end - begin - AROUND))
-            shown = text[begin + first:min(end, begin + first + AROUND)]
-            row = {"line": line, "col": _units(text[begin:found.start()]), "len": _units(found[0]), "text": shown}
+    """The first place in each line that has one. An expression gets one line at a time, as in every editor: over the whole text
+    one that looks ahead or behind would see the next line, and miss places."""
+    for number, line in enumerate(text.split("\n"), 1):
+        if not looked.search(line):
+            continue
+        if found := next((one for one in looked.finditer(line) if one.end() > one.start()), None):
+            first = 0 if len(line) <= AROUND else max(0, min(found.start() - AROUND // 3, len(line) - AROUND))
+            row = {"line": number, "col": _units(line[:found.start()]), "len": _units(found[0]), "text": line[first:first + AROUND]}
             if first:
-                row["at"] = _units(text[begin + first:found.start()])       # where the place stands in `text`
+                row["at"] = _units(line[first:found.start()])       # where the place stands in `text`
             yield row
-        at = end + 1
 
 
-def look(root: str, looked: re.Pattern, fits) -> str:
-    """Prints the rows and answers how it ended."""
-    count, read, said = 0, 0, time.monotonic()
+def look(root: str, looked: re.Pattern, fits, plain: bool) -> str:
+    """Prints the rows and answers how it ended. plain: a text and no expression, so one look says whether a file has it."""
+    count, room, read, said = 0, ROOM, 0, time.monotonic()
     for name in files(root):
         if not fits(name) or (text := _text(os.path.join(root, name))) is None:
             continue
         read += 1
-        for hit in hits(text, looked):
-            sys.stdout.write("row " + json.dumps({"path": os.fsencode(name).decode("utf-8", "replace"), **hit}) + "\n")
-            count += 1
+        for hit in hits(text, looked) if not plain or looked.search(text) else ():
+            row = "row " + json.dumps({"path": os.fsencode(name).decode("utf-8", "replace"), **hit}) + "\n"
+            sys.stdout.write(row)
+            count, room = count + 1, room - len(row)
             if count == ROWS:
                 return ""
+            if room < 0:
+                return f"More than these {count:,}: their names are too long to send more"
         if time.monotonic() - said > FLUSH:
             sys.stdout.flush()
             said = time.monotonic()
-    return f"{read:,} files searched"
+    return f"{read:,} {'file' if read == 1 else 'files'} searched"
 
 
 def _up(*_) -> None:
@@ -148,13 +153,13 @@ def main(argument: str) -> int:
         os.nice(5)
         root, q, case, word, regex, only = json.loads(unb64u(argument))
         try:
-            end = look(root, pattern(q, case, word, regex), wanted(only))
+            end = look(root, pattern(q, case, word, regex), wanted(only), not regex)
+            signal.setitimer(signal.ITIMER_REAL, 0)
         except _TimeIsUp:
-            end = f"Stopped after {SECONDS} seconds."
+            end = f"Stopped after {SECONDS} seconds"        # without a full stop, as the other ends: the page puts it
         except VpcError as error:
             print(error.msg, flush=True)
             return 1
-        signal.setitimer(signal.ITIMER_REAL, 0)
         faulthandler.cancel_dump_traceback_later()
         print(end, flush=True)
     return 0

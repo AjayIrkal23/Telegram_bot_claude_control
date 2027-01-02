@@ -10,7 +10,15 @@ type Part = { step: number; sum: number; count: number };
 type Kept = { at: number; parts: Part[] };
 const kept = new Map<PcName, Kept>();
 
-/** One reading of the processor. The PC keeps no history, so this page remembers what it has seen. */
+/** What the PC kept itself (`slow.course`, one value for six seconds, the newest last): taken while this page has seen less. */
+export function seedCpu(pc: PcName, values: number[] | undefined, now = Date.now()): void {
+  const mine = kept.get(pc);
+  if (!values?.length || (mine && now - mine.at <= GAP_MS && mine.parts.length >= values.length)) return;
+  const step = Math.floor(now / STEP_MS);
+  kept.set(pc, { at: now, parts: values.slice(-ROOM).map((pct, i, all) => ({ step: step - all.length + 1 + i, sum: pct, count: 1 })) });
+}
+
+/** One reading of the processor. */
 export function noteCpu(pc: PcName, pct: number, now = Date.now()): void {
   let mine = kept.get(pc);
   if (!mine || now - mine.at > GAP_MS) kept.set(pc, mine = { at: now, parts: [] });

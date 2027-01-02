@@ -15,6 +15,8 @@ from test_agent_core_jobs import JOBS, _alive
 from test_agent_core_rootchanges import DOOR
 from test_agent_core_world import World, eventually
 
+from vpc.agent import app
+
 
 def test_the_door_is_started_again(tmp_path, monkeypatch):
     door, log = tmp_path / "door", tmp_path / "log"
@@ -68,6 +70,58 @@ def test_turn_off(tmp_path, monkeypatch):
             w.root.event("on")
             await eventually(lambda: w.app.door.links == 6)
             await w.browser()
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize("why, code", [("off", 4001), ("stop", 1012)])
+def test_everybody_hears_why_before_the_door_closes(tmp_path, monkeypatch, why, code):
+    """The door cuts everybody when it ends, also what it has not passed on yet."""
+    door, log = tmp_path / "door", tmp_path / "log"
+    door.write_text(DOOR)
+    door.chmod(0o755)
+    monkeypatch.setenv("VPCT_DOOR", str(log))
+    monkeypatch.setattr(app, "LAST_WORDS", 2)
+
+    async def run():
+        async with World(door_bin=str(door)) as w:
+            await eventually(lambda: w.app.door.links == 6)
+            b, stranger = await w.browser(unlocked=True), await w.visitor()
+            if why == "off":
+                w.root.event("off")
+            ending = asyncio.ensure_future(w.app.stop() if why == "stop" else asyncio.sleep(0))
+            assert await b.closed() == code and await stranger.closed() == code
+            await asyncio.sleep(0.3)
+            assert w.app.door.runs and not log.read_text().endswith("end\n")
+            with pytest.raises(Exception, match="503"):         # and nobody comes in meanwhile
+                await w.socket()
+            await eventually(lambda: log.read_text().endswith("end\n"))
+            await ending
+            if why == "off":                                    # with nobody there it closes at once
+                w.root.event("on")
+                await eventually(lambda: w.app.door.links == 6)
+                began = time.monotonic()
+                w.root.event("off")
+                await eventually(lambda: not w.app.door.runs)
+                assert time.monotonic() - began < 1.5
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize("says", ['{"links": Infinity}', '{"links": "many"}', "x" * 100_000])
+def test_a_door_that_talks_nonsense_is_not_given_up(tmp_path, monkeypatch, says):
+    door, log = tmp_path / "door", tmp_path / "log"
+    door.write_text(DOOR.replace("for line in", f"print({says!r} if open(log.name).read().count('start') == 1 else '', "
+                                                "flush=True)\nfor line in"))
+    door.chmod(0o755)
+    monkeypatch.setenv("VPCT_DOOR", str(log))
+
+    async def run():
+        async with World(door_bin=str(door)) as w:
+            await eventually(lambda: w.app.door.links == 6)
+            if len(says) < 1000:                                # it goes on as if nothing had been said
+                await asyncio.sleep(0.2)
+                assert log.read_text().count("start") == 1 and w.app.door.links == 6
+                w.app.door.proc.kill()
+            await eventually(lambda: log.read_text().count("start") == 2 and w.app.door.links == 6)
     asyncio.run(run())
 
 

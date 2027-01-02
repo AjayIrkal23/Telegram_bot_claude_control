@@ -36,9 +36,10 @@ export function Preview({ item, root, onSeen }: { item: Item; root: boolean; onS
     void (async () => {
       try {
         const { mime }: Stat = await run('stat', one('path', item.ref), { quiet: true });
-        if (!root && PICTURE.test(mime)) { try { await draw(); return; } catch { /* a picture that no program can read may still be text */ } }
+        let drawn: unknown = null;                               // why there is no picture, should there be nothing else either
+        if (!root && PICTURE.test(mime)) { try { await draw(); return; } catch (failed) { drawn = failed; /* a picture that no program can read may still be text */ } }
         if (await read()) return;
-        if (root || PICTURE.test(mime)) throw null;
+        if (root || PICTURE.test(mime)) throw drawn;
         await draw();                                            // the desktop may have made one, of a document for example
       } catch (failed) {
         const error = failed as VpcError | null;
@@ -48,9 +49,10 @@ export function Preview({ item, root, onSeen }: { item: Item; root: boolean; onS
     return () => { over = true; };
   }, [act, run, root, item]);
 
+  // He asked for this page: what goes wrong is said, unlike at the first look, which the sheet draws itself.
   const turn = async (to: number) => {
     setTurning(true);
-    try { setPicture(await act('files.preview', { ...one('path', item.ref), page: to }, { quiet: true })); setPage(to); } finally { setTurning(false); }
+    try { setPicture(await act('files.preview', { ...one('path', item.ref), page: to })); setPage(to); } finally { setTurning(false); }
   };
   const pages = picture?.pages ?? 1;
   return (

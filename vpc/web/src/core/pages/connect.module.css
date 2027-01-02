@@ -90,7 +90,7 @@
 }
 
 .error {
-  color: var(--danger);
+  color: var(--warn);
   text-align: center;
 }
 

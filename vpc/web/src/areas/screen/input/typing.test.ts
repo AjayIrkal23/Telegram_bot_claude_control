@@ -132,4 +132,24 @@ test('a real keyboard at a tablet: arrows and shortcuts are keys, letters are wh
   expect(down({ key: 'a', code: 'KeyA', keyCode: 65 } as KeyboardEventInit)).toBe(false);
   expect(down({ key: 'Backspace', keyCode: 8 } as KeyboardEventInit)).toBe(false);
   expect(t.acts).toEqual(['ArrowUp', 'ControlLeft+KeyC']);
+  t.sent.length = 0;                                                        // with a held key the field would forget which one
+  expect(down({ key: 'Backspace', keyCode: 8, ctrlKey: true } as KeyboardEventInit)).toBe(true);
+  expect(down({ key: 'Enter', keyCode: 13, shiftKey: true } as KeyboardEventInit)).toBe(true);
+  expect(t.acts).toEqual(['ControlLeft+Backspace', 'ShiftLeft+Enter']);
+  expect(down({ key: 'v', code: 'KeyV', ctrlKey: true, keyCode: 86 } as KeyboardEventInit)).toBe(false);      // the text of this device, by its paste event
+  t.field.dispatchEvent(Object.assign(new Event('paste', { cancelable: true }), { clipboardData: { getData: () => 'from the tablet' } }));
+  expect(t.pasted).toEqual(['from the tablet']);
+  expect(t.acts).toHaveLength(2);
+});
+
+test('⌘ of an Apple keyboard at an iPad or iPhone is meant as Ctrl; the Super key of another keyboard stays Super', () => {
+  const copy = (ctrlKey = false) => t.field.dispatchEvent(new KeyboardEvent('keydown', { key: 'c', code: 'KeyC', metaKey: true, ctrlKey, keyCode: 67, cancelable: true } as KeyboardEventInit));
+  be('phone', 'Mozilla/5.0 (iPad; CPU OS 18_0 like Mac OS X) Version/18.0 Mobile/15E148 Safari/604.1');
+  copy();
+  copy(true);
+  be('phone', 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Version/18.0 Mobile/15E148 Safari/604.1');
+  copy();
+  be('phone');
+  copy();
+  expect(t.acts).toEqual(['ControlLeft+KeyC', 'ControlLeft+KeyC', 'ControlLeft+KeyC', 'MetaLeft+KeyC']);
 });

@@ -6,27 +6,35 @@ import os
 import socket
 from fnmatch import fnmatchcase
 
-from ...common import protect
+from ...common import pcs, protect
 from ..context import VpcError
 from . import containers, sessions, sysfs, unixhttp
 
-DOCKER_PID = "/var/run/docker.pid"          # asked first: a look at the socket would start a stopped Docker
+
+def wakes(config: dict) -> dict[str, str]:
+    """name -> the address of its network port, for the PCs that this one can switch on (contracts 2, `wake`)."""
+    if config.get("pcs"):                   # an installed PC: the list says it, the key of agent.json is not read
+        return {p.name: p.wake for p in pcs.peers() if p.wake}
+    return config.get("wake") or {}
 
 
 async def _services(ctx) -> list[dict]:
     wanted = protect.GIRNI_DEPENDS["service"]
     _, out, _ = await ctx.run(["systemctl", "is-active", "--", *(f"{n}.service" for n in wanted)], timeout=10)
-    return [{"name": name, "why": wanted[name]} for name, state in zip(wanted, out.split()) if state == "active"]
+    states = out.split()
+    if len(states) != len(wanted):          # an empty list would tell him that nothing stops
+        raise VpcError("failed", f"{ctx.pc} did not say which services run.")
+    return [{"name": name, "why": wanted[name]} for name, state in zip(wanted, states) if state == "active"]
 
 
 def _containers() -> list[dict]:
     wanted = protect.GIRNI_DEPENDS["container"]
-    if not os.path.exists(DOCKER_PID):
+    if not containers.running():
         return []
     try:
         listed = unixhttp.get_json(containers.SOCKET, "/containers/json")
     except (OSError, ValueError):
-        return []
+        return [{"name": "Docker's containers", "why": "Docker did not say which ones run."}]
     found = []
     for one in listed:
         name = (one.get("Names") or [""])[0].lstrip("/")
@@ -69,10 +77,13 @@ def send(packet: bytes, address: str) -> None:
 
 
 async def wake(ctx, args: dict) -> None:
-    address = (ctx.config.get("wake") or {}).get(args["name"])
+    address = wakes(ctx.config).get(args["name"])
     if not address:
         raise VpcError("not_found", f"{ctx.pc} does not know how to switch {args['name'][:20]} on.")
-    mac = bytes.fromhex(address.replace(":", "").replace("-", ""))
+    try:
+        mac = bytes.fromhex(str(address).replace(":", "").replace("-", ""))
+    except ValueError:
+        mac = b""
     if len(mac) != 6:
         raise VpcError("failed", f"The network address of {args['name']} in the settings of {ctx.pc} is wrong.")
     rc, out, _ = await ctx.run(["ip", "-j", "-4", "address", "show"], timeout=10)
@@ -81,6 +92,12 @@ async def wake(ctx, args: dict) -> None:
                for a in port.get("addr_info", []) if "broadcast" in a]
     if not targets:
         raise VpcError("failed", f"No network port of {ctx.pc} can send the signal.")
-    packet = b"\xff" * 6 + mac * 16
+    packet, sent = b"\xff" * 6 + mac * 16, 0
     for target in targets:
-        await asyncio.to_thread(send, packet, target)
+        try:
+            await asyncio.to_thread(send, packet, target)
+            sent += 1
+        except OSError:                         # a port without a cable must not keep the signal from the others
+            continue
+    if not sent:
+        raise VpcError("failed", f"No network port of {ctx.pc} can send the signal.")

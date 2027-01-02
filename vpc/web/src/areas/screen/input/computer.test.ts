@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { toasts } from '../../../core/state/overlays.ts';
 import { be, point } from '../testing/fakes.ts';
 import { table } from '../testing/table.ts';
 
@@ -74,6 +75,18 @@ test('the wheel keeps its unit, a pinch on a trackpad enlarges the view, and Ctr
   expect(t.acts).toEqual(['ControlLeft down', 'wheel']);
 });
 
+test('Shift with a wheel that the browser turned sideways reaches the PC as the wheel it was: the PC turns it by its own Shift', () => {
+  t = table();
+  const wheel = (init: WheelEventInit) => t.box.dispatchEvent(new WheelEvent('wheel', { cancelable: true, clientX: 210, clientY: 170, ...init }));
+  wheel({ deltaX: 40, shiftKey: true });                                  // the PC holds no Shift: sideways stays sideways
+  key('keydown', 'ShiftLeft', { shiftKey: true });
+  wheel({ deltaX: 100, shiftKey: true });                                 // a Mac and Windows hand it over so
+  wheel({ deltaY: 100, shiftKey: true });                                 // Linux does not turn it
+  wheel({ deltaX: 3, deltaY: 100, shiftKey: true });                      // a touchpad that goes both ways is left alone
+  const ways = t.sent.flatMap((message) => (message.t === 'wheel' ? [[message.dx, message.dy]] : []));
+  expect(ways).toEqual([[40, 0], [0, 100], [0, 100], [3, 100]]);
+});
+
 test('a caught mouse moves the pointer by its ways, and each way counts once', () => {
   t = table();
   t.hands.mouse.relative = true;
@@ -109,6 +122,51 @@ test('Ctrl+V is left to the browser, whose paste event carries the text', () => 
   expect(t.acts).toEqual(['ControlLeft down', 'ControlLeft up']);
   key('keydown', 'KeyV', { ctrlKey: true, shiftKey: true });                // that is a key of the PC's programs
   expect(t.acts.at(-1)).toBe('KeyV down');
+});
+
+/** With every key caught in full screen these reach the page, and no paste event follows them: they would be lost without a word. */
+test('Super+V is a key of the PC, and so is Ctrl+V on a Mac, where ⌘V pastes', () => {
+  t = table();
+  t.field.focus();
+  key('keydown', 'MetaLeft', { metaKey: true });
+  expect(key('keydown', 'KeyV', { metaKey: true }).defaultPrevented).toBe(true);
+  expect(t.acts).toEqual(['MetaLeft down', 'KeyV down']);
+  t.stop();
+  vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Chrome/159.0');
+  t = table('trackpad', { cmdIsCtrl: true });
+  t.field.focus();
+  key('keydown', 'ControlLeft', { ctrlKey: true });
+  key('keydown', 'KeyV', { ctrlKey: true });
+  expect(t.acts).toEqual(['ControlLeft down', 'KeyV down']);
+  expect(key('keydown', 'KeyV', { metaKey: true }).defaultPrevented).toBe(false);
+  vi.restoreAllMocks();
+});
+
+test('a paste without text says so', () => {
+  t = table();
+  t.field.focus();
+  toasts.set([]);
+  t.field.dispatchEvent(Object.assign(new Event('paste', { cancelable: true }), { clipboardData: { getData: () => '' } }));
+  expect(t.pasted).toEqual([]);
+  expect(toasts.get().map(({ text }) => text)).toEqual(['There is no text to paste.']);
+});
+
+test('while the PC takes no input, the mouse and its wheel move the view of a larger picture, and nothing goes to the PC', () => {
+  t = table('look');
+  t.surface.zoom({ x: 200, y: 150 }, 3);
+  const seen = () => ({ ...t.surface.view });
+  const before = seen();
+  mouse('pointermove', 210, 170);                                           // it only passes
+  expect(seen()).toEqual(before);
+  mouse('pointerdown', 210, 170, 1);
+  mouse('pointermove', 260, 170, 1);
+  mouse('pointerup', 260, 170);
+  expect(seen().x).toBeLessThan(before.x);
+  mouse('pointermove', 100, 170);
+  const dragged = seen();
+  t.box.dispatchEvent(new WheelEvent('wheel', { cancelable: true, deltaY: 60 }));
+  expect(seen().y).toBeGreaterThan(dragged.y);
+  expect(t.sent).toEqual([]);
 });
 
 test('without the focus nothing is held any more, and what comes back is not sent twice', () => {
@@ -159,6 +217,9 @@ test('AltGr of Windows is no Ctrl', () => {
   at(new KeyboardEvent('keydown', { code: 'ControlLeft', key: 'Control', ctrlKey: true, cancelable: true }));
   at(new KeyboardEvent('keydown', { code: 'AltRight', key: 'AltGraph', ctrlKey: true, altKey: true, cancelable: true }));
   expect(t.acts).toEqual(['ControlLeft down', 'ControlLeft up', 'AltRight down']);
+  at(new KeyboardEvent('keydown', { code: 'ShiftLeft', key: 'Shift', ctrlKey: true, altKey: true, shiftKey: true, cancelable: true }));
+  expect(t.acts.at(-1)).toBe('ShiftLeft down');                              // AltGr with Shift writes Ż: it does not give the keyboard back
+  expect(document.activeElement).toBe(t.field);
 });
 
 test('letters that are put together on the computer come as text; Ctrl, Alt and Shift give the keyboard back', () => {

@@ -66,6 +66,29 @@ async def test_delete_only_one_that_is_off(lab, monkeypatch, tmp_path):
         assert sorted(p.name for p in tmp_path.iterdir()) == ["office2-key.pem", "other-key.pem"]
 
 
+@scenario
+async def test_the_keys_of_a_vpn_with_a_longer_name_stay(lab, monkeypatch, tmp_path):
+    """NetworkManager's plugin writes <name>-<tag of the file>.pem: `office-2-key.pem` is not a file of `office`."""
+    monkeypatch.setattr(putback, "CERTS", str(tmp_path))
+    tags = ("ca", "cert", "key", "tls-auth", "tls-crypt", "tls-crypt-v2", "crl-verify")
+    mine = [f"office-{tag}.pem" for tag in tags]  # one that stays would block the name for the next import
+    others = ["office-2-ca.pem", "office-2-key.pem", "office-home-tls-crypt.pem"]
+    for name in mine + others:
+        (tmp_path / name).touch()
+    async with lab(answers=ALONE) as it:
+        await it.verb("net.vpn.delete", {"uuid": OVPN})
+        assert sorted(p.name for p in tmp_path.iterdir()) == sorted(others)
+
+
+@scenario
+async def test_an_import_never_goes_over_keys_that_are_there(lab, monkeypatch, tmp_path):
+    monkeypatch.setattr(putback, "CERTS", str(tmp_path))
+    (tmp_path / "left-key.pem").touch()  # its connection was deleted at the PC, or has another name now
+    async with lab(answers=ALONE) as it:
+        await refused(it.verb("net.vpn.import", {"kind": "openvpn", "name": "left"}, {"file": b64u(KEY)}), "refused")
+        assert writes(it) == []
+
+
 # import
 
 
@@ -124,6 +147,37 @@ async def test_an_import_that_fails_says_nothing_of_the_file_and_leaves_none(lab
         await it.settle(lambda: states(it)[-1:] == ["failed"])
         assert "GEHEIM" not in str(it.events) and not list(it.core.config.run_dir.glob("import-*"))
         assert nm.back("gone", "wg1") in it.argvs()
+
+
+@scenario
+async def test_an_openvpn_file_that_needs_others_beside_it(lab, monkeypatch):
+    """NetworkManager takes it, and its plugin writes down where the others would lie: in our folder, which is gone a
+    moment later. That VPN could never connect."""
+    async with lab(answers=ALONE) as it:
+        read = imported(monkeypatch, it)
+        real = it.core.run
+
+        async def run(argv, *more, **named):
+            if argv[3:5] == ["vpn.data", "connection"]:
+                folder = read[0][0].rsplit("/", 1)[0]
+                return 0, f"vpn.data:ca = {folder}/ca.crt, dev = tun, key = {folder}/me.key, ta = /etc/ta.key\n", ""
+            return await real(argv, *more, **named)
+
+        it.core.run = run
+        await it.verb("net.vpn.import", {"kind": "openvpn", "name": "tun-9"}, {"file": b64u(b"ca ca.crt\n")})
+        await it.settle(lambda: states(it)[-1:] == ["failed"])
+        assert "ca.crt, me.key" in it.events[-1]["msg"] and "/" not in it.events[-1]["msg"]
+        assert nm.back("gone", "tun-9") in it.argvs()
+
+
+@scenario
+async def test_a_pc_without_the_openvpn_part(lab):
+    """As nmcli 1.36.6 says it on girni for a plugin that is not there."""
+    said = 'Error: failed to load VPN plugin: unknown VPN plugin "org.freedesktop.NetworkManager.openvpn".\n'
+    async with lab(answers=[{"argv": ["nmcli", "connection", "import"], "rc": 1, "err": said}, *ALONE]) as it:
+        await it.verb("net.vpn.import", {"kind": "openvpn", "name": "tun-9"}, {"file": b64u(KEY)})
+        await it.settle(lambda: states(it)[-1:] == ["failed"])
+        assert "not installed" in it.events[-1]["msg"]
 
 
 @scenario

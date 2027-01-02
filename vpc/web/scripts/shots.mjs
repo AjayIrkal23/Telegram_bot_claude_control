@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { web, withBuild } from './built.mjs';
 import { pcs, SHOTS } from './manifests.mjs';
 import { stage } from './stage.mjs';
+import { chrome } from './chrome.mjs';
 
 const wanted = (process.argv[2] ?? 'all').split(',').filter((area) => area !== 'none');
 const has = (area) => (wanted.includes('all') || wanted.includes(area)) && existsSync(join(web, `src/areas/${area}/index.tsx`));
@@ -50,7 +51,7 @@ const PICTURES = {
 async function marks() {
   const lacks = pcs.filter(({ name }) => !existsSync(join(icons, `${name}-192.png`)));
   if (!lacks.length) return;
-  const browser = await chromium.launch({ channel: 'chrome' });
+  const browser = await chromium.launch(chrome);
   try {
     for (const { name, letter, shape } of lacks) {
       const page = await browser.newPage({ viewport: { width: 192, height: 192 } });

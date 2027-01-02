@@ -50,6 +50,8 @@ export class Mouse {
     }
     if (!deltaX && !deltaY) return;
     pointer.settle();
-    send({ t: 'wheel', dx: deltaX, dy: deltaY, unit: UNITS[deltaMode] ?? 'px' });
+    // A Mac (and, it is said, Windows) turns a wheel with Shift sideways. A program at the PC turns it too, by the Shift it holds, and would go up and down.
+    const turned = !deltaY && (held.has('ShiftLeft') || held.has('ShiftRight'));
+    send({ t: 'wheel', dx: turned ? 0 : deltaX, dy: turned ? deltaX : deltaY, unit: UNITS[deltaMode] ?? 'px' });
   }
 }

@@ -34,12 +34,14 @@
 
   position: absolute;
   right: calc(8px + var(--safe-right));
-  bottom: calc(8px + var(--safe-bottom));
+  /* `--bars`: a change that waits for Keep stands below it (act/ChangeBar.tsx). */
+  bottom: calc(8px + var(--safe-bottom) + var(--bars, 0px));
   left: calc(8px + var(--safe-left));
   display: flex;
   flex-direction: column;
   max-width: 560px;
-  max-height: calc(100% - var(--safe-top) - var(--safe-bottom) - 24px);
+  /* `--said`: a short message stands at the top now (shell/Overlays.tsx) and may not lie over the title. `--over`: what stays free above. */
+  max-height: calc(100% - var(--safe-top) - var(--safe-bottom) - 8px - max(var(--over, 0px), 16px + var(--said, 0px)) - var(--bars, 0px));
   margin: 0 auto;
   overflow: hidden;
   border-radius: var(--radius-sheet);
@@ -49,10 +51,23 @@
   animation: rise var(--move) var(--ease) both;
 }
 
+/* A long sheet on a phone ends below the head of the page, which says what and which PC it is about, and does not cut its title in half. */
+@container sheet (min-height: 40rem) {
+  .panel {
+    --over: calc(var(--head) + var(--space-4));
+  }
+}
+
 .dialog[data-closing] .panel {
   opacity: 0;
   transform: translateY(16px);
   transition: opacity var(--exit) ease-in, transform var(--exit) ease-in;
+}
+
+/* A question or the PIN above a sheet: only the upper one is drawn, or the buttons of the lower would shine through its keys. */
+.dialog:has(~ .dialog[open]:not([data-closing])) .panel {
+  opacity: 0;
+  transition: opacity var(--exit) ease-in;
 }
 
 .head {
@@ -78,16 +93,21 @@
   text-wrap: balance;
 }
 
-/* Above the keyboard, and on a phone on its side, the content needs the room more than a long title. A question stays whole: it ends with the PC. */
-@container sheet (max-height: 26rem) {
+/* The title of a window can be a whole address. A question stays whole: it ends with the PC. */
+.head h2[data-cut] {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+}
+
+/* Above the keyboard, and on a phone on its side, the content needs the room more than a long title. */
+@container sheet (max-height: 32rem) {
   .head h2 {
     font-size: var(--size-title);
   }
 
   .head h2[data-cut] {
-    display: -webkit-box;
-    overflow: hidden;
-    -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
   }
 }
@@ -97,20 +117,18 @@
   font-size: var(--size-note);
 }
 
-.owner[data-danger] {
-  color: var(--danger);
-}
-
 .head > button:last-child {
   align-self: flex-start;
   margin-right: calc(-1 * var(--space-10));
 }
 
 .body {
+  position: relative;                 /* as `.scroll` of a page: what a screen reader alone hears scrolls along */
   flex: 1;
   min-height: 0;
   padding: var(--space-8) var(--space-16) var(--space-16);
   overflow: auto;
+  overflow-wrap: break-word;          /* what a PC says names files and programs, and they have no spaces */
   overscroll-behavior: contain;
 }
 
@@ -137,11 +155,11 @@
   .panel {
     right: auto;
     bottom: auto;
-    top: 50%;
+    top: calc(50% - var(--bars, 0px) / 2);
     left: 50%;
     width: min(440px, calc(100% - 48px));
     max-width: none;
-    max-height: min(86%, 860px);
+    max-height: min(86%, 860px, 100% - 2 * (var(--said, 0px) + 16px) - var(--bars, 0px));       /* it stands in the middle */
     transform: translate(-50%, -50%);
     animation-name: stand;
   }
@@ -149,7 +167,7 @@
   .dialog[data-wide] .panel {
     width: min(70%, 1040px);
     min-width: min(560px, calc(100% - 48px));
-    max-height: 80%;
+    max-height: min(80%, 100% - 2 * (var(--said, 0px) + 16px) - var(--bars, 0px));
   }
 
   .dialog[data-closing] .panel {

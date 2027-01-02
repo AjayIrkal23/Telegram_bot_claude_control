@@ -58,6 +58,7 @@ def test_picture_and_input(desk, window):
     assert (video["codec"], video["w"], video["h"], video["monitor"], video["cursor"]) == ("vp8", 1280, 720, "screen",
                                                                                            "client")
     assert viewer.wait("control")["granted"] is True
+    viewer.picture()
     assert abs(viewer.seen(GROUND)[-1]["colours"][0][0] - LIGHT) < 8
 
     at = viewer.send("mv", x=0.5, y=0.25)
@@ -91,7 +92,8 @@ def test_keys_and_letters(desk, window):
     viewer.send("key", code="KeyB", down=True)
     viewer.send("key", code="ShiftLeft", down=False)
     until(lambda: text(window) == "aB")
-    keys = [(one["name"], one["down"]) for one in window.lines(ev="key")]
+    until(lambda: window.lines(ev="key", name="Shift_L", down=False))   # the text is there before Shift is let go
+    keys =[(one["name"], one["down"]) for one in window.lines(ev="key")]
     assert keys == [("a", True), ("a", False), ("Shift_L", True), ("B", True), ("B", False), ("Shift_L", False)]
 
     many = "".join(chr(code) for code in range(0x0C85, 0x0CB9) if chr(code).isalpha())[:40]
@@ -207,6 +209,24 @@ def test_the_x_server_ends(desk):
     os.kill(desk.pids["x"], signal.SIGKILL)
     assert viewer.wait("closed")["reason"] == "logout"
     viewer.process.wait(5)
+
+
+def test_long_texts_one_after_the_other_arrive_in_their_order(desk, window):
+    """Both go through the clipboard. The second must not replace the first before the program has fetched it."""
+    viewer = desk.viewer(**SCREEN)
+    viewer.picture()
+    click(viewer, *FIELD)
+    first, second = "ಕ" * 61, "ಖ" * 61
+    viewer.send("text", s=first)
+    viewer.send("text", s=second)
+    until(lambda: len(text(window)) >= 122, what="both texts")
+    assert text(window) == first + second
+    window.signal(signal.SIGUSR1)
+    until(lambda: text(window) == "")
+    viewer.send("paste", s="one ")
+    viewer.send("paste", s="two")
+    until(lambda: len(text(window)) >= 7, what="both pastes")
+    assert text(window) == "one two"
 
 
 def test_a_monitor_that_is_not_there(desk):

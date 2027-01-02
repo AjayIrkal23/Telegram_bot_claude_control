@@ -1,7 +1,6 @@
 """vpc-root, the root service: /usr/bin/python3 -I -B /opt/vpc/vpc/root/main.py (unit vpc-root)."""
 import asyncio
 import fcntl
-import hashlib
 import os
 import signal
 import sys
@@ -10,27 +9,12 @@ from pathlib import Path
 if __package__ in (None, ""):               # started as a file: import from the folder that holds vpc/
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
+from vpc.common.code_hash import code_hash  # noqa: E402
 from vpc.common.protocol import VpcError  # noqa: E402
 from vpc.root import config as settings  # noqa: E402
 from vpc.root.audit import journal  # noqa: E402
 from vpc.root.context import Core  # noqa: E402
 from vpc.root.server import Server  # noqa: E402
-
-
-def code_hash(folder: Path) -> str:
-    """Over every file below the folder, its name and its bytes. Compiled files do not count."""
-    total = hashlib.sha256()
-    for path in sorted(folder.rglob("*")):
-        if "__pycache__" in path.parts or (path.is_dir() and not path.is_symlink()):
-            continue
-        if path.is_symlink():
-            content = os.fsencode(os.readlink(path))
-        elif path.is_file():
-            content = path.read_bytes()
-        else:
-            continue
-        total.update(hashlib.sha256(os.fsencode(path.relative_to(folder))).digest() + hashlib.sha256(content).digest())
-    return total.hexdigest()
 
 
 async def compare_code(core: Core, folder: Path) -> None:
@@ -77,6 +61,8 @@ async def start(config: settings.Config) -> tuple[Core, Server]:
     core.audit.write("start", {"broken": ", ".join(core.store.broken)} if core.store.broken else {})
     if core.store.broken:
         core.notices.damaged(core.store.broken)
+    if not core.notices.api.on:
+        journal("no bot token in bot.env: nothing is sent to the chat")
     core.devices.end_guests()
     server = Server(core)
     await server.start()
@@ -100,7 +86,7 @@ async def serve() -> None:
 def main() -> int:
     try:
         asyncio.run(serve())
-    except (OSError, ValueError, KeyError, VpcError) as error:
+    except (OSError, ValueError, KeyError, TypeError, VpcError) as error:
         journal(f"vpc-root cannot start: {type(error).__name__}: {error}")
         return 1
     return 0

@@ -1,5 +1,6 @@
 """What one direction of a speed test carried, and what else used the line meanwhile. `used()` gives the port's own
 counters (received, sent), or None where there are none to read."""
+import asyncio
 
 # TCP, IP and Ethernet headers on top of what the test carries: about 5 % with IPv4 or IPv6 and full packets
 HEADERS = 1.08
@@ -40,6 +41,11 @@ class Meter:
         ran = end - self.start
         return self.total * 8 / ran / 1e6 if self.total and ran > 0 and self.ended is not None else 0.0
 
+    def live(self) -> float:
+        """For the gauge: in the warm-up what has come so far, which the result leaves out."""
+        ran = self.clock() - self.start
+        return self.mbps() or (self.total * 8 / ran / 1e6 if ran > 0 else 0.0)
+
     def others(self) -> float | None:
         """Mbit/s that crossed the port after the warm-up and were not ours. Ask at the end of the phase."""
         port, seconds = self.used(), self._end() - self.from_
@@ -47,3 +53,18 @@ class Meter:
             return None
         wire = port[self.way] - self.mark[0]
         return max(wire - (self.total - self.mark[1]) * HEADERS, 0) * 8 / seconds / 1e6
+
+
+async def quiet(used, seconds: float, clock) -> tuple:
+    """Mbit/s (received, sent) that cross the port while the test sends nothing."""
+    before, began = used(), clock()
+    if not before or seconds <= 0:
+        return None, None
+    await asyncio.sleep(seconds)
+    after, ran = used(), clock() - began
+    return tuple(max(now - then, 0) * 8 / ran / 1e6 for now, then in zip(after, before)) if after else (None, None)
+
+
+def most(*found) -> float | None:
+    known = [value for value in found if value is not None]
+    return round(max(known), 1) if known else None

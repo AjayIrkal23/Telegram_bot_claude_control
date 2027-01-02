@@ -16,6 +16,11 @@ export class VpcError extends Error {
   }
 }
 
+/** Trouble of the PC itself. It ends a login with the same message as a no to this device, but the next try may go well. */
+const TROUBLE = new Set(['failed', 'timeout', 'busy', 'bad_args']);
+
+export const isRefusal = ({ code, extra }: VpcError): boolean => Boolean(extra.refused) && !TROUBLE.has(code);
+
 export const cancelled = () => new VpcError('cancelled', '');
 export const asVpcError = (error: unknown): VpcError =>
   error instanceof VpcError ? error : new VpcError('failed', error instanceof Error ? error.message : String(error));

@@ -44,6 +44,11 @@
   filter: grayscale(1);
 }
 
+/* The pointer of an old picture means nothing, and its ring would peek out beside the sentence over it. */
+.box[data-old] .mark {
+  visibility: hidden;
+}
+
 /* The pointer: a ring where the picture has one of its own, else the picture that the PC sends */
 .mark {
   position: absolute;

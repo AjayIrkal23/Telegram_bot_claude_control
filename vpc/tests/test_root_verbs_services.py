@@ -134,6 +134,9 @@ async def test_nobody_knows_what_stops_along(lab):
         {"requires": "shutdown.target system.slice final.target umount.target", "success": "poweroff-force"},
         {"requires": "system.slice", "success": "reboot"},
         {"wants": "reboot.target"},
+        # nvidia-suspend.service as girni shows it: a step that only belongs to going to sleep
+        {"before": "shutdown.target systemd-suspend.service"},
+        {"before": "systemd-hibernate.service"},
     ],
 )
 @scenario

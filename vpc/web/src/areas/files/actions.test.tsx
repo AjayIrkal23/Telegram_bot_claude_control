@@ -96,6 +96,24 @@ describe('to another place', () => {
     await press('Copy to Downloads');
     expect(disk.of('files.copy')).toEqual([{ items: ['/home/mercy/report.pdf'], dest: '/home/mercy/Downloads', overwrite: true }]);
   });
+
+  it('looks at the folder again after each of two copies that run at once', async () => {
+    let made = 0;
+    const { disk, link } = await open(undefined, { 'files.copy': () => ({ job: `j${made += 1}` }) });
+    for (const name of ['report.pdf', 'notes.txt']) {
+      await actionsOf(name);
+      await press('Copy');
+      await press('Downloads');
+      await press('Copy to Downloads');
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    }
+    await settle(async () => link.tell('jobs', { rows: [job('j2'), job('j1')] }));
+    const before = disk.of('files.list').length;
+    await settle(async () => link.tell('jobs', { rows: [job('j2', { state: 'done' }), job('j1')] }));
+    await waitFor(() => expect(disk.of('files.list').length).toBe(before + 1));
+    await settle(async () => link.tell('jobs', { rows: [job('j2', { state: 'done' }), job('j1', { state: 'done' })] }));
+    await waitFor(() => expect(disk.of('files.list').length).toBe(before + 2));
+  });
 });
 
 describe('what cannot be undone', () => {
@@ -103,7 +121,7 @@ describe('what cannot be undone', () => {
     const { disk } = await open();
     await actionsOf('report.pdf', 'photos');
     await press('Delete for good');
-    const remove = sheet().getByRole<HTMLButtonElement>('button', { name: 'Delete' });
+    const remove = sheet().getByRole<HTMLButtonElement>('button', { name: 'Delete on mercy' });
     expect(remove.disabled).toBe(true);
     type('Type photos to confirm', 'photo');
     expect(remove.disabled).toBe(true);
@@ -119,7 +137,7 @@ describe('what cannot be undone', () => {
     const { disk } = await open();
     await actionsOf('caf\ufffd');
     await press('Delete for good');
-    await press('Delete');
+    await press('Delete on mercy');
     await holdToConfirm();
     await waitFor(() => expect(disk.of('files.delete')).toEqual([{ items_b: ['L2hvbWUvbWVyY3kvY2Fm6Q'], typed: 'caf\ufffd' }]));
   });
@@ -173,12 +191,12 @@ describe('out of the PC', () => {
   });
 
   it('opens on the PC, prints, and shows every fact', async () => {
-    const { disk } = await open(undefined, {}, { topics: { printers: { rows: [{ name: 'Office', state: 'idle', reason: 'none', default: false, jobs: [] }, { name: 'Home', state: 'idle', reason: 'none', default: true, jobs: [] }] } } });
+    const { disk } = await open(undefined, {}, { caps: { printing: true }, topics: { printers: { rows: [{ name: 'Office', state: 'idle', reason: 'none', default: false, jobs: [] }, { name: 'Home', state: 'idle', reason: 'none', default: true, jobs: [] }] } } });
     await actionsOf('report.pdf');
     await press('Open on mercy');
     expect(disk.of('apps.open')).toEqual([{ target: '/home/mercy/report.pdf' }]);
     await press('Print');
-    expect(sheet().getAllByRole('button').map((one) => one.textContent).filter((text) => /Office|Home/.test(text ?? ''))).toEqual(['Homeidle', 'Officeidle']);
+    expect(sheet().getAllByRole('button').map((one) => one.textContent).filter((text) => /Office|Home/.test(text ?? ''))).toEqual(['HomeReady', 'OfficeReady']);
     await settle(async () => { fireEvent.click(sheet().getByRole('button', { name: /^Home/ })); });
     expect(disk.of('print.file')).toEqual([{ printer: 'Home', path: '/home/mercy/report.pdf' }]);
     await actionsOf();
@@ -186,6 +204,15 @@ describe('out of the PC', () => {
     await waitFor(() => expect(sheet().getByText('/home/mercy/report.pdf')).toBeTruthy());
     expect(sheet().getByText('read and change')).toBeTruthy();
     expect(disk.of('files.stat').length).toBeGreaterThan(0);
+  });
+
+  it('gives no day of change where the PC knows none', async () => {
+    await open(undefined, { 'files.stat': { type: 'file', path: '/home/mercy/report.pdf', mime: 'application/pdf', size: 1, mtime: 0, mode: '0644', owner: 'mercy', group: 'mercy', can_read: true, can_write: true } });
+    await actionsOf('report.pdf');
+    await press('Properties');
+    await waitFor(() => expect(sheet().getByText('/home/mercy/report.pdf')).toBeTruthy());
+    expect(sheet().queryByText('Changed')).toBeNull();
+    expect(sheet().queryByText(/1970/)).toBeNull();
   });
 });
 

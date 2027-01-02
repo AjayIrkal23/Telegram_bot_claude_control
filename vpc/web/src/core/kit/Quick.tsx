@@ -15,17 +15,24 @@ export function QuickGrid({ where }: { where: 'overview' | 'home' }) {
     .filter(({ needs, home }) => (needs ?? []).every((name) => Boolean(caps[name]))
       && (where === 'overview' || home === 'all' || home === (pc.shared ? 'shared' : 'own')))
     .sort((a, b) => a.order - b.order);
+  const drawn = (some: typeof parts) => <div className={css.grid}>{some.map(({ id, Component }) => <Component key={id} where={where} />)}</div>;
   return (
-    <div className={css.grid} role="group" aria-label="Quick switches">
-      {parts.map(({ id, Component }) => <Component key={id} where={where} />)}
+    <div className={css.both} role="group" aria-label="Quick switches">
+      {drawn(parts.filter(({ order }) => order < BUTTONS))}
+      {drawn(parts.filter(({ order }) => order >= BUTTONS))}
     </div>
   );
 }
 
+/** From this order on they are buttons, Screens off and Lock (ui-overview.md 2). They stand apart: one of two fell into the hole that an odd number of switches leaves. */
+const BUTTONS = 70;
+
 export type QuickSwitchProps = {
   /** Not drawn: the label says what it is. */
   icon: IconType; iconOn?: IconType;
-  label: string; value?: string; on?: boolean; disabled?: boolean; where: 'overview' | 'home';
+  label: string; on?: boolean; disabled?: boolean; where: 'overview' | 'home';
+  /** Without a switch: what stands at its end. `undefined`: not known yet, drawn as the bar of something that loads; '' for nothing. */
+  value?: string;
   /** Switches it; without it the row opens `to`. */
   onToggle?: () => unknown;
   /** Its page, behind the name. */
@@ -40,14 +47,14 @@ export function QuickSwitch({ label, value, on, disabled, onToggle, to, badge }:
   if (!onToggle) {
     return (
       <div className={css.quick}>
-        <button type="button" className={css.name} disabled={disabled} onClick={() => { haptic('light'); if (to) go(to); }}>
+        <button type="button" className={css.name} onClick={() => { haptic('light'); if (to) go(to); }}>
           <span className={css.label} data-cut>{label}</span>
-          {value && <span className={css.value} data-cut>{value}</span>}
+          {value ? <span className={css.value} data-cut>{value}</span> : value === undefined && <i className={css.unknown} aria-hidden="true" />}
         </button>
       </div>
     );
   }
-  if (!to) return <div className={css.quick}><Button wide disabled={disabled} onClick={onToggle}>{label}</Button></div>;
+  if (!to) return <div className={css.quick} data-once><Button wide disabled={disabled} onClick={onToggle}>{label}</Button></div>;
   return (
     <div className={css.quick}>
       <button type="button" className={css.name} aria-label={`Open ${label}`} title={value} onClick={() => go(to)}>

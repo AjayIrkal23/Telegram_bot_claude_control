@@ -10,10 +10,10 @@ import json
 import os
 import sys
 
-from gi.repository import Gio
+from gi.repository import Gio, GLib
 
 SNAPS = "/var/lib/snapd/desktop/applications/"
-LARGEST = 200_000
+LARGEST = 50_000                                # bytes of one picture; a hundred of them have to fit into one message
 KINDS = {".png": "image/png", ".svg": "image/svg+xml"}
 
 
@@ -32,30 +32,40 @@ def listed() -> list:
     return sorted(found, key=lambda one: one["name"].lower())
 
 
-def _picture(name: str, theme) -> str | None:
-    path = name if os.path.isabs(name) else None
-    if path is None:
-        found = theme.lookup_icon(name, 96, 0) if name else None
+def _picture(icon, theme) -> str | None:
+    """A small PNG or SVG as it is; a larger one, or another kind (xpm, jpeg), scaled down to a PNG."""
+    from gi.repository import GdkPixbuf
+    if isinstance(icon, Gio.FileIcon):
+        path = icon.get_file().get_path()
+    else:
+        found = theme.lookup_by_gicon(icon, 96, 0) if icon else None
         path = found.get_filename() if found else None
-    kind = KINDS.get(os.path.splitext(path or "")[1].lower())
-    if not kind:
+    if not path or not os.path.isfile(path):
         return None
+    kind = KINDS.get(os.path.splitext(path)[1].lower())
     try:
-        with open(path, "rb") as file:
-            data = file.read(LARGEST + 1)
-    except OSError:
+        if kind and os.path.getsize(path) <= LARGEST:
+            with open(path, "rb") as file:
+                data = file.read()
+            if kind == "image/png" and not data.startswith(b"\x89PNG"):
+                return None
+        else:
+            kind = "image/png"
+            data = GdkPixbuf.Pixbuf.new_from_file_at_size(path, 96, 96).save_to_bufferv("png", [], [])[1]
+    except (OSError, GLib.Error):
         return None
-    return None if len(data) > LARGEST else f"data:{kind};base64,{base64.b64encode(data).decode()}"
+    return f"data:{kind};base64,{base64.b64encode(data).decode()}"
 
 
 def icons(ids: list) -> dict:
     import gi
     gi.require_version("Gtk", "3.0")
+    gi.require_version("Gdk", "3.0")
     from gi.repository import Gtk
     theme = Gtk.IconTheme.new()
     theme.set_custom_theme("Yaru")
-    names = {app.get_id(): app.get_icon().to_string() for app in shown() if app.get_icon()}
-    found = {one: _picture(names.get(one, ""), theme) for one in ids}
+    wanted = {app.get_id(): app.get_icon() for app in shown()}
+    found = {one: _picture(wanted.get(one), theme) for one in ids}
     return {one: picture for one, picture in found.items() if picture}
 
 

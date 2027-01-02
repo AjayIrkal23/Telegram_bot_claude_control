@@ -33,8 +33,11 @@ async function pc(page, { say = [], picture = true, size = [1280, 720], closed }
   await page.routeWebSocket(/\/ws\/screen$/, (socket) => {
     lines.push(socket);
     socket.onMessage((text) => {
-      if (!JSON.parse(text).ticket) return;
+      const heard = JSON.parse(text);
       const tell = (message) => socket.send(JSON.stringify(message));
+      // The PC answers "Only look" (`vpc/screen/input.py`, `give`); without this the switch would seem to do nothing.
+      if (heard.t === 'give_control') tell({ t: 'control', granted: false, reason: 'view_only' });
+      if (!heard.ticket) return;
       if (picture) {
         tell({ t: 'video', codec: 'jpeg', w: size[0], h: size[1], monitor: 'x', cursor: 'frame' });
         socket.send(frame);
@@ -58,7 +61,10 @@ const scene = (name, { pcName = 'mercy', rows = pcName === 'mercy' ? DESK : ONE,
     if (kept) await page.evaluate(([key, value]) => localStorage.setItem(key, JSON.stringify(value)), [`vpc-screen:${pcName}`, kept]);
     const lines = await pc(page, how);
     await go(page, [pcName, 'screen']);
-    if (live) await page.getByText('Connecting…').waitFor({ state: 'detached' });
+    if (live) {
+      await page.getByRole('img', { name: /, live$/ }).waitFor({ state: 'attached' });       // before that nobody says "Connecting…" either
+      await page.getByText('Connecting…').waitFor({ state: 'detached' });
+    }
     await page.waitForTimeout(250);
     await then?.({ ...stage, lines });
   },
@@ -68,6 +74,16 @@ const phone = { set: { size: 'phone' } };
 const desk = { set: { size: 'desk', door: 'web' } };
 const pointer = [{ t: 'cursor', png: POINTER, hx: 1, hy: 1 }, { t: 'pointer', x: 0.62, y: 0.4 }];
 const more = async ({ page }) => { await page.getByRole('button', { name: 'More', exact: true }).click(); };
+// No codec is shown while the chip is busy; `then` of the scene frees it, so that "Try again" finds one.
+const noDecoder = () => {
+  const read = window.createImageBitmap.bind(window);
+  window.chipBusy = true;
+  window.VideoDecoder = undefined;
+  window.createImageBitmap = (...what) => (window.chipBusy ? Promise.reject(new Error('the chip is busy')) : read(...what));
+};
+const chipFree = async ({ page }) => { await page.getByText('cannot show').waitFor(); await page.evaluate(() => { window.chipBusy = false; }); };
+// An Apple computer has the switch for its ⌘ key.
+const MAC = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36';
 
 export const scenes = [
   scene('live', { say: [{ t: 'pointer', x: 0.62, y: 0.4 }] }),
@@ -93,7 +109,7 @@ export const scenes = [
     await page.waitForTimeout(300);
     await page.evaluate(() => { window.dispatchEvent(new PopStateEvent('popstate', { state: { path: [], depth: 1 } })); });
     await page.getByRole('button', { name: 'More for mercy', exact: true }).click();
-    await page.getByRole('button', { name: 'Restart', exact: true }).click();
+    await page.getByRole('button', { name: 'Restart mercy', exact: true }).click();
     await page.locator('dialog [data-pic] img').waitFor();
   } }),
   scene('area-large', { ...phone, kept: { upright: 0.8, sideways: 0.8 } }),
@@ -122,6 +138,16 @@ export const scenes = [
     await page.getByText('not connected any more').waitFor();
   } }),
   scene('refused', { live: false, more: { acts: { 'screen.open': () => { throw { code: 'busy', msg: '4 screens are open already. Close one first.' }; } } } }),
+  // The monitor is gone and there is no other one to take.
+  scene('gone-only', { pcName: 'girni', closed: 'monitor_gone', then: async ({ page, pcs }) => {
+    pcs.girni.options.acts['screen.open'] = () => { throw { code: 'not_found', msg: 'This monitor is not connected any more.' }; };
+    await page.getByText('not connected any more').waitFor();
+  } }),
+  // He did not unlock when the screen asked for it.
+  scene('app-locked-over', { live: false, more: { acts: { 'screen.open': () => { throw { code: 'cancelled', msg: 'Not unlocked.' }; } } } }),
+  // A browser that shows none of the codecs, in Telegram and outside.
+  scene('no-codec', { live: false, set: { size: 'phone', door: 'web', init: noDecoder }, then: chipFree }),
+  scene('no-codec-telegram', { live: false, set: { size: 'phone', init: noDecoder }, then: chipFree }),
   scene('app-locked', { then: async ({ page, pcs }) => { pcs.mercy.lock(); await page.getByRole('dialog').waitFor(); } }),
   scene('app-locked-no', { live: false, more: { unlocked: false }, then: async ({ page }) => { await page.getByRole('button', { name: 'Close' }).click(); await page.waitForTimeout(300); } }),
   scene('offline', { then: async ({ pcs, lines }) => { pcs.mercy.online = false; pcs.mercy.drop(); lines.forEach((line) => line.close()); }, wait: 2600 }),
@@ -134,6 +160,7 @@ export const scenes = [
   } }),
   scene('monitors', { ...phone, rows: LONG, then: async ({ page }) => { await page.getByRole('button', { name: /Choose another monitor/ }).click(); } }),
   scene('keys', { ...phone, then: click('Keys') }),
+  scene('keys-held', { ...phone, pcName: 'girni', say: [{ t: 'control', granted: false, reason: 'view_only' }], then: async (stage) => { await stage.page.getByText('Looking only.').waitFor(); await click('Keys')(stage); } }),
   scene('fingers', { ...phone, then: async (stage) => { await more(stage); await stage.page.getByRole('button', { name: /^Fingers/ }).click(); } }),
   scene('more', { ...phone, then: more }),
   scene('more-girni', { ...phone, pcName: 'girni', then: more }),
@@ -155,4 +182,7 @@ export const scenes = [
   scene('desk-telegram', { set: { size: 'desk' }, pcName: 'girni', say: pointer, then: async ({ page }) => { await page.getByText('Click to control girni').click(); } }),
   scene('desk-full', { ...desk, then: async ({ page }) => { await page.getByRole('button', { name: 'Full screen' }).click(); await page.waitForTimeout(300); await page.getByText('Click to control mercy').click(); } }),
   scene('desk-narrow', { set: { size: { width: 480, height: 690 } }, then: async ({ page }) => { await page.getByText('Click to control mercy').click(); } }),
+  scene('desk-panel-least', { ...desk, kept: { panel: 240 } }),
+  scene('desk-panel-most', { ...desk, kept: { panel: 480 } }),
+  scene('desk-mac', { set: { ...desk.set, agent: MAC } }),
 ];

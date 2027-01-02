@@ -20,7 +20,10 @@ async def _get(rctx, args, secret):
 
 
 async def _set(rctx, args, secret):
-    _push(rctx).subs.choose(rctx.device, args["kinds"], args.get("quiet"), secret)
+    push = _push(rctx)
+    push.subs.choose(rctx.device, args["kinds"], args.get("quiet"), secret)
+    if secret:
+        push.renewed(rctx.device)
     return await _get(rctx, args, secret)
 
 

@@ -1,13 +1,19 @@
 import { IconRefresh } from '@tabler/icons-react';
 import { useEffect, useRef, useState } from 'react';
-import { Badge, Button, ErrorState, formatAgo, Loading, Row, Screen, Section, useAct, usePc, useSession, useTopic, type Job } from '../../core/index.ts';
+import { Button, formatAgo, Row, Screen, Section, useAct, usePc, useSession, useTopic, type Job } from '../../core/index.ts';
+import { Silent } from '../overview/Silent.tsx';
+import { Unread } from '../overview/Unread.tsx';
+import { AptList } from './AptList.tsx';
+import { AptWorks } from './AptWorks.tsx';
 import { JobCard } from './JobCard.tsx';
+import { AutomaticUpdates, OtherUpdates } from './OtherUpdates.tsx';
 import { ProgramSheet } from './ProgramSheet.tsx';
 import { SimulateSheet } from './SimulateSheet.tsx';
-import { OtherUpdates } from './OtherUpdates.tsx';
 import css from './system.module.css';
+import { Trouble } from './Trouble.tsx';
 import type { AptRow, Updates } from './types.ts';
-import { WORDS } from './words.ts';
+import own from './updates.module.css';
+import { useReread } from './useReread.ts';
 
 const NAMED = 6;
 
@@ -20,60 +26,69 @@ function due(names: string[]): string {
 export function UpdatesPage() {
   const pc = usePc();
   const act = useAct();
-  const { unlocked, switches } = useSession();
+  const { state, unlocked, switches, actions } = useSession();
   const listOnly = switches.updates === 'list_only';
-  const [turn, setTurn] = useState(0);
-  const { data, error, stale } = useTopic<Updates>('updates', { turn });
+  const { data, error, stale, reload } = useReread<Updates>('updates');
   const jobs = useTopic<{ rows: Job[] }>('jobs', {}, { pause: !unlocked });
   const [chosen, setChosen] = useState<string[]>([]);
-  const [sheet, setSheet] = useState<'upgrade' | 'install' | 'remove' | null>(null);
-  // The newest package job, while it runs or when it failed: an old failure hides once a later job went well.
-  const latest = jobs.data?.rows.find((one) => one.kind.startsWith('pkg.'));
-  const job = latest && (latest.state === 'running' || latest.state === 'failed') ? latest : undefined;
-  const running = job?.state === 'running' ? job.id : null;
+  const [upgrade, setUpgrade] = useState<{ names?: string[] } | null>(null);          // as chosen when the sheet was opened
+  const [program, setProgram] = useState<'install' | 'remove' | null>(null);
+  const packages = jobs.data?.rows.filter((one) => one.kind.startsWith('pkg.')) ?? [];
+  const running = packages.some((one) => one.state === 'running');
+  // Every package job that runs, and the newest one when it failed: an old failure hides once a later job went well.
+  const cards = packages.filter((one, index) => one.state === 'running' || (index === 0 && one.state === 'failed'));
 
-  // A job that ends changes what waits: read it again.
-  const before = useRef<string | null>(null);
+  // A job that ends changes what waits: read it again. Also one that was over before the page heard that it ran.
+  const ended = jobs.data ? packages.filter((one) => one.state !== 'running').map((one) => one.id).join() : null;
+  const seen = useRef(ended);
   useEffect(() => {
-    if (before.current && !running) { setTurn((n) => n + 1); setChosen([]); }
-    before.current = running;
-  }, [running]);
+    if (ended === null) return;
+    if (seen.current !== null && seen.current !== ended) { reload(); setChosen([]); }
+    seen.current = ended;
+  }, [ended, reload]);
 
   const toggle = (name: string) => setChosen((names) => (names.includes(name) ? names.filter((one) => one !== name) : [...names, name]));
   const apt = data ? [...data.apt].sort((a: AptRow, b: AptRow) => Number(b.security) - Number(a.security)) : [];
+  const picked = chosen.filter((name) => apt.some((row) => row.name === name));     // one may be gone after a new check
+  const can = (id: string) => !listOnly && actions.has(id);
+  const away = state === 'offline';                         // said above; nothing here can be started
+  const busy = running ? 'Another change runs' : null;
+  const looks = stale && !error && (state === 'ready' || state === 'locked');
+  const note = data ? [
+    looks ? 'Looking again, this can take half a minute.' : data.listed_at ? `Checked ${formatAgo(data.listed_at)}.` : '',
+    pc.shared ? `Others work on ${pc.name}: look at the list before an upgrade.` : '',
+  ].filter(Boolean).join(' ') : '';
 
   return (
     <Screen title="Updates"
-      actions={!listOnly && <Button icon={IconRefresh} onClick={() => act('pkg.apt.refresh')}>Check now</Button>}
-      bottom={!listOnly && apt.length > 0 && !running ? (
-        <Button kind="primary" wide onClick={() => setSheet('upgrade')}>{chosen.length ? `Upgrade ${chosen.length} chosen` : 'Upgrade all'}</Button>
+      actions={unlocked && can('pkg.apt.refresh') && <Button icon={IconRefresh} disabled={running || away} onClick={() => act('pkg.apt.refresh')}>Check now</Button>}
+      bottom={can('pkg.apt.upgrade') && apt.length > 0 && !running ? (
+        <Button kind="primary" wide disabled={away} className={own.column} onClick={() => setUpgrade({ names: picked.length ? picked : undefined })}>
+          {picked.length ? `Upgrade ${picked.length} chosen` : 'Upgrade all'}
+        </Button>
       ) : undefined}>
-      {!data && (error ? <ErrorState error={error} /> : <Loading />)}
+      {data && <Silent />}
+      {!data && (error || state === 'offline' ? <Unread error={error} again={reload} /> : <AptWorks>{`Looking for updates on ${pc.name}. This can take half a minute.`}</AptWorks>)}
+      {data && <Trouble error={error} again={reload} />}
       {listOnly && <p className={css.why}>This PC only lists updates.</p>}
-      {job && <JobCard job={job} />}
+      <div className={own.jobs}>{cards.map((job) => <JobCard key={job.id} job={job} />)}</div>
       {data && (
-        <div data-stale={stale || undefined}>
+        <div className={css.stale} data-stale={stale || undefined}>
           {data.reboot_required.length > 0 && <Section><Row title={due(data.reboot_required)} /></Section>}
-          <OtherUpdates data={data} listOnly={listOnly} onChanged={() => setTurn((n) => n + 1)} />
-          {!listOnly && (
+          <AptList rows={apt} picked={picked} onToggle={can('pkg.apt.upgrade') && !running && !away ? toggle : undefined} note={note}
+            empty={data.snap.length || data.firmware.length ? 'Nothing new here.' : 'Everything is up to date.'} />
+          <OtherUpdates data={data} listOnly={listOnly} busy={running || away} />
+          {(can('pkg.apt.install') || can('pkg.apt.remove')) && (
             <Section title="A program">
-              <Row title="Install a program" onClick={() => setSheet('install')} />
-              <Row title="Remove a program" onClick={() => setSheet('remove')} />
+              {can('pkg.apt.install') && <Row title="Install a program" absent={busy} onClick={away ? undefined : () => setProgram('install')} />}
+              {can('pkg.apt.remove') && <Row title="Remove a program" absent={busy} onClick={away ? undefined : () => setProgram('remove')} />}
             </Section>
           )}
-          <Section title={`${WORDS.programs}: ${apt.length}`} note={data.listed_at ? `Checked ${formatAgo(data.listed_at)}` : undefined}>
-            {apt.map((row) => (
-              <Row key={row.name} title={row.name} note={row.from ? `${row.from} to ${row.to}` : `new, ${row.to}`}
-                selected={chosen.includes(row.name)} onClick={listOnly ? undefined : () => toggle(row.name)}
-                value={row.security ? <Badge tone="danger">security</Badge> : undefined} />
-            ))}
-            {!apt.length && <Row title="Everything is up to date." />}
-          </Section>
+          <AutomaticUpdates data={data} listOnly={listOnly} away={away} onChanged={reload} />
         </div>
       )}
-      {sheet === 'upgrade' && <SimulateSheet names={chosen.length ? chosen : undefined} onClose={() => setSheet(null)} />}
-      {(sheet === 'install' || sheet === 'remove') && <ProgramSheet op={sheet} onClose={() => setSheet(null)} />}
-      {pc.shared && data && <p className={css.note}>Others work on {pc.name}: look at the list before an upgrade.</p>}
+      {upgrade && <SimulateSheet names={upgrade.names} onClose={() => setUpgrade(null)} />}
+      {program && <ProgramSheet op={program} onClose={() => setProgram(null)} />}
     </Screen>
   );
 }

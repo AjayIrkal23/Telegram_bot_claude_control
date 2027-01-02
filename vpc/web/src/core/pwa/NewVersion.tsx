@@ -53,16 +53,16 @@ export function NewVersion() {
   }
   return (
     <Sheet open={open} onClose={close} title={`New version of ${APP_NAME}`}
-      actions={<><Button autoFocus onClick={close}>Later</Button><Button kind="primary" onClick={reload}>Update now</Button></>}>
+      actions={<><Button autoFocus onClick={close}>Later</Button><Button kind="primary" onClick={updateNow}>Update now</Button></>}>
       {next.what.length > 0
         ? <ul className={css.news}>{next.what.map((line, i) => <li key={i}>{line}</li>)}</ul>
         : <p>{getConfig().pc} now delivers version {next.build} of this page.</p>}
-      <p className={css.calm}>Everything that runs on your PCs goes on. You stay on this page.</p>
+      <p className={css.calm}>Everything that runs on {getLinks().length === 1 ? getLinks()[0].pc.name : 'your PCs'} goes on. You stay on this page.</p>
     </Sheet>
   );
 }
 
-/** From "This app" and from a card: he asks for it, also while something is held; then it says what that means first. */
+/** From "This app", from a card and from the dialog, which may be open when an upload begins: with a hold it says first what that means. */
 export async function updateNow(): Promise<void> {
   const costs = [
     holds.get() > 0 && 'Something is still open here. What runs on a PC goes on. An upload stops: choose the same file again and it goes on where it was. Text that is not saved is lost.',

@@ -4,8 +4,9 @@ import base64
 import json
 import os
 import signal
+import stat
 import subprocess
-from pathlib import Path
+import tempfile
 
 from vpc.common.protocol import VpcError
 
@@ -35,9 +36,13 @@ class Runner:
         if self.record:
             return self.recorded(argv, input is not None)
         data = input.encode() if isinstance(input, str) else input
-        child = subprocess.Popen([program(argv[0]), *argv[1:]], env={**ENV, **(env or {})}, cwd="/",
-                                 stdin=subprocess.DEVNULL if data is None else subprocess.PIPE,
-                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True)
+        path = program(argv[0])
+        try:
+            child = subprocess.Popen([path, *argv[1:]], env={**ENV, **(env or {})}, cwd="/",
+                                     stdin=subprocess.DEVNULL if data is None else subprocess.PIPE,
+                                     stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True)
+        except OSError as error:                # no memory, too many files, an argument that is too long
+            raise VpcError("failed", f"{os.path.basename(path)}: {error.strerror}") from None
         started(child)
         try:
             out, err = child.communicate(data, timeout)
@@ -80,12 +85,29 @@ class Runner:
         if self.record:
             self._note({"restore": path})
             return
-        beside = Path(f"{path}.vpc-back")
-        beside.unlink(missing_ok=True)
-        fd = os.open(beside, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
-        with open(fd, "wb") as file:
-            file.write(base64.b64decode(b64))
-            os.fchmod(fd, mode)
-            file.flush()
-            os.fsync(fd)
-        os.replace(beside, path)
+        data = base64.b64decode(b64)
+        if _holds(path, data, mode):            # on a full disk, writing it anew would say that it is not back
+            return
+        # a name of its own: undo.py is another process and may put the same file back at the same time
+        fd, beside = tempfile.mkstemp(dir=os.path.dirname(path), prefix=".vpc-", suffix=".vpc-back")
+        try:
+            with open(fd, "wb") as file:
+                file.write(data)
+                os.fchmod(fd, mode)
+                file.flush()
+                os.fsync(fd)
+            os.replace(beside, path)
+        except BaseException:
+            os.unlink(beside)
+            raise
+
+
+def _holds(path: str, data: bytes, mode: int) -> bool:
+    """Whether the file is, as ours and with these rights, what would be written."""
+    try:
+        with open(os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb") as file:
+            found = os.fstat(file.fileno())
+            return (stat.S_ISREG(found.st_mode) and found.st_uid == os.geteuid() and stat.S_IMODE(found.st_mode) == mode
+                    and found.st_size == len(data) and file.read() == data)
+    except OSError:
+        return False

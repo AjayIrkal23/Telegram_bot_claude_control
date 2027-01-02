@@ -9,16 +9,16 @@ BLIP = "The connection drops for a few seconds."
 WARP = "Turn WARP off under VPN instead; that can go back by itself."
 DBUS = "The running system does not survive that. Restart {pc} instead."
 DESKTOP = "The desktop ends and every open program closes."
-DESKTOP_SHARED = " The licence app and data uploader in terminal windows stop and do not start again."
+DESKTOP_SHARED = " What others run in terminal windows stops and does not start again by itself."
 LOGOUT = "Use Log out under Power."
 SSH = "Only somebody at {pc} could undo this."
-TERMINALS = "The licence app and the data uploader run in its windows. End it under Processes."
+TERMINALS = "Programs of others may run in its windows. End it under Processes."
 PACKAGE = "This app and the way to {pc} need {name}."
 CONTAINER = "A program in a container ends."
 UNKNOWN = "{pc} cannot tell what this is."
 
-PACKAGES = ("network-manager", "wpasupplicant", "systemd-resolved", "systemd", "dbus", "python3",
-            "python3-cryptography", "tmux", "cloudflare-warp")
+PACKAGES = ("network-manager", "netplan.io", "wpasupplicant", "systemd-resolved", "systemd", "dbus", "python3",
+            "python3-cryptography", "python3-venv", "tmux", "curl", "iw", "cloudflare-warp", "docketrun-assist")
 SHARED_PACKAGES = ("openssh-server",)
 
 _CVAT = "CVAT stops; its containers are removed."
@@ -43,7 +43,8 @@ GIRNI_DEPENDS = {
 UNITS = ("unit", "user_unit")
 _APP_OPS = ("stop", "disable", "mask", "signal")
 _ENDS = ("stop", "restart", "disable", "mask", "signal")
-_NET = ("NetworkManager", "wpa_supplicant", "systemd-resolved")
+_NET = ("NetworkManager", "wpa_supplicant", "systemd-resolved", "systemd-networkd", "systemd-networkd.socket",
+        "netplan-wpa-*")
 _CLOCKS = ("systemd-timesyncd", "chrony", "chronyd", "ntp", "ntpsec", "openntpd")
 
 # (names, kinds, ops or None for every op, only on a shared PC, level, why)
@@ -58,6 +59,7 @@ RULES = [
     (("gdm*", "gnome-session*", "gnome-shell", "Xorg"), ("process",), _ENDS, False, "danger", DESKTOP),
     (("org.gnome.Shell@*", "gnome-session*"), ("user_unit",), ("stop", "restart", "disable", "mask"), False,
      "refuse", LOGOUT),
+    (("gnome-session*",), ("user_unit",), ("start",), False, "refuse", LOGOUT),     # one of them restarts D-Bus
     (("ssh.service", "ssh.socket"), UNITS, _APP_OPS, True, "refuse", SSH),
     (_CLOCKS, UNITS, ("stop", "disable", "mask"), True, "refuse", SSH),     # as sys.ntp: not from afar
     (("gnome-terminal-server",), ("user_unit",), ("stop", "restart", "disable", "mask"), True, "refuse", TERMINALS),

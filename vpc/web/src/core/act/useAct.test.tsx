@@ -26,7 +26,7 @@ test('Wi-Fi asks for off and not for on, and the words name the right one', asyn
   on.unmount();
   const off = setUp('net.wifi.radio', { on: false });
   await off.press();
-  expect(screen.getByText('Turn Wi-Fi off on mercy?')).toBeTruthy();
+  expect(screen.getByText(/Turn off Wi-\u2060?Fi on mercy\?/)).toBeTruthy();
   expect(off.link.ran).toEqual([]);
   await click('Cancel');
   expect(off.seen.error).toMatchObject({ code: 'cancelled' });
@@ -36,7 +36,7 @@ test('Wi-Fi asks for off and not for on, and the words name the right one', asyn
 test.each([[true, 'on'], [false, 'off']])('on a shared PC Wi-Fi asks for both: %s', async (value, word) => {
   const { press, link } = setUp('net.wifi.radio', { on: value }, { pc: 'girni', caps: { wifi: true } });
   await press();
-  expect(screen.getByText(`Turn Wi-Fi ${word} on girni?`)).toBeTruthy();
+  expect(screen.getByText(new RegExp(`Turn ${word} Wi-\u2060?Fi on girni\\?`))).toBeTruthy();
   await holdToConfirm();
   await typePin();
   await waitFor(() => expect(link.ran).toMatchObject([{ id: 'net.wifi.radio', args: { on: value } }]));
@@ -180,25 +180,36 @@ test('what the PC lacks is refused with a sentence before anything is sent', asy
   expect(link.ran).toEqual([]);
 });
 
-test('Restart lists who is there and what stops, also when the PC does not say which', async () => {
-  let known = true;
+test('Restart lists who is there and what stops, also when that is nothing or the PC does not say it', async () => {
+  let running: object[] | null = [{ name: 'cvat', why: 'CVAT stops' }];
   const { press } = setUp('power.reboot', { delay_min: 0 }, {
     pc: 'girni', act: (id) => {
       if (id !== 'power.impact') return true;
-      if (!known) throw new VpcError('failed', '');
-      return { running: [{ name: 'cvat', why: 'CVAT stops' }], users: [{ user: 'docketrun', idle_s: 180 }] };
+      if (!running) throw new VpcError('failed', '');
+      return { running, users: [{ user: 'docketrun', idle_s: 180 }] };
     },
   });
   await press();
   expect(await screen.findByText('Restart girni?')).toBeTruthy();
-  expect(screen.getByText(/^Colleagues work on girni\./)).toBeTruthy();
+  expect(screen.getByText(/^Colleagues work on girni\. These programs stop: cvat\. What runs/)).toBeTruthy();
   expect([...document.querySelectorAll('dialog li')].map((row) => row.textContent)).toEqual(['docketrunlogged in, idle for 3 min', 'cvatCVAT stops']);
   expect(screen.getByRole('button', { name: 'Hold to restart girni' })).toBeTruthy();
-  await click('Cancel');
-  known = false;
-  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-  await press();
-  expect(await screen.findByText(/girni did not say which/)).toBeTruthy();
+  for (const [next, says] of [[[], 'No program that others depend on stops.'], [null, 'girni did not say which programs stop.']] as const) {
+    await click('Cancel');
+    running = next && [...next];
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await press();
+    expect(await screen.findByText(new RegExp(`^Colleagues work on girni\\. ${says} What runs`))).toBeTruthy();
+  }
+});
+
+test('what keeps no line in the log still says its own words, and nothing where it has none', async () => {
+  const copied = setUp('clip.set', { text: 'x' });
+  await copied.press();
+  expect(await screen.findByText('Copied to mercy.')).toBeTruthy();
+  copied.unmount();
+  await setUp('sound.mute', { on: true, kind: 'sink', id: 1 }).press();
+  expect(screen.queryByText('Done.')).toBeNull();
 });
 
 const change = (over: Partial<LiveChange>): LiveChange => ({

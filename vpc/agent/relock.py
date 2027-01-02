@@ -34,43 +34,66 @@ class Relock:
         self.app = app
         self.open: dict[str, _Open] = {}
         self._turns = {act: asyncio.Lock() for act in PAIRS}
+        # Unlocks that have not ended. One whose device is locked meanwhile leaves the set: its own session cannot say
+        # so when the connection was lost before, because no lock reaches a session that has gone.
+        self._under_way: set[Ctx] = set()
+
+    def _noted(self) -> set[str]:
+        noted = self.app.state.get("open")
+        return {act for act in PAIRS if isinstance(noted, list) and act in noted}
 
     def _note(self, act: str, is_open: bool) -> None:
-        noted = set(self.app.state.get("open") or [])
+        noted = self._noted()
         after = noted | {act} if is_open else noted - {act}
-        if after != noted:
+        if after == noted:
+            return
+        try:
             self.app.state["open"] = sorted(after)
+        except OSError as error:
+            if is_open:                 # nothing is unlocked that the next start would not know to lock
+                raise VpcError("failed", f"{self.app.pc} cannot write to its disk, so nothing is unlocked.") from error
+            log.error("the note of %s cannot be taken away (%s): the next start locks once more", act,
+                      type(error).__name__)
 
     # unlocking
 
     async def unlock(self, ctx: Ctx, args: dict):
         """Runs power.unlock or guard.unlock, which vpc-root has allowed, and remembers it when it changed something."""
+        self._under_way.add(ctx)
+        try:
+            async with self._turns[ctx.act]:
+                if ctx not in self._under_way:
+                    raise VpcError("locked", f"{self.app.pc} is locked.")       # while it waited for its turn
+                return await self._unlock(ctx, args)
+        finally:
+            self._under_way.discard(ctx)
+
+    async def _unlock(self, ctx: Ctx, args: dict):
         act = ctx.act
-        async with self._turns[act]:
-            self._note(act, True)
-            try:
-                data = await self.app.dispatch.run(ctx, args, line=False)
-            except VpcError as error:
-                if error.code == "timeout":
-                    self._opened(ctx, None)
-                elif act not in self.open:
-                    self._note(act, False)      # the handler says that it did nothing
-                raise
-            except BaseException:
-                self._opened(ctx, None)         # nobody knows how far it came
-                raise
-            known = data if isinstance(data, dict) else {}
-            if act in self.open or known.get("changed"):
-                self._opened(ctx, known.get("until"))
-            else:
-                self._note(act, False)
-            return data
+        self._note(act, True)
+        try:
+            data = await self.app.dispatch.run(ctx, args, line=False)
+        except VpcError as error:
+            if error.code == "timeout":
+                self._opened(ctx, None)
+            elif act not in self.open:
+                self._note(act, False)          # the handler says that it did nothing
+            raise
+        except BaseException:
+            self._opened(ctx, None)             # nobody knows how far it came
+            raise
+        known = data if isinstance(data, dict) else {}
+        if act in self.open or known.get("changed"):
+            self._opened(ctx, known.get("until"))
+        else:
+            self._note(act, False)
+        return data
 
     def _opened(self, ctx: Ctx, until: float | None) -> None:
         entry = self.open.setdefault(ctx.act, _Open())
         entry.until = until or entry.until
         entry.devices[ctx.device] = _Device()
-        if ctx.unlocked:
+        if ctx.unlocked and ctx in self._under_way:
             self.look()
         else:                                   # locked or cut off meanwhile
             self.ended(ctx.device)
@@ -115,20 +138,21 @@ class Relock:
 
     def ended(self, device: str | None) -> None:
         """The app unlock of this device is over: at once, without the 60 s."""
+        self._under_way = {ctx for ctx in self._under_way if ctx.device != device}
         for act, entry in self.open.items():
             if entry.devices.pop(device, None) and not entry.devices:
                 self._lock(act, entry)
 
     def everything(self) -> None:
+        self._under_way.clear()
         for act, entry in self.open.items():
             entry.devices.clear()
             self._lock(act, entry)
 
     def recover(self) -> None:
         """At the start: whatever is still noted as open is locked."""
-        for act in self.app.state.get("open") or []:
-            if act in PAIRS and act not in self.open:
-                self.open[act] = _Open()
+        for act in self._noted():
+            self.open.setdefault(act, _Open())
         self.everything()
 
     # locking
@@ -151,11 +175,13 @@ class Relock:
             self.app.spawn(self._locking(act, entry))
 
     async def _locking(self, act: str, entry: _Open) -> None:
+        def due() -> bool:                                  # else he has unlocked it again
+            return self.open.get(act) is entry and not entry.devices
         delay = 2
         try:
-            while self.open.get(act) is entry and not entry.devices:        # else he has unlocked it again
-                try:
-                    await self.app.dispatch.run(Ctx(self.app, act=PAIRS[act]), {})
+            while due():
+                try:                    # asked again when it has its turn: an unlock may have been under way
+                    await self.app.dispatch.run(Ctx(self.app, act=PAIRS[act]), {}, still=due)
                 except Exception as error:
                     if await self._logged_out(act, error):
                         self.locked(PAIRS[act])

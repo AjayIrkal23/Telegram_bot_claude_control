@@ -15,10 +15,10 @@ const LOOK_MS = 10_000;
  */
 export function useChatYes(): ChatYes & { say: (patch: Partial<ChatYes>) => void } {
   const act = useAct();
-  const { state, unlocked, actions } = useSession();
+  const { state, unlocked, actions, caps } = useSession();
   const [now, setNow] = useState<ChatYes>({ folders: [] });
   const said = useRef(0);
-  const asks = state === 'ready' && unlocked && actions.has('chat.files');
+  const asks = state === 'ready' && unlocked && actions.has('chat.files') && Boolean(caps.chat);      // without a bot there is nothing to ask
   useEffect(() => {
     if (!asks) { setNow({ folders: [] }); return undefined; }
     let over = false;

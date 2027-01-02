@@ -140,6 +140,8 @@ class Listener:
                 await proc.wait()
             except (VpcError, OSError, ValueError):
                 log.exception("the watcher of settings fell")
+                if self.proc is not None:               # one that talks nonsense still runs
+                    await programs.end(self.proc)
             self.ready.clear()
             await asyncio.sleep(WAITS[min(falls, len(WAITS) - 1)])
             falls, again = falls + 1, True

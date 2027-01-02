@@ -73,6 +73,6 @@ export class FakeDrafts implements Drafts {
   constructor(kept: Record<string, Draft> = {}) { this.kept = new Map(Object.entries(kept)); }
   all = async () => new Map(this.kept);
   put = async (path: string, draft: Draft) => { if (!this.broken) this.kept.set(path, draft); return !this.broken; };
-  drop = async (path: string) => { this.kept.delete(path); };
+  drop = async (path: string, text: string) => { if (this.kept.get(path)?.text === text) this.kept.delete(path); };
   clear = async () => { this.kept.clear(); };
 }

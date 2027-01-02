@@ -16,6 +16,13 @@
   border-left: var(--hairline);
 }
 
+/* On a computer the title of the page stands close above; on a phone it is the line at the top itself. */
+@container app (min-width: 37.5rem) {
+  .pane {
+    padding-top: var(--space-12);
+  }
+}
+
 /* With less room both lie in one place and one of them is out of sight: the list stays where he left it. */
 @container page (max-width: 47.99rem) {
   .panes {
@@ -33,11 +40,36 @@
   }
 }
 
+/* That the PC does not answer stands above the list; what he has chosen says it only where the list is out of sight. */
+@container page (min-width: 48rem) {
+  .alone {
+    display: none;
+  }
+
+  /* The line between the columns begins where the lines beside it begin, above the title of the page; the page cuts it at its top. */
+  .panes > .pane + .pane {
+    position: relative;
+  }
+
+  .panes > .pane + .pane::before {
+    position: absolute;
+    bottom: 100%;
+    left: -1px;
+    height: 100vh;
+    border-left: var(--hairline);
+    content: '';
+  }
+
+  div:has(> [data-filled] > .panes) {
+    overflow: clip;
+  }
+}
+
 .search {
   display: flex;
   flex: none;
   max-width: 760px;
-  padding: 0 var(--space-16) var(--space-8);
+  padding: 0 var(--edge) var(--space-8);
 }
 
 .scroll {
@@ -45,11 +77,41 @@
   width: 100%;
   max-width: 760px;
   min-height: 0;
-  padding: var(--space-4) var(--space-16) var(--space-24);
+  padding: var(--space-4) var(--edge) var(--space-24);
   overflow: auto;
   overflow-wrap: anywhere;
   overscroll-behavior: contain;
   scrollbar-width: thin;
+}
+
+/* A title of a group stands the usual gap below whatever is above it, also below a button, a hint or the line with "Try now". */
+.scroll * + section {
+  margin-top: var(--between);
+}
+
+.scroll :has(+ section) {
+  padding-bottom: 0;
+}
+
+/* The folder of a session stands in one line and loses whole folders at its left (PathTail.tsx). Its width of nothing keeps it from
+   widening the column of the row's words, which is a grid. */
+.lies {
+  display: block;
+  width: 0;
+  min-width: 100%;
+}
+
+/* Only a last name that is wider than the line is cut, at its end: else the kit gives a path in a row two lines. */
+.lies > span[data-cut] {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The account and its plan have the line where there is room: beside the name of a login nothing else stands. */
+.logins button > [data-cut]:not(:first-child) {
+  max-width: 78%;
 }
 
 /* The PC does not answer: what stands here is from before. */
@@ -70,14 +132,18 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Two names in a row; one that is too long for half of it takes the whole row. */
+/*
+ * Two names in a row, both columns in line; one that is too long for half of it takes the whole row. Half of it is a pixel less than what two
+ * can have, so that a name which is only just too long finds no room beside the next one.
+ */
 .folders {
   display: flex;
   flex-wrap: wrap;
+  column-gap: var(--space-24);      /* a row reaches var(--space-12) over its place on each side: without this its ground lies on the neighbour */
 }
 
 .folders > * {
-  flex: 1 1 50%;
+  flex: 1 1 calc(50% + var(--space-12) - 1px);
   min-width: fit-content;
 }
 
@@ -125,7 +191,7 @@
 .output {
   max-height: 24rem;
   margin: 0;
-  padding: var(--space-12);
+  padding: var(--space-4) 0 var(--space-8);
   overflow: auto;
   overscroll-behavior-x: contain;
   font-family: var(--term);

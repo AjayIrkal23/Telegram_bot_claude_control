@@ -5,7 +5,8 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { brotliCompressSync, constants, gzipSync } from 'node:zlib';
 
-const TEXT = /\.(js|css|html|svg|webmanifest)$/;
+// Not the manifest: the installer puts that of its own PC there, and the door never sends a packed one.
+const TEXT = /\.(js|css|html|svg)$/;
 const LEAST = 1024;
 const dist = resolve(process.argv[2] ?? join(dirname(fileURLToPath(import.meta.url)), '../dist'));
 const sum = { files: 0, plain: 0, br: 0 };

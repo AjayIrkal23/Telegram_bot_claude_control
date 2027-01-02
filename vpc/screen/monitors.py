@@ -6,7 +6,7 @@ MAKERS = {"ACI": "ASUS", "ACR": "Acer", "AOC": "AOC", "APP": "Apple", "AUS": "AS
           "EIZ": "EIZO", "GSM": "LG", "HPN": "HP", "HWP": "HP", "IVM": "iiyama", "LEN": "Lenovo", "MSI": "MSI",
           "PHL": "Philips", "SAM": "Samsung", "SNY": "Sony", "TCL": "TCL", "VSC": "ViewSonic", "XMI": "Xiaomi"}
 SIDEWAYS = (1, 3, 5, 7)                         # turned by 90 or 270 degrees
-LISTED = re.compile(r"^\s*\d+:\s+\+(\*?)(\S+)\s+(\d+)/\d+x(\d+)/\d+\+(-?\d+)\+(-?\d+)", re.M)
+LISTED = re.compile(r"^\s*\d+:\s+\+?(\*?)(\S+)\s+(\d+)/\d+x(\d+)/\d+\+(-?\d+)\+(-?\d+)", re.M)  # no +: set by hand
 
 
 def _plain(value):

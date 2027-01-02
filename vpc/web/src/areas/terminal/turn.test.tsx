@@ -82,7 +82,7 @@ describe('the width crosses 960 px', () => {
     expect(currentPath()).toEqual(['mercy', 'terminal', 't2']);
     await turn(1180);
     await turn(820);
-    fireEvent.click(await screen.findByRole('button', { name: 'Back to the list' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Back' }));
     expect(currentPath()).toEqual(['mercy', 'terminal']);
   });
 });

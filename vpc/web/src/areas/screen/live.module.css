@@ -34,6 +34,7 @@
 }
 
 .column {
+  position: relative;
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -79,8 +80,9 @@
   pointer-events: none;
 }
 
-/* Too low for moving and for the two buttons: then it is for moving, and a tap clicks (`useSplit`). */
-.split[data-flat='true'] .area + div {
+/* Too low for moving and for the two buttons: then it is for moving, and a tap clicks (`useSplit`). Its drawn pointer may not fit either. */
+.split[data-flat='true'] .area + div,
+.split[data-flat='true'] .area svg {
   display: none;
 }
 
@@ -191,9 +193,9 @@
   min-height: var(--target);
   padding: 0 var(--space-12);
   border-radius: 0 0 var(--corner) var(--corner);
-  background: var(--bar-ground);
-  box-shadow: var(--bar-edge);
-  backdrop-filter: var(--bar-blur);
+  background: var(--over-ground);
+  box-shadow: var(--over-edge);
+  backdrop-filter: var(--over-blur);
   font-size: var(--size-note);
   font-weight: 600;
 }

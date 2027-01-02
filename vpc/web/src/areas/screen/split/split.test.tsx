@@ -33,8 +33,8 @@ test('the default: upright right below the whole picture at full width, for ever
 test('with the phone\'s keyboard the picture keeps its size, and the area is never smaller than 15 %', () => {
   expect(besideKeyboard(0.5, 600, 400)).toBeCloseTo(0.25);
   expect(besideKeyboard(0.5, 600, 320)).toBe(0.15);
-  expect(besideKeyboard(0, 600, 300)).toBe(0);
-  expect(besideKeyboard(0.5, 600, 650)).toBe(0.5);
+  expect([besideKeyboard(0, 600, 300), besideKeyboard(0, 600, 650)]).toEqual([0, 0]);
+  expect(besideKeyboard(0.5, 600, 650)).toBeCloseTo(1 - 300 / 650);          // the bars of the app are gone and no keys take their room: one of metal, or one that floats
 });
 
 beforeEach(() => {

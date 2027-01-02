@@ -7,7 +7,7 @@ import os
 from test_agent_core_world import eventually
 from test_chatfiles_world import here  # noqa: F401
 
-from vpc.agent import chatlook
+from vpc.agent import chatlook, chatsend
 from vpc.agent.areas import chatfiles as area
 from vpc.tests.test_chatfiles_api import TOKEN
 
@@ -92,7 +92,7 @@ def test_he_takes_the_yes_back_in_the_middle_of_a_file(here):
         await eventually(lambda: len(w.api.asked) == 2)
         w.taken_back()
         assert await asyncio.wait_for(sending, 5) == {"until": None, "sent": 0, "too_large": [], "failed": ["film.mp4"],
-                                                      "why": area.OVER}
+                                                      "why": chatsend.OVER}
         await asyncio.sleep(1.2)                                                                # longer than one look
         assert w.api.sent == [] and [job["state"] for job in w.app.jobs.rows()] == ["running"]
         w.yes()                                                                                 # nothing goes on by itself

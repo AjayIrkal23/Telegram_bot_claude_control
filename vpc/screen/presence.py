@@ -1,51 +1,23 @@
 """Whether somebody sits at a PC that others use too (ui-screen.md 5). Nobody is watched, only that something moved.
 
 Our own input would look the same, and so would that of a second viewer (his phone beside his computer). So every child
-writes down when it has put something in, where all of them see it."""
+writes down when it has put something in, where all of them see it (stamp.py)."""
 import ctypes as c
-import mmap
-import os
-import struct
 import time
 
 from .loop import every, readable
+from .stamp import Stamp
 
 OURS = 1.0                                      # seconds after an input of ours in which one may still come from it
 HERE = 10                                       # seconds without a movement until nobody types any more
 
 
-class Stamp:
-    """The time of the last input of all our children on this PC."""
-
-    def __init__(self, folder: str | None):
-        self._mine, self._shared = 0.0, None
-        try:
-            os.makedirs(f"{folder}/vpc", mode=0o700, exist_ok=True)
-            file = os.open(f"{folder}/vpc/screen-input", os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
-            os.ftruncate(file, 8)
-            self._shared = mmap.mmap(file, 8)
-            os.close(file)
-        except OSError:                         # then only our own input is known
-            pass
-
-    def put(self) -> None:
-        self._mine = time.monotonic()
-        if self._shared:
-            struct.pack_into("<d", self._shared, 0, self._mine)
-
-    def ago(self) -> float:
-        shared = struct.unpack_from("<d", self._shared, 0)[0] if self._shared else 0.0
-        now = time.monotonic()
-        return now - max([self._mine] + [shared] * (shared <= now))     # a time before the last restart does not count
-
-
 class People:
-    """seen() for every movement at the desk; say(message) with `presence` when it starts and stops."""
+    """seen(ago) for every movement at the desk; say(message) with `presence` when it starts and stops."""
 
     def __init__(self, desktop, stamp: Stamp, x11: bool, seen, say):
         self._desktop, self._stamp, self._seen, self._say = desktop, stamp, seen, say
-        idle = desktop.idle()                   # before our first input it is that of the people
-        self._last = time.monotonic() - idle if idle is not None else None
+        self._last: float | None = None
         self._told: bool | None = None
         self._tests: set[int] = set()
         if x11:
@@ -53,11 +25,14 @@ class People:
         else:
             every(1, self._ask)
         every(1, self._tell)
+        idle = desktop.idle()
+        if idle is not None and idle < stamp.ago() - OURS:          # else the last input was one of ours
+            self._somebody(idle)
         self._tell()
 
     def _somebody(self, ago: float = 0.0) -> None:
         self._last = time.monotonic() - ago
-        self._seen()
+        self._seen(ago)
         self._tell()
 
     def _tell(self) -> None:

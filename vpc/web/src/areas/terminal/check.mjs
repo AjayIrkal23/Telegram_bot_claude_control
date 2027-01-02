@@ -1,10 +1,10 @@
 // What only a real window shows, in the installed Chrome with the built page: fingers, wheel, keys, frames without gaps, two pictures at once, and how long a
 // key takes until it is on view. No server; everything ends with the command.   node src/areas/terminal/check.mjs   (VPC_DIST: a folder that is built already)
-import { inflateSync } from 'node:zlib';
 import { withBuild } from '../../../scripts/built.mjs';
 import { focusField, misfits } from '../../../scripts/misfits.mjs';
 import { stage } from '../../../scripts/stage.mjs';
 import { CLAUDE, go, pc, scenes } from './scenes.mjs';
+import { pixels, points } from './testing/pixels.mjs';
 
 const DESK = { width: 1280, height: 800, scale: 1 };                 // an emulated density is not told right to WebGL
 const TIGHT = [{ width: 360, height: 640, keyboard: true }, { width: 390, height: 844, keyboard: true }, { width: 360, height: 640, font: 130 }, { width: 640, height: 360 }];
@@ -14,38 +14,13 @@ const show = (name) => scenes.find((scene) => scene.name === name).set;
 
 /** Opens one terminal; `keys` gets what the page sends, as text, with the socket to answer on. */
 async function open(dist, { size = DESK, shows = '', state, keys = () => {}, id = 't00000001' }) {
-  const now = await stage({ ...show('shell'), door: 'web', size, dist });
+  const now = await stage({ ...show('shell'), door: 'web', size, dist, theme: 'dark' });        // on a light ground every point is lit
   const got = [];
   await pc(now.page, { shows, state, keys: (data, socket) => { got.push(data.toString('utf8')); keys(data.toString('utf8'), socket); } });
   await go(now.page, ['mercy', 'terminal', id]);
   await now.page.locator('.xterm-screen').waitFor();
   await now.page.waitForTimeout(500);
   return { ...now, got, typed: () => got.join('') };
-}
-
-/** The pixels of a picture as Chrome writes it: 8 bits, no interlacing. */
-function pixels(png) {
-  let [at, width, height, channels] = [8, 0, 0, 0];
-  const parts = [];
-  while (at < png.length) {
-    const [length, kind] = [png.readUInt32BE(at), png.toString('latin1', at + 4, at + 8)];
-    if (kind === 'IHDR') [width, height, channels] = [png.readUInt32BE(at + 8), png.readUInt32BE(at + 12), png[at + 17] === 6 ? 4 : 3];
-    if (kind === 'IDAT') parts.push(png.subarray(at + 8, at + 8 + length));
-    at += length + 12;
-  }
-  const raw = inflateSync(Buffer.concat(parts));
-  const line = width * channels;
-  const out = Buffer.alloc(line * height);
-  for (let y = 0; y < height; y += 1) {
-    const filter = raw[y * (line + 1)];
-    for (let x = 0; x < line; x += 1) {
-      const [a, b, c] = [x >= channels ? out[y * line + x - channels] : 0, y ? out[(y - 1) * line + x] : 0, x >= channels && y ? out[(y - 1) * line + x - channels] : 0];
-      const p = [Math.abs(b - c), Math.abs(a - c), Math.abs(a + b - 2 * c)];
-      const guess = [0, a, b, (a + b) >> 1, p[0] <= p[1] && p[0] <= p[2] ? a : p[1] <= p[2] ? b : c][filter];
-      out[y * line + x] = (raw[y * (line + 1) + 1 + x] + guess) & 255;
-    }
-  }
-  return { width, height, lit: (x, y) => { const i = y * line + x * channels; return out[i] + out[i + 1] + out[i + 2] > 120; } };
 }
 
 const BOX = ['╭' + '─'.repeat(30) + '╮', ...Array.from({ length: 8 }, () => `│${' '.repeat(30)}│`), '╰' + '─'.repeat(30) + '╯'].join('\r\n');
@@ -117,7 +92,8 @@ async function fingers(dist) {
   const two = (type, gap) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: gap ? [{ x: 200 - gap, y: 300, id: 1 }, { x: 200 + gap, y: 300, id: 2 }] : [] });
   await two('touchStart', 50); await two('touchMove', 70); await two('touchMove', 90); await two('touchEnd', 0);
   await now.page.waitForTimeout(400);
-  say(await now.page.evaluate(() => localStorage.getItem('vpc-term:font')) === '23' && !now.typed(), 'two fingers make the letters larger', await now.page.evaluate(() => localStorage.getItem('vpc-term:font')));
+  const [usual, larger] = await now.page.evaluate(() => [16 * parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--term-size')), Number(localStorage.getItem('vpc-term:font'))]);
+  say(usual > 0 && larger === Math.round(usual * 1.8) && !now.typed(), 'two fingers make the letters larger', `${usual} to ${larger}`);
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 200, y: 300 }] });
   await now.page.waitForTimeout(800);
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
@@ -155,11 +131,38 @@ async function computer(dist) {
   await now.close();
 
   now = await open(dist, { shows: CLAUDE });
-  const { width, height, lit } = pixels(await now.page.locator('.xterm-screen').screenshot());
-  let count = 0;
-  for (let y = 0; y < height; y += 4) for (let x = 0; x < width; x += 4) if (lit(x, y)) count += 1;
+  const count = points(await now.page.locator('.xterm-screen').screenshot());
   say(count > 900, 'the recorded screen of Claude Code is drawn', `${count} lit points`);
   await now.close();
+}
+
+/** After the lock nothing is left below the cover, also when it came while the page was still drawing. And Enter opens a new terminal: a browser decides that. */
+async function sheets(dist) {
+  const lines = Array.from({ length: 3000 }, (_, i) => `TOKEN-${i} ${'x'.repeat(90)}`).join('\r\n');
+  const now = await open(dist, { shows: lines, keys: (_, socket) => socket.send(Buffer.from(lines)) });
+  const { page, pcs } = now;
+  const picture = () => page.locator('.xterm-screen').screenshot();
+  const before = points(await picture());
+  await page.locator('.xterm-screen').click();
+  await page.keyboard.press('Enter');
+  pcs.mercy.send({ t: 'locked', reason: 'idle' });
+  await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
+  await page.getByRole('dialog').waitFor({ state: 'detached' });
+  await page.evaluate(() => { document.querySelector('[role=application]').parentElement.parentElement.querySelectorAll(':scope > :not(:has([role=application]))').forEach((over) => { over.hidden = true; over.style.display = 'none'; }); });
+  const after = points(await picture());
+  say(before > 900 && after < 60, 'the lock leaves nothing of the picture', `${before} lit points before, ${after} after`);
+  await now.close();
+
+  const list = await stage({ ...show('shell'), door: 'web', size: DESK, dist });
+  await go(list.page, ['mercy', 'terminal']);
+  for (const name of [/^build/, /^tests/]) await list.page.getByRole('tab', { name }).click();      // the first of them stays in the page, hidden and in front of the second
+  say(await list.page.locator('[role=application]:visible').evaluate((one) => one.getBoundingClientRect().bottom <= innerHeight), 'a tab further right shows its terminal');
+  await list.page.getByRole('button', { name: 'New terminal' }).first().click();
+  await list.page.getByLabel('Folder').fill('/etc');
+  await list.page.getByLabel('Folder').press('Enter');
+  await list.page.waitForTimeout(500);
+  say(list.pcs.mercy.ran.some(({ act, args }) => act === 'term.new' && args.folder === '/etc'), 'Enter opens a new terminal in the folder that he wrote');
+  await list.close();
 }
 
 /** From the key to the picture in the page itself; the PC here answers at once. */
@@ -199,9 +202,10 @@ async function tight(dist) {
       try {
         await scene.do(now);
         if (font) await now.page.evaluate((percent) => { document.documentElement.style.fontSize = `${percent}%`; }, font);
-        if (keyboard) { if (await now.page.evaluate(focusField)) await now.page.setViewportSize({ width, height: height - 300 }); }
-        await now.page.waitForTimeout(Math.max(350, scene.wait ?? 0));
-        const found = await now.page.evaluate(misfits, Boolean(keyboard));
+        const types = Boolean(keyboard) && await now.page.evaluate(focusField);           // without a field no keyboard opens
+        if (types) await now.page.setViewportSize({ width, height: height - 300 });
+        await now.page.waitForTimeout(Math.max(1000, scene.wait ?? 0));                   // a sheet is measured where it stays, not on its way up
+        const found = await now.page.evaluate(misfits, types);
         looks += 1;
         if (found.length) say(false, `${scene.name} ${width}x${height}${font ? ` font ${font} %` : ''}${keyboard ? ' keyboard' : ''}`, found.join('; ').slice(0, 400));
       } catch (error) { say(false, `${scene.name} ${width}x${height}`, String(error).split('\n')[0]); }
@@ -233,7 +237,7 @@ async function turned(dist) {
   await now.close();
 }
 
-const PARTS = { frames, fingers, computer, quick, turned, tight };
+const PARTS = { frames, fingers, computer, sheets, quick, turned, tight };
 const wanted = process.argv.slice(2);
 await withBuild(['terminal'], async (dist) => {
   for (const [name, part] of Object.entries(PARTS)) {

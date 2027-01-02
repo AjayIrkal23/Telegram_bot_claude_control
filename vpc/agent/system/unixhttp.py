@@ -15,5 +15,7 @@ def get_json(path: str, url: str, timeout: float = 10):
         if answer.status != 200:
             raise OSError(f"the answer was {answer.status}")
         return json.load(answer)
+    except http.client.HTTPException as error:          # no web server there, or it broke off
+        raise OSError(f"the answer was broken ({type(error).__name__})") from None
     finally:
         conn.close()

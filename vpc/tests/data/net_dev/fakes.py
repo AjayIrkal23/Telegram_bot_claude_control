@@ -66,6 +66,38 @@ class FakeCtx:
         return [argv for argv in self.ran if argv[:len(beginning)] == list(beginning)]
 
 
+class Desktop(FakeCtx):
+    """A desktop whose gsettings keeps what it is given; with `deaf` it keeps nothing and, like the real one, says
+    nothing about it."""
+
+    def __init__(self, deaf=False, **more):
+        super().__init__(**more)
+        self.deaf, self.held = deaf, {("org.gnome.system.proxy", "mode"): "'none'"}
+
+    async def run(self, argv, stdin=None, timeout=20, env=None):
+        await asyncio.sleep(0)
+        if argv[:2] == ["gsettings", "set"]:
+            self.ran.append(list(argv))
+            if not self.deaf:
+                self.held[argv[2], argv[3]] = argv[4]
+            return 0, "", ""
+        assert argv == ["gsettings", "list-recursively", "org.gnome.system.proxy"], argv
+        return 0, "".join(f"{schema} {key} {value}\n" for (schema, key), value in self.held.items()), ""
+
+
+def net_folder(root, hardware: dict, virtual=()):
+    """/sys/class/net of a PC: a hardware port has a `device` folder. hardware: {name: what its `speed` says}."""
+    for name, speed in hardware.items():
+        folder = root / name
+        (folder / "device").mkdir(parents=True)
+        (folder / "statistics").mkdir()
+        (folder / "statistics" / "rx_bytes").write_text("1000\n")
+        (folder / "statistics" / "tx_bytes").write_text("500\n")
+        (folder / "speed").write_text(speed)
+    for name in virtual:
+        (root / name).mkdir()
+
+
 class SpeedServer:
     """`__down`, `__up` and the trace of Cloudflare, small. `refuse`: 403 for every download; `busy`: that many 429."""
 
@@ -73,7 +105,12 @@ class SpeedServer:
         self.asked, self.sent_to_us, self.refuse, self.busy, self.agents = [], [], False, 0, set()
         self.first_takes, self.connections = 0.0, set()      # the set-up of a connection, as TLS costs on a real line
         self.retry_after, self.lost = "0.05", ()             # `lost`: the numbers of the delay probes never answered
-        self.probed = 0
+        self.probed, self.downloads = 0, 0
+        self.drop = ()                                       # the numbers of the downloads cut off half way
+        self.piece, self.down_pause = 65536, 0.0             # a slow line: small pieces with a rest between them
+        self.up_pause, self.up_dead = 0.0, False             # slow to take an upload, or never taking one
+        self.up_limited = False                              # 429 for uploads, and the line cut before a body is read
+        self.closing = asyncio.Event()
 
     async def __aenter__(self):
         app = web.Application()
@@ -88,6 +125,7 @@ class SpeedServer:
         return self
 
     async def __aexit__(self, *error):
+        self.closing.set()
         await self.runner.cleanup()
 
     async def _down(self, request):
@@ -111,17 +149,31 @@ class SpeedServer:
         answer = web.StreamResponse(headers=headers)
         answer.content_length = size
         await answer.prepare(request)
-        piece = bytes(65536)
-        while size:
+        self.downloads += bool(size)
+        cut = size // 2 if size and self.downloads in self.drop else -1
+        piece = bytes(self.piece)
+        while size and not self.closing.is_set():
             part = piece[:min(size, len(piece))]
             await answer.write(part)
             size -= len(part)
+            if size <= cut:
+                request.transport.close()
+                break
+            await asyncio.sleep(self.down_pause)
         return answer
 
     async def _up(self, request):
+        if self.up_dead:
+            await self.closing.wait()
+        if self.up_limited:
+            if request.content_length:
+                request.transport.abort()
+            return web.Response(status=429, headers={"Retry-After": self.retry_after})
         got = 0
-        async for piece in request.content.iter_any():
+        async for piece in request.content.iter_chunked(65536):
             got += len(piece)
+            if not self.closing.is_set():
+                await asyncio.sleep(self.up_pause)
         self.sent_to_us.append((got, int(request.headers["Content-Length"])))
         return web.Response(text="ok")
 

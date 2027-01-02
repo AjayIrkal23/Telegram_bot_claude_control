@@ -1,11 +1,14 @@
 import { ticketSocket } from '../../core/index.ts';
 import { createEmulator } from './emulator/emulator.ts';
-import { withHeld, type Held } from './input/typing.ts';
+import { clean, withHeld, type Held } from './input/typing.ts';
 import { Line } from './line/line.ts';
 import type { Emulator, EmulatorEvents, LineState } from './types/term.ts';
 
 const FIT_MS = 150;                     // a window that is being dragged, a keyboard that comes up: one size at the end
+/** What xterm.js says by itself: focus (tmux asks for it), answers to a program, the mouse. The PC has the same list (`agent/sockets.py`), but for the mouse. */
+const BY_ITSELF = /^(?:\x1b(?:\[(?:[?>]?[\d;]*(?:[cnRtIO]|\$y)|\?\d+u|<[\d;]+[Mm])|[\]P][^\x07\x1b]+(?:\x07|\x1b\\)))+$/;
 const encoder = new TextEncoder();
+const decoder = new TextDecoder();
 
 export type Latch = false | 'once' | 'locked';
 export type StageState = { line: LineState; ctrl: Latch; alt: Latch };
@@ -32,6 +35,7 @@ export class Stage {
   #hidden = false;
   #wanted = false;
   #over = false;
+  #taken = false;                       // whether the PC got what was sent last
 
   constructor(need: StageNeed) {
     this.#need = need;
@@ -82,18 +86,35 @@ export class Stage {
   again(): void { this.#line.again(); }
   seen(): void { this.#line.seen(); }
 
-  #send(data: Uint8Array): void { if (!this.#line.send(data)) this.#need.on.lost(); }
+  #send(data: Uint8Array): void {
+    this.#taken = this.#line.send(data);
+    if (!this.#taken && !BY_ITSELF.test(decoder.decode(data))) this.#need.on.lost();
+  }
 
-  // what goes in
+  // what goes in. The answer is whether it went: what did not go must not leave his field.
 
   /** Bytes as they are. */
-  put(text: string): void { if (text) this.#send(encoder.encode(text)); }
+  put(text: string): boolean {
+    if (!text) return true;
+    this.#send(encoder.encode(text));
+    return this.#taken;
+  }
   /** What he typed on a phone's keyboard, with the held keys of the row. */
   type(text: string): void { if (text) this.put(withHeld(text, this.takeHeld())); }
+  #paste(text: string): boolean {
+    this.#taken = false;
+    this.#emulator?.paste(text);
+    return this.#taken;
+  }
+  /** What he wrote, without Enter. It may have been copied from a page that hides keys in it (security.md 4, rule 8). Of several lines a shell would run each. */
+  words(text: string): boolean {
+    const safe = clean(text);
+    return safe.includes('\n') ? this.#paste(safe) : this.put(safe);
+  }
   /** A line of the field: as a paste, so that a program that knows pastes gets it in one piece, and then Enter. */
-  line(text: string): void {
-    if (text) this.#emulator?.paste(text);
-    this.put('\r');
+  line(text: string): boolean {
+    const safe = clean(text);
+    return (!safe || this.#paste(safe)) && this.put('\r');
   }
   get arrows(): boolean { return this.#emulator?.arrows ?? false; }
 
@@ -127,6 +148,11 @@ export class Stage {
   focus(): void {
     this.#wanted = !this.#emulator;          // it may still be on its way
     this.#emulator?.focus();
+  }
+  /** The unlock is over: what was printed is not seen or copied before the next one. tmux draws it anew then. */
+  wipe(): void {
+    this.#emulator?.reset();
+    this.#line.forget();
   }
   selection(): string { return this.#emulator?.selection() ?? ''; }
   screen(): string { return this.#emulator?.screen() ?? ''; }

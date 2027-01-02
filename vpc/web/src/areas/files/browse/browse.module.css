@@ -1,9 +1,11 @@
 /* What every view of a folder shares; its line is in head.module.css, its rows are in list.module.css */
+/* A phone on its side with the bars of the work running has hardly any room: then the whole of it scrolls, and the list keeps some rows */
 .folder {
   position: relative;
   display: flex;
   flex-direction: column;
   height: 100%;
+  overflow: auto;
 }
 
 .folder[data-over]::after {
@@ -19,12 +21,17 @@
 .body {
   position: relative;
   flex: 1;
-  min-height: 0;
+  min-height: 8rem;
 }
 
 .body[data-plain] {
   padding: 0 var(--edge);
   overflow: auto;
+}
+
+/* What was read before the PC stopped answering */
+.body[data-away] {
+  color: var(--hint);
 }
 
 .strip {
@@ -43,6 +50,10 @@
   overflow-wrap: anywhere;
 }
 
+.strip button {
+  flex: none;
+}
+
 .bar {
   display: flex;
   flex: none;
@@ -54,6 +65,31 @@
 
 .bar > button {
   flex: 1 1 auto;
+}
+
+/* On a phone as wide as the thumb reaches, not as wide as the window of a computer */
+@container app (min-width: 37.5rem) {
+  .bar > button {
+    flex: none;
+    min-width: 10.5rem;
+  }
+}
+
+/* The ways out of a folder that does not open: on a phone one over the other and as wide as each other */
+.ways {
+  display: grid;
+  gap: var(--space-8);
+  justify-content: center;
+}
+
+.ways > button {
+  min-width: 10.5rem;
+}
+
+@container app (min-width: 37.5rem) {
+  .ways {
+    grid-auto-flow: column;
+  }
 }
 
 .finder {
@@ -72,6 +108,17 @@
 .query {
   display: flex;
   gap: var(--space-4);
+}
+
+.acts {
+  display: flex;
+  flex: none;
+}
+
+/* As wide in every row, or the bars beside it would have different lengths and say something wrong */
+.amount {
+  display: inline-block;
+  min-width: 3.25rem;
 }
 
 .share {

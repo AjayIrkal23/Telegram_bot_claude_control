@@ -94,6 +94,7 @@ test('"Take the PC\'s" is his own step, so Undo brings his text back, and that o
   await tells();
   takeTheirs(desk, file);
   expect([text(file), file.dirty]).toEqual(['by Claude\n', false]);
+  expect(litLines(file.state)).toBe(0);                            // he has chosen it: no line stays tinted as if somebody else had written
   expect(undone(file)).toBe(true);
   expect([text(file), file.dirty]).toEqual(['mine\none\ntwo\nthree\n', true]);
   expect(await save(desk, file)).toBe(true);

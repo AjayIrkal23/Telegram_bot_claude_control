@@ -2,12 +2,14 @@
 it. Programs are looked into only in the group of a new socket, those that held one before first, and each socket once.
 A program of another user cannot be looked into; its socket keeps the name of its group."""
 import os
+import re
 import time
 from pathlib import Path
 
 CGROUP = "/sys/fs/cgroup"
 PROC = "/proc"
 WALK_WAIT = 10.0
+NUMBERED = re.compile(r"\d+(\.\d+)+")
 
 
 class Groups:
@@ -35,6 +37,19 @@ def _text(path: str) -> str:
         return ""
 
 
+def _program(pid: str) -> str:
+    """What the program calls itself; one installed as <product>/versions/<number> (Claude Code) goes by its product."""
+    name = _text(f"{PROC}/{pid}/comm").strip()
+    if NUMBERED.fullmatch(name):
+        try:
+            parts = os.readlink(f"{PROC}/{pid}/exe").split("/")
+        except OSError:
+            return name
+        if len(parts) > 2 and parts[-2] == "versions":
+            return parts[-3]
+    return name
+
+
 class Owners:
     def __init__(self):
         self.names: dict[int, str] = {}                 # inode of a socket -> program, "" when it cannot be told
@@ -48,9 +63,12 @@ class Owners:
             try:
                 with os.scandir(f"{PROC}/{pid}/fd") as handles:
                     for handle in handles:
-                        target = os.readlink(handle.path)
+                        try:
+                            target = os.readlink(handle.path)
+                        except OSError:
+                            continue                        # closed meanwhile; the others are still to be seen
                         if target.startswith("socket:[") and (inode := int(target[8:-1])) in wanted:
-                            self.names[inode] = _text(f"{PROC}/{pid}/comm").strip()
+                            self.names[inode] = _program(pid)
                             self.holders.add(pid)
                             wanted.discard(inode)
             except (OSError, ValueError):

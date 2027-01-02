@@ -51,18 +51,8 @@ async def test_only_for_today_ends_with_the_session(lab):
             device = it.browser("device", name=f"guest {ending}")
             if ending != "never came":
                 await guest.phone.auth(nonce=guest.nonce)
-                await refused(
-                    it.op(
-                        "passkey_register",
-                        sid=guest.phone.sid,
-                        cred_id="A" * 22,
-                        spki="AA",
-                        alg=-7,
-                        client_data="AA",
-                        auth_data="AA",
-                    ),
-                    "refused",
-                )
+                passkey = {"cred_id": "A" * 22, "spki": "AA", "alg": -7, "client_data": "AA", "auth_data": "AA"}
+                await refused(guest.phone.act("passkey_register", passkey), "refused")
             if ending == "end":
                 await it.op("end", sid=guest.phone.sid)
             elif ending == "restart":

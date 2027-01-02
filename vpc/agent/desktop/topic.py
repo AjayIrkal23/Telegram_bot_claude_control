@@ -14,6 +14,7 @@ from .row import Row, key
 
 log = logging.getLogger("vpc.agent")
 AGAIN = 300                             # seconds: the slow look below the signals, for what nobody says
+SOON = 10                               # seconds: the look after a reading that failed, then twice as long each time
 SETTLE, MOST = 0.3, 2                   # a burst is one message: read when it has been quiet, at the latest after MOST
 NIGHT, DND = key("co:night-light-enabled"), key("nt:show-banners")
 PROGRAMS = key("nt:application-children")       # a program that sent its first notification gets rows of its own
@@ -22,7 +23,8 @@ PANELS = {row.panel for row in ROWS} | set(FOR_PANEL)
 FED = {"monitors": ("screens",), "extensions": ("extension",), "night": ("night_pause",), "power": ("power_mode",),
        "units": ("suspend", "sharing", "ssh", "ntp"), "accounts": ("formats", "language", "autologin"),
        "online": ("accounts",), "host": ("hostname",), "timedate": ("ntp", "time", "timezone"),
-       "network": ("connectivity",), "report": ("report",), "colour": ("carried",), "files": ("default_app",)}
+       "network": ("connectivity",), "report": ("report",), "colour": ("carried",), "files": ("default_app",),
+       "forward": ("forward",)}         # said by notify.py
 
 
 async def _keys(ctx, env: dict, row: Row) -> set:
@@ -129,7 +131,7 @@ async def watch(ctx, args: dict, emit) -> None:
         await page.begin()
         told = page.out()
         await emit(told)
-        look = time.monotonic() + AGAIN
+        look, pause = time.monotonic() + AGAIN, SOON
         while True:
             if await follow.within(page.viewer.wake, max(look - time.monotonic(), 0)):
                 await _settle(page.viewer)
@@ -138,9 +140,11 @@ async def watch(ctx, args: dict, emit) -> None:
                 everything, look = True, time.monotonic() + AGAIN
             try:
                 await page.update(changed, sources, everything)
-            except Exception:                   # the next signal or the slow look reads it again
+            except Exception:                   # what moved is taken already, so all of it is read again soon
                 log.warning("what changed cannot be read just now", exc_info=True)
+                look, pause = min(look, time.monotonic() + pause), min(pause * 2, AGAIN)
                 continue
+            pause = SOON
             out = page.out()
             if out != told:
                 told = out

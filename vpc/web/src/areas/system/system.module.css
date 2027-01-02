@@ -16,11 +16,19 @@
   min-width: 0;
 }
 
+/* A fieldset only so that one word switches all of them off. */
+.keys {
+  min-width: 0;
+  margin: 0;
+  border: 0;
+  padding: 0;
+}
+
 .buttons {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-8);
-  padding: var(--space-12) var(--space-16);
+  padding: var(--space-12) 0;
 }
 
 .buttons > * {
@@ -32,13 +40,7 @@
 }
 
 .pad {
-  padding: 0 var(--space-16) var(--space-10);
-}
-
-.note {
-  padding: var(--space-8) var(--space-16) 0;
-  color: var(--hint);
-  font-size: var(--size-note);
+  padding-bottom: var(--space-10);
 }
 
 /* While he types on a low screen (a keyboard, a phone on its side), the second row of filters makes room for the list. */
@@ -53,8 +55,20 @@
   overflow-wrap: anywhere;
 }
 
+/* What narrows the lines on view: in words, because the button for it shows only that something does. */
+.only {
+  color: var(--hint);
+  font-size: var(--size-note);
+  overflow-wrap: anywhere;
+}
+
+.whole {
+  display: inline-block;
+  max-width: 100%;
+}
+
 .command {
-  padding: var(--space-8) var(--space-16);
+  padding: var(--space-8) 0;
   overflow-wrap: anywhere;
   color: var(--hint);
   font-family: var(--mono);
@@ -75,8 +89,10 @@
   min-height: var(--row);
 }
 
+/* A list and what stands in its place have the edges and the width of the column above it (`Screen`), also in a wide window. */
 .listBox > :not([role='list']) {
   flex: none;
+  max-width: 45rem;
 }
 
 /* A wrapper that only holds a reference: the list inside lays out as if it stood there itself. */
@@ -85,15 +101,42 @@
 }
 
 .listBox[data-stale],
-.scroll[data-stale] {
+.scroll[data-stale],
+.stale[data-stale] {
   color: var(--hint);
+}
+
+.trouble {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-8);
+  padding-block: var(--space-8);
+  color: var(--warn);
+  overflow-wrap: anywhere;
+}
+
+/* The name of the first group does not stand right under the button of the notice. */
+.trouble + .stale {
+  margin-top: var(--space-12);
+}
+
+/* The other places that show them have the padding of their page. */
+.listBox > .trouble,
+.listBox > [role='status'] {
+  padding-inline: var(--edge);
 }
 
 .scroll {
   height: 100%;
   overflow: auto;
   overscroll-behavior: contain;
-  padding: var(--space-4) var(--space-16) var(--space-24);
+  padding: var(--space-4) var(--edge) var(--space-24);
+}
+
+.scroll > * {
+  max-width: calc(45rem - 2 * var(--edge));
 }
 
 .item {
@@ -101,9 +144,9 @@
   align-items: center;
   gap: var(--space-12);
   width: 100%;
+  max-width: 45rem;
   height: 100%;
-  padding: 0 var(--space-16);
-  border-bottom: var(--hairline);
+  padding: 0 var(--edge);
   text-align: left;
 }
 
@@ -111,8 +154,7 @@
   background: var(--soft);
 }
 
-.item:focus-visible,
-.log:focus-visible {
+.item:focus-visible {
   outline-offset: -2px;
 }
 
@@ -129,10 +171,16 @@
   white-space: nowrap;
 }
 
+/* A long name is cut in its middle and is a box of its own: the sign before it has to stand in the same line. */
+.name:has(> svg) {
+  display: flex;
+  align-items: center;
+}
+
 .name svg {
+  flex: none;
   margin-right: var(--space-4);
   color: var(--line, var(--text));
-  vertical-align: -2px;
 }
 
 .sub,
@@ -153,8 +201,9 @@
   white-space: nowrap;
 }
 
+.failed,
 .figures[data-failed] b {
-  color: var(--danger);
+  color: var(--warn);
 }
 
 .dot {
@@ -167,47 +216,11 @@
 }
 
 .figures[data-failed] .dot {
-  border-color: var(--danger);
+  border-color: var(--warn);
 }
 
 .dot[data-on] {
   background: var(--line, var(--text));
-}
-
-.log {
-  display: block;
-  width: 100%;
-  height: 100%;
-  padding: var(--space-4) var(--space-12);
-  border-bottom: var(--hairline);
-  font-family: var(--mono);
-  font-size: var(--size-note);
-  line-height: 1.35;
-  text-align: left;
-}
-
-.log > span {
-  display: -webkit-box;
-  overflow: hidden;
-  overflow-wrap: anywhere;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-}
-
-.log[data-bad] {
-  color: var(--danger);
-}
-
-.meta {
-  color: var(--hint);
-}
-
-.skipped {
-  display: grid;
-  place-items: center;
-  height: 100%;
-  color: var(--hint);
-  font-size: var(--size-note);
 }
 
 .part {
@@ -219,27 +232,6 @@
   font-size: var(--size-label);
 }
 
-.part[data-danger] h3 {
-  color: var(--danger);
-}
-
-.form {
-  display: grid;
-  gap: var(--space-12);
-  padding: var(--space-8) 0;
-}
-
-.form label {
-  display: grid;
-  gap: var(--space-4);
-}
-
-.form input {
-  min-height: var(--target);
-  padding: 0 var(--space-12);
-  border: var(--field-border);
-  border-radius: var(--corner);
-  background: var(--field-ground);
-  color: var(--text);
-  font-size: var(--size-row);
+.part[data-removed] h3 {
+  color: var(--warn);
 }

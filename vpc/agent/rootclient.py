@@ -19,10 +19,24 @@ def _result(answer: dict):
 
 
 def _dump(message: dict) -> bytes:
-    line = json.dumps(message, separators=(",", ":")).encode() + b"\n"
+    # as UTF-8, not as escapes: a long text in another script would be three times its size and no longer fit
+    line = json.dumps(message, separators=(",", ":"), ensure_ascii=False).encode("utf-8", "surrogatepass") + b"\n"
     if len(line) > LINE:
         raise VpcError("bad_args", "That is too much for one message.")
     return line
+
+
+async def within(seconds: float, answer: asyncio.Future, words: str = SILENT):
+    """The answer that `send` gave. Not wait_for: up to Python 3.11 that hands it on one turn of the loop later, and
+    _read gives one turn only."""
+    def late() -> None:
+        if not answer.done():
+            answer.set_exception(VpcError("timeout", words))
+    timer = asyncio.get_running_loop().call_later(seconds, late)
+    try:
+        return await answer
+    finally:
+        timer.cancel()
 
 
 class RootClient:
@@ -94,6 +108,9 @@ class RootClient:
                 except VpcError as error:
                     future.set_exception(error)
                     future.exception()
+                # Who waited goes on before the next line is read. Otherwise a lock that came in the same piece would be
+                # over before the login or the unlock before it has begun, and nothing would lock that session again.
+                await asyncio.sleep(0)
 
     def send(self, op: str, **fields) -> asyncio.Future:
         """Written before it returns, so that signed actions reach vpc-root in the order in which they came."""
@@ -112,10 +129,7 @@ class RootClient:
             data, _, writer = await self.open(op, timeout=timeout, **fields)
             writer.close()
             return data
-        try:
-            return await asyncio.wait_for(self.send(op, **fields), timeout)
-        except asyncio.TimeoutError:
-            raise VpcError("timeout", SILENT) from None
+        return await within(timeout, self.send(op, **fields))
 
     async def open(self, op: str, timeout: float = 30, **fields):
         """A connection of its own for `op` -> (its answer, reader, writer): what follows the answer is the caller's."""

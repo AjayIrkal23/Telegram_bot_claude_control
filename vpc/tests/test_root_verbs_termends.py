@@ -5,7 +5,7 @@ import asyncio
 import pytest
 
 from vpc.root.verbs import terminals, termview
-from vpc.tests.data.root_verbs.terminals import SIZE, View, attached, new, shows, text, types, world  # noqa: F401
+from vpc.tests.data.root_verbs.terminals import SIZE, View, attached, ended, new, shows, text, types, world  # noqa: F401
 from vpc.tests.fixtures.rootlab import browser, lab, refused, scenario, telegram  # noqa: F401
 from vpc.tests.fixtures.rootparts import Wire
 
@@ -39,6 +39,75 @@ async def test_not_while_somebody_looks(world, tmp_path):
         it.pass_time(1900)
         await termview.sweep(it.core)
         assert len(await it.op("read", what="terms")) == 1
+
+
+@scenario
+async def test_how_a_terminal_ended_is_known_at_once(world, tmp_path):
+    """tmux 3.2a can lose the signal that a program has ended, and says how only once another child of it ends."""
+    async with world() as it:
+        for _ in range(8):
+            term = await new(it, tmp_path)
+            await types(it, term, "exit 3")
+            assert (await ended(it, term))["status"] == 3
+            await it.verb("term.root.close", {"id": term, "everything": False})
+
+
+@scenario
+async def test_idle_is_not_measured_by_the_time_of_day(world, tmp_path, monkeypatch):
+    async with world() as it:
+        await shows(it, await new(it, tmp_path), "$")
+        await termview.sweep(it.core)
+        wall = it.core.clock.wall
+        monkeypatch.setattr(it.core.clock, "wall", lambda: wall() + 86400)
+        await termview.sweep(it.core)
+        assert len(await it.op("read", what="terms")) == 1  # a clock set a day ahead ends nothing
+        monkeypatch.setattr(it.core.clock, "wall", lambda: wall() - 86400)
+        it.pass_time(1900)
+        await termview.sweep(it.core)
+        assert await it.op("read", what="terms") == []  # and one set back keeps no root shell for a day
+
+
+@scenario
+async def test_one_that_does_not_end_keeps_no_other_open(world, tmp_path):
+    async with world() as it:
+        for _ in range(2):
+            await shows(it, await new(it, tmp_path), "$")
+        first = (await it.op("read", what="terms"))[0]["id"]
+        it.answer([{"argv": ["systemctl", "stop", f"vpcterm-{first}.scope"], "rc": 1, "err": "Failed.\n"}])
+        it.pass_time(1900)
+        await termview.sweep(it.core)
+        assert await it.op("read", what="terms") == []
+
+
+@scenario
+async def test_a_scope_that_would_not_stop_is_tried_again(world, tmp_path, monkeypatch):
+    monkeypatch.setattr(termview, "SWEEP", 0.05)
+    async with world() as it:
+        await new(it, tmp_path)
+        lost = "vpcterm-t0123abcd.scope"
+        it.answer([{"argv": ["systemctl", "list-units"], "out": f"{lost} loaded active running x\n"}])
+        await it.settle(lambda: it.argvs().count(["systemctl", "stop", lost]) >= 2)
+
+
+@scenario
+async def test_a_close_that_is_cut_off_still_stops_the_scope(world, tmp_path, monkeypatch):
+    """The lock or a lost line cancels the verb. What was started in the terminal must not live on unseen."""
+    async with world() as it:
+        term = await new(it, tmp_path)
+        begun, done = [], []
+
+        async def slow(argv, *more, **given):
+            begun.append(argv)
+            await asyncio.sleep(0.3)
+            done.append(argv)
+            return 0, "", ""
+
+        monkeypatch.setattr(it.core, "run", slow)
+        closing = asyncio.ensure_future(it.verb("term.root.close", {"id": term, "everything": True}))
+        await it.settle(lambda: begun)
+        closing.cancel()
+        await asyncio.wait({closing})
+        await it.settle(lambda: done == [["systemctl", "stop", f"vpcterm-{term}.scope"]])
 
 
 @scenario
@@ -115,7 +184,8 @@ async def test_what_does_not_end_is_told(world, tmp_path):
 
 
 def test_the_scope_of_a_terminal():
-    line = ["/usr/bin/systemd-run", "--scope", "--collect", "--quiet", "--unit=vpcterm-t1"]
+    # TimeoutStopSec: else closing waits 90 s for a program that ignores being asked, as long as the app waits
+    line = ["/usr/bin/systemd-run", "--scope", "--collect", "--quiet", "--unit=vpcterm-t1", "-p", "TimeoutStopSec=10"]
     assert terminals.scope("vpcterm-t1.scope", 249) == [*line, "--"]
     assert terminals.scope("vpcterm-t1.scope", 259) == [*line, "-p", "OOMPolicy=continue", "--"]
     assert terminals.LOGIN[:3] == ["/usr/bin/env", "-i", "HOME=/root"] and terminals.LOGIN[-2:] == ["/bin/bash", "-l"]

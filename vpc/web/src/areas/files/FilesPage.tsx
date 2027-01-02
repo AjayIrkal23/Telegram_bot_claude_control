@@ -1,12 +1,15 @@
 import { useState } from 'react';
-import { ErrorState, Loading, Screen, usePc } from '../../core/index.ts';
+import { ErrorState, Screen, usePc, useSize, useTopic, VpcError } from '../../core/index.ts';
+import { Unread } from '../overview/Unread.tsx';
 import { RootSheet } from './actions/RootSheet.tsx';
 import browse from './browse/browse.module.css';
 import { Panes } from './browse/Panes.tsx';
 import { Places } from './browse/Places.tsx';
 import { usePlaces } from './hooks/usePlaces.ts';
+import { useShut } from './hooks/useShut.ts';
 import { refOf } from './lib/refs.ts';
 import { Drives } from './places/Drives.tsx';
+import { PlaceHead, TrashActions } from './places/PlaceHead.tsx';
 import { Trash } from './places/Trash.tsx';
 import { ChatPage } from './transfers/ChatPage.tsx';
 import { NamesSheet } from './transfers/Names.tsx';
@@ -32,11 +35,17 @@ function Browse({ rest: [what, path, bytes] }: { rest: string[] }) {
   const pc = usePc();
   const { places, home, error, retry } = usePlaces();
   const [root, setRoot] = useState<Ref | null>(null);
+  const shut = useShut();
+  useTopic('transfers', undefined, { pause: !shut });       // it needs the unlock, so the core asks for it by itself
+  const phone = useSize() === 'phone';
   if ((what === 'at' || what === 'root') && path) return <Screen fill><Panes at={refOf(path, bytes)} root={what === 'root'} /></Screen>;
   if (what === 'trash' || what === 'drives') {
+    const name = places?.find(({ id }) => id === what)?.name ?? (what === 'trash' ? 'Trash' : 'Drives');
+    const titled = phone && what === 'trash';               // else the top line of a phone would say "Files"
     return (
-      <Screen fill>
+      <Screen fill title={titled ? name : undefined} actions={titled && <TrashActions />}>
         <div className={browse.folder}>
+          <PlaceHead name={name} />
           {places && <Places places={places} here={what} onRoot={setRoot} />}
           {what === 'trash' ? <Trash key={pc.name} home={home} /> : <Drives />}
         </div>
@@ -44,6 +53,6 @@ function Browse({ rest: [what, path, bytes] }: { rest: string[] }) {
       </Screen>
     );
   }
-  if (!home) return <Screen>{error ? <ErrorState error={error} onRetry={retry} /> : <Loading onRetry={retry} />}</Screen>;
+  if (!home) return <Screen wide>{shut ? <ErrorState error={new VpcError('locked', '')} /> : <Unread error={error} again={retry} />}</Screen>;
   return <Screen fill><Panes at={{ path: home }} root={false} /></Screen>;
 }

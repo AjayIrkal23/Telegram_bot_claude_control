@@ -3,10 +3,18 @@ import json
 import os
 import socket
 import threading
+from pathlib import Path
 
 import pytest
 
-from vpc.common import protect
+from vpc.common import pcs, protect
+
+
+@pytest.fixture(autouse=True)
+def the_list_of_the_tests(monkeypatch):
+    """The two PCs of the tests, whatever the settings say of the PC that the tests run on."""
+    monkeypatch.setattr(pcs, "_given", {"pcs": str(Path(__file__).resolve().parents[1] / "pcs.json")})
+
 
 CVAT, MINE, PSQL = "c" * 64, "d" * 64, "e" * 64
 BOXES = {CVAT: ("cvat_server", "cvat"), MINE: ("web", "mine"), PSQL: ("dva_onair_psql", "")}
@@ -81,6 +89,13 @@ def test_pid_1_the_user_manager_and_the_session_bus(proc):
         assert verdict(proc, pid, "mercy") == "refuse", pid
 
 
+def test_pid_1_and_the_user_manager_count_by_themselves_too(tmp_path):
+    spawn(tmp_path, 1, 0, ["/sbin/init"], "/init.scope")                # nothing protected runs below it here
+    assert "Turn off Docketrun Assist" in protect.check_pid(1, "mercy", proc=str(tmp_path))[1]
+    spawn(tmp_path, 100, 1, ["/usr/lib/systemd/systemd", "--user"], f"{USER}/init.scope")
+    assert verdict(str(tmp_path), 100, "mercy") == "refuse"
+
+
 def test_a_program_in_a_sub_group_that_is_no_unit_is_an_ordinary_one(proc):
     assert verdict(proc, 502, "mercy") is None and verdict(proc, 502, "girni") is None
 
@@ -153,8 +168,13 @@ def test_docker_names_reads_the_socket(tmp_path):
         conn.close()
 
     threading.Thread(target=serve, daemon=True).start()
-    assert protect.docker_names(path) == {CVAT: ("cvat_server", "cvat"), MINE: ("web", "")}
+    running = tmp_path / "docker.pid"
+    with pytest.raises(OSError):                # systemd listens there while Docker is off, and a look would start it
+        protect.docker_names(path, str(running))
+    assert seen == []
+    running.write_text("1")
+    assert protect.docker_names(path, str(running)) == {CVAT: ("cvat_server", "cvat"), MINE: ("web", "")}
     assert seen[0].startswith(b"GET /containers/json HTTP/1.1")
     server.close()
     with pytest.raises(OSError):
-        protect.docker_names(str(tmp_path / "none.sock"))
+        protect.docker_names(str(tmp_path / "none.sock"), str(running))

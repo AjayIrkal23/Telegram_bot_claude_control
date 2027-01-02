@@ -5,7 +5,6 @@ import { Pm2Tab } from './Pm2Tab.tsx';
 import { ServiceList } from './ServiceList.tsx';
 import css from './system.module.css';
 import { TimersTab } from './TimersTab.tsx';
-import { useDebounced } from './useDebounced.ts';
 
 export type Scope = 'system' | 'user';
 export type StateFilter = '' | 'active' | 'failed' | 'inactive';
@@ -24,7 +23,6 @@ export function ServicesPage() {
   const [state, setState] = useState<StateFilter>('');
   const [q, setQ] = useState('');
   const [filters, setFilters] = useState(false);
-  const query = useDebounced(q.trim().slice(0, 100));
   const tabs: { v: Tab; label: string }[] = [
     { v: 'services', label: 'Services' }, { v: 'timers', label: 'Timers' }, ...(caps.pm2 ? [{ v: 'pm2' as const, label: 'pm2' }] : []),
   ];
@@ -36,20 +34,23 @@ export function ServicesPage() {
         <div className={css.more}><Segmented label="What to show" value={tab} options={tabs} onChange={setTab} /></div>
         {tab === 'services' && (
           <div className={css.line}>
-            <div className={css.grow}><SearchField value={q} onChange={setQ} placeholder="Search services" /></div>
+            <div className={css.grow}><SearchField value={q} onChange={setQ} placeholder="Search" /></div>
             <Button icon={IconAdjustmentsHorizontal} onClick={() => setFilters(true)}>{chosen.length ? chosen.join(', ') : 'Filter'}</Button>
           </div>
         )}
       </div>
     )}>
-      {tab === 'services' && <ServiceList scope={scope} q={query} state={state} />}
+      {/* A list of its own for each scope: a row that stays on view for a moment must not act on the other systemd. */}
+      {tab === 'services' && <ServiceList key={scope} scope={scope} typed={q.trim().slice(0, 100)} state={state} onShowAll={() => { setQ(''); setState(''); }} />}
       {tab === 'timers' && <TimersTab />}
       {tab === 'pm2' && <Pm2Tab />}
       <Sheet open={filters} onClose={() => setFilters(false)} title="Which services">
         <Segmented label="Whose services" value={scope} options={SCOPES} onChange={setScope} />
-        <Section title="State">
-          {STATES.map((one) => <Row key={one.v} title={one.label} selected={state === one.v} onClick={() => setState(one.v)} />)}
-        </Section>
+        <div className={css.block}>
+          <Section title="State">
+            {STATES.map((one) => <Row key={one.v} title={one.label} selected={state === one.v} onClick={() => setState(one.v)} />)}
+          </Section>
+        </div>
       </Sheet>
     </Screen>
   );

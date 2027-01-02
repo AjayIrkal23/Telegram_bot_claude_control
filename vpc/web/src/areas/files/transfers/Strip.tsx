@@ -10,7 +10,7 @@ import { goesOf, type Go } from './lib/goes.ts';
 import './lib/leaving.ts';
 import { rateOf } from './lib/rate.ts';
 import { summarize } from './lib/summary.ts';
-import { files, percent } from './lib/words.ts';
+import { files, nothingCopied, percent } from './lib/words.ts';
 import { findLost, lost } from './queue/lost.ts';
 import { useQueue } from './queue/store.ts';
 import css from './strip.module.css';
@@ -53,9 +53,10 @@ export function Strip() {
 function useArrivals(goes: Go[], quiet: boolean): void {
   const before = useRef(new Map<string, Go['state']>());
   useEffect(() => {
-    for (const { key, state, of, name, to } of goes) {
+    for (const { key, state, of, kept = 0, name, to } of goes) {
       const old = before.current.get(key);
-      if (to && old && old !== 'done' && state === 'done' && of && !quiet) toast(of > 1 ? `${files(of)} are on ${to}.` : `${name} is on ${to}.`, 'info', to);
+      if (!to || !old || old === 'done' || state !== 'done' || quiet) continue;
+      toast(of > 1 ? `${files(of)} are on ${to}.` : of ? `${name} is on ${to}.` : kept ? nothingCopied(kept, name, to) : '', 'info', to);
     }
     before.current = new Map(goes.map(({ key, state }) => [key, state]));
   });

@@ -1,6 +1,8 @@
 """What goes on with root terminals beside the actions: the connection that shows one (contracts 8 `term_attach`, 13),
 and the end of those that nobody uses."""
 import asyncio
+import contextlib
+import itertools
 import json
 import os
 import re
@@ -14,21 +16,31 @@ from . import terminals
 FRAME = 64 * 1024                       # of keys or JSON from the app; more is no terminal
 BYTES, JSON = 0, 1
 LOOK, SWEEP = 1, 60
+BACK = 5                                # rounds of the sweep after a start in which he can unlock and look again
+SHELLS = ("bash", "sh", "dash", "zsh", "fish")      # after `exec` another program is alone in the place of one
 ENV = {"HOME": "/root", "PATH": "/usr/bin:/bin", "LANG": "C.UTF-8", "TERM": "xterm-256color"}
 _STATE = ("alternate_on", "mouse", "command", "folder", "dead", "status")
+_quiet: dict[str, tuple[int, float]] = {}   # term -> (when tmux says it last moved, the same on our clock)
 
 
 async def view(rctx, args: dict, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
     core, row = rctx.core, await terminals.find(rctx.core, args["id"])
+    # before the first answer, so that he reads it when there is no pty or no process left
+    viewer = Viewer([*terminals.base(core), "attach", "-t", f"={row['id']}"], ENV, args["cols"], args["rows"],
+                    lambda data: send(BYTES, data))
+    over = False
 
     def send(kind: int, payload: bytes) -> None:
         writer.write(struct.pack(">BI", kind, len(payload)) + payload)
 
     def say(message: dict) -> None:
+        nonlocal over
+        if message["t"] == "exit":
+            if over:                    # how it ended was told: not again when its pane goes away too
+                return
+            over = True
         send(JSON, json.dumps(message).encode())
     rctx.answer({"id": row["id"], "title": row["title"]})
-    viewer = Viewer([*terminals.base(core), "attach", "-t", f"={row['id']}"], ENV, args["cols"], args["rows"],
-                    lambda data: send(BYTES, data))
     parts = [asyncio.ensure_future(part) for part in (
         _keys(reader, viewer), _watch(core, row["id"], say), viewer.closed.wait())]
     try:
@@ -80,7 +92,8 @@ async def _look(core, term: str, known: dict, say) -> dict | None:
         if row["dead"]:
             say({"t": "exit", "status": row["status"]})
     if row["dead"] and row["status"] == 0:                  # ended well: nothing to read there any more
-        await terminals.end(core, term)
+        with contextlib.suppress(VpcError):                 # written to the journal by the end itself
+            await terminals.end(core, term)
         return None
     return state
 
@@ -101,23 +114,48 @@ async def _alone(core, row: dict) -> bool:
     return out.strip() == "1"
 
 
+def _idle(core, row: dict) -> float:
+    """Seconds since anything moved in it or he looked at it, on the clock that never jumps. tmux counts by the time of
+    day, so that only says whether something moved and, at the first look, how long ago."""
+    now = core.clock.now()
+    moved, since = _quiet.get(row["id"], (None, 0.0))
+    if row["viewers"]:
+        since = now
+    elif moved != row["moved"]:
+        # at the first look it may have been quiet for long (vpc-root was started again); later, for one round at most
+        most = terminals.IDLE + 1 if moved is None else SWEEP
+        since = now - min(max(core.clock.wall() - row["moved"], 0), most)
+    _quiet[row["id"]] = row["moved"], since
+    return now - since
+
+
+async def _over(core, row: dict) -> bool:
+    idle = _idle(core, row)
+    if row["viewers"] or row["dead"]:
+        return not row["viewers"] and row["status"] == 0
+    return idle > terminals.IDLE and row["command"] in SHELLS and await _alone(core, row)
+
+
 async def sweep(core) -> None:
     """Ends what ended by itself, and a shell that nobody looks at, that runs nothing and in which nothing moved for
     half an hour: a root shell is not left lying about."""
-    for row in await terminals.rows(core):
-        if row["viewers"]:
-            continue
-        if row["dead"]:
-            over = row["status"] == 0
-        else:
-            over = core.clock.wall() - row["moved"] > terminals.IDLE and await _alone(core, row)
-        if over:
-            await terminals.end(core, row["id"])
+    terms = [row["id"] for row in await terminals.rows(core)]
+    for gone in set(_quiet) - set(terms):
+        del _quiet[gone]
+    for term in terms:
+        try:
+            # looked at once more: to end the one before may have taken long, and he may have opened this one since
+            if await _over(core, await terminals.find(core, term)):
+                await terminals.end(core, term)
+        except (VpcError, OSError) as error:        # one that does not end keeps no other one open
+            if getattr(error, "code", "") != "not_found":
+                core.broke(error)
 
 
 async def _orphans(core) -> None:
-    """Scopes whose terminal is gone, because vpc-root was ended while it closed one. Only when tmux itself says which
-    terminals there are: a server that does not answer is no reason to end them all."""
+    """Scopes whose terminal is gone, because vpc-root was ended while it closed one, or because the scope did not
+    stop then. Only when tmux itself says which terminals there are: a server that does not answer is no reason to end
+    them all."""
     if not os.path.exists(core.config.term_socket):
         return
     # the scopes first: a terminal that is made meanwhile is then only in the second list
@@ -130,14 +168,16 @@ async def _orphans(core) -> None:
 
 
 async def _always(core) -> None:
-    steps = [_orphans]
-    while True:
-        for step in [*steps, sweep]:
+    told: dict = {}                                 # step -> what is wrong with it: not again every minute
+    for number in itertools.count():
+        for step in (_orphans, sweep) if number >= BACK else (_orphans,):
             try:
                 await step(core)
+                told.pop(step, None)
             except (VpcError, OSError) as error:
-                core.broke(error)
-        steps = []
+                if told.get(step) != repr(error):
+                    core.broke(error)
+                told[step] = repr(error)
         await asyncio.sleep(SWEEP)
 
 

@@ -9,6 +9,7 @@ from contextlib import contextmanager
 
 from ...common import protect
 from ..context import VpcError
+from . import procs
 
 _SIGNALS = {"term": signal.SIGTERM, "kill": signal.SIGKILL}
 _OPEN, _SEND = 434, 424                 # by number: not every Python has os.pidfd_open; same on every architecture
@@ -23,9 +24,27 @@ def _system(number: int, *args: int) -> int:
     return made
 
 
-def started(pid: int) -> int:
+def _fields(pid: int) -> list[bytes]:
+    """/proc/<pid>/stat from field 3 on: behind the name, which may hold brackets."""
     with open(f"/proc/{pid}/stat", "rb") as file:
-        return int(file.read().rsplit(b")", 1)[1].split()[19])      # behind the name, which may hold brackets
+        return file.read().rsplit(b")", 1)[1].split()
+
+
+def started(pid: int) -> int:
+    return int(_fields(pid)[19])
+
+
+def _over(fields: list[bytes]) -> bool:
+    """Ended, only not collected by its parent: Linux takes a signal for it and does nothing. With more threads only
+    the first one has ended."""
+    return fields[0] == b"Z" and int(fields[17]) < 2
+
+
+def _threads(pid: int) -> set[int]:
+    try:
+        return {int(thread) for thread in os.listdir(f"/proc/{pid}/task")}
+    except OSError:
+        return set()
 
 
 @contextmanager
@@ -39,7 +58,8 @@ def held(args: dict):
         raise VpcError("not_found", _GONE) from None
     try:
         try:
-            same = started(args["pid"]) == args["start"]
+            fields = _fields(args["pid"])
+            same = int(fields[19]) == args["start"] and not _over(fields)
             owner = os.stat(f"/proc/{args['pid']}").st_uid
         except (OSError, ValueError, IndexError):
             same, owner = False, None
@@ -68,16 +88,35 @@ async def signal_(ctx, args: dict) -> None:
 
 
 async def nice(ctx, args: dict) -> None:
+    """Linux keeps a priority for each thread: with the program's number alone only its first one changes. A thread
+    that is lower already stays there."""
+    pid, wanted = args["pid"], args["nice"]
     with held(args):
         try:
-            os.setpriority(os.PRIO_PROCESS, args["pid"], args["nice"])
+            os.setpriority(os.PRIO_PROCESS, pid, wanted)
         except PermissionError:
             raise VpcError("refused", "Only a higher number, a lower priority, can be set here.") from None
+        except ProcessLookupError:
+            raise VpcError("not_found", _GONE) from None
+        done = {pid}
+        for _ in range(3):                      # one not reached yet may just have started another
+            for thread in _threads(pid) - done:
+                try:
+                    if os.getpriority(os.PRIO_PROCESS, thread) < wanted:
+                        os.setpriority(os.PRIO_PROCESS, thread, wanted)
+                except (ProcessLookupError, PermissionError):
+                    pass
+                done.add(thread)
+        procs.reread(pid)                       # it may only wait, and the list would go on showing the old number
 
 
 async def ionice(ctx, args: dict) -> None:
+    """Each thread has its own class here too. `-t`: one that has ended meanwhile does not matter."""
     words = ["-c", "3"] if args["class"] == "idle" else ["-c", "2", "-n", "4"]
+    pid = args["pid"]
     with held(args):
-        rc, _, err = await ctx.run(["ionice", *words, "-p", str(args["pid"])], timeout=10)
+        rc, _, err = await ctx.run(["ionice", *words, "-p", str(pid)], timeout=10)
+        if rc == 0 and (others := sorted(_threads(pid) - {pid})):
+            rc, _, err = await ctx.run(["ionice", "-t", *words, "-p", *map(str, others)], timeout=10)
     if rc:
         raise VpcError("failed", err.strip()[:200] or "ionice did not work.")

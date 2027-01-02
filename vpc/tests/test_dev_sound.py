@@ -94,9 +94,18 @@ def server(monkeypatch):
     return one
 
 
-def ctx(overamp="false", **more):
-    return FakeCtx(runs=[(["gsettings", "get"], f"{overamp}\n"), (["gsettings", "set"], ""), (["gst-launch-1.0"], "")],
+def ctx(overamp="false", stores=True, **more):
+    """gsettings as it is: what was set is what is read. stores=False: on a full disk it ends well and keeps the old."""
+    made = FakeCtx(runs=[(["gsettings", "get"], f"{overamp}\n"), (["gsettings", "set"], ""), (["gst-launch-1.0"], "")],
                    **more)
+    real = made.run
+
+    async def run(argv, *args, **options):
+        if stores and argv[:2] == ["gsettings", "set"]:
+            made.runs[0] = (["gsettings", "get"], f"{argv[-1]}\n")
+        return await real(argv, *args, **options)
+    made.run = run
+    return made
 
 
 def run(handler, context=None, **args):
@@ -189,6 +198,13 @@ def test_louder_off_turns_down_what_is_above_100(server):
     run(sound.set_overamp, context, on=False)
     assert context.commands("gsettings", "set")[0][-1] == "false"
     assert server.done == [("volume", "out_analog", [1.0, 1.0])]
+
+
+def test_louder_that_the_desktop_did_not_store_is_said(server):
+    server.sinks[0].volume.values = [1.3, 1.3]
+    with pytest.raises(VpcError, match="did not keep"):
+        run(sound.set_overamp, ctx("true", stores=False), on=False)
+    assert server.done == []                        # it is still allowed above 100: nothing is turned down
 
 
 def test_a_dummy_output_is_no_sound_output(monkeypatch):

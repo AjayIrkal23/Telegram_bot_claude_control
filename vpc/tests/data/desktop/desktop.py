@@ -88,7 +88,10 @@ class Desk(Machine):
             case ["busctl", "--user", "--json=short", "call", "org.gnome.Mutter.DisplayConfig", _, _, method, *args]:
                 if method == "GetCurrentState":
                     return 0, json.dumps({"data": self.mutter}), ""
-                self.mutter = states.applied(self.mutter, args[1:])
+                try:
+                    self.mutter = states.applied(self.mutter, args[1:])
+                except states.Refused as error:
+                    return 1, "", f"Call failed: {error}\n"
                 return done
             case ["busctl", "--user", "--json=short", "call", "org.freedesktop.impl.portal.PermissionStore", *rest]:
                 return self.portal(rest)

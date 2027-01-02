@@ -5,7 +5,7 @@ import { Row, Section } from '../kit/Rows.tsx';
 import { Screen } from '../kit/Screen.tsx';
 import { Empty, ErrorState, Loading } from '../kit/States.tsx';
 import { formatTime, formatWhen } from '../lib/format.ts';
-import { useSession, useTopicState } from '../state/hooks.ts';
+import { useLinkState, useSession, useTopicState } from '../state/hooks.ts';
 import type { AuditRow } from '../types/devices.ts';
 import type { Job } from '../types/wire.ts';
 import { auditText } from './auditText.ts';
@@ -25,11 +25,13 @@ export function Activity() {
 }
 
 function Jobs() {
-  const { unlocked } = useSession();
+  const { unlocked, jobs: running } = useLinkState();
   const { data } = useTopicState('jobs', {}, { pause: !unlocked });
   const act = useAct();
-  const jobs = [...((data as { rows: Job[] } | null)?.rows ?? [])].sort((a, b) => b.started - a.started);
-  if (!jobs.length) return null;
+  const listed = (data as { rows: Job[] } | null)?.rows ?? [];
+  // What he tapped on Home or above the tabs led here to be seen and stopped: it stands here at once, not only when the list has come.
+  const jobs = [...listed, ...running.filter(({ id }) => !listed.some((job) => job.id === id))].sort((a, b) => b.started - a.started);
+  if (!unlocked || !jobs.length) return null;          // what was read before the lock is still in the topic
   const says = (job: Job) => ({
     running: job.line || 'Running', done: 'Finished', failed: job.line || 'Did not work', cancelled: 'Stopped',
   })[job.state];
@@ -73,7 +75,12 @@ function Log() {
           <Section>{lines.map((row) => <Line key={row.seq} row={row} />)}</Section>
         </section>
       ))}
-      {more && <div className={css.more}><Button onClick={() => read(rows.at(-1)!.seq)}>Show earlier</Button></div>}
+      {more && (
+        <div className={css.more}>
+          {error && <p role="alert">{error.msg || 'The earlier lines could not be read.'}</p>}
+          <Button onClick={() => read(rows.at(-1)!.seq)}>Show earlier</Button>
+        </div>
+      )}
     </>
   );
 }

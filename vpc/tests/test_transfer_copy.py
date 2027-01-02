@@ -5,10 +5,12 @@ import asyncio
 import os
 import sys
 from pathlib import Path
+from unittest.mock import Mock
 
 from test_agent_core_world import eventually
 
 import vpc.agent.transfercopy as copying
+from vpc.root import ops
 
 sys.path.insert(0, str(Path(__file__).with_name("data") / "transfer"))
 from both import HOST, between  # noqa: E402
@@ -34,7 +36,9 @@ async def test_files_arrive_whole_also_after_the_page_was_closed(p):
     there = [row[key] for key in ("id", "dir", "peer", "files", "files_done", "folder", "state")]
     assert there == [said["id"], "up", "mercy", 6, 6, str(p.there), "done"] and row["done"] == row["size"]
     line = p.w.root.lines()[-1]["detail"]
-    assert (line["act"], line["to"], line["files"]) == ("files.download", "girni", 6)
+    assert (line["act"], line["args"]["to"], line["args"]["files"]) == ("files.download", "girni", 6)
+    for one in p.w.root.lines() + p.g.root.lines():
+        assert ops.log(Mock(), **one)  # the real vpc-root takes each of these lines
     assert len(p.g.root.lines()) == 6 and {line["detail"]["act"] for line in p.g.root.lines()} == {"files.upload"}
     assert all(line.startswith(b"PUT /up/") and f"Host: {HOST}\r\n".encode() in line for line in p.line.heard)
 
@@ -129,6 +133,30 @@ async def test_a_file_that_changes_while_it_goes(p):
     with open(p.here / "log", "ab") as file:
         file.write(b"one more line")
     assert (await p.over("failed"))["left"] == [[0, "changed"]] and not p.arrived()
+
+
+@between
+async def test_a_file_that_has_another_size_than_the_page_saw(p):
+    """The other PC knows the size of the list. A shorter file would be asked for for ever, a longer one means nothing."""
+    p.make(log=5000)
+    for size in (9000, 3000):
+        up = [await p.address("log", size)]
+        await p.hand_over(["log"], up=up, size=size)
+        assert (await p.over("failed"))["left"] == [[0, "changed"]]
+    assert not list(p.there.iterdir())
+
+
+@between
+async def test_the_second_go_after_a_damaged_one_has_all_its_time(p):
+    """What had arrived of the damaged one does not count: the ten minutes of "away" begin with each new byte."""
+    made = p.make(film=24_000_000)
+    p.line.slow = 0.001
+    p.line.spoil, p.line.breaks = [None, 5_000_000], [None, None, 20_000_000]
+    await p.hand_over(["film"])
+    await eventually(lambda: len(p.line.heard) >= 3, 20)
+    p.line.after = (4_000_000, lambda: p.w.later(700))
+    await p.over("done", 40)
+    assert p.arrived() == made
 
 
 @between

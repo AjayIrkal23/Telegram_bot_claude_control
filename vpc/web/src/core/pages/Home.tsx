@@ -1,15 +1,17 @@
-import { IconHistory, IconLock } from '@tabler/icons-react';
-import { useCallback, useEffect, useState } from 'react';
+import { IconHistory, IconLock, IconLogout } from '@tabler/icons-react';
+import { startTransition, useCallback, useEffect, useState } from 'react';
 import { lockEverything } from '../act/lockAll.ts';
+import { askSignOut } from '../login/SignOut.tsx';
 import { Button } from '../kit/Button.tsx';
 import { Logo } from '../kit/Logo.tsx';
 import { PcScope } from '../kit/PcBadge.tsx';
 import { PcPicture } from '../kit/PcPicture.tsx';
-import { getLinks } from '../state/app.ts';
-import { useActivity, usePcs } from '../state/hooks.ts';
+import { firstPc } from '../shell/switching.ts';
+import { findLink, getConfig, getLinks } from '../state/app.ts';
+import { useActivity, useAllStates, usePcs } from '../state/hooks.ts';
 import { go } from '../state/nav.ts';
 import { useSize } from '../state/size.ts';
-import { openOutside } from '../telegram/telegram.ts';
+import { inTelegram, openOutside } from '../telegram/telegram.ts';
 import type { Facts } from '../types/home.ts';
 import type { Link } from '../types/link.ts';
 import type { PcName } from '../types/pc.ts';
@@ -18,26 +20,34 @@ import { State } from './Away.tsx';
 import css from './home.module.css';
 import { Lately, Load, Needs, Running, Terminals } from './HomeLists.tsx';
 import { Named, PcColumn } from './PcColumn.tsx';
+import { useBotNeed } from './useBotNeed.ts';
 import { useFacts } from './useFacts.ts';
 
-/** Both PCs at one look, side by side, and below or beside them what needs him and what goes on. */
+/** All PCs at one look,side by side, and below or beside them what needs him and what goes on. */
 export function Home() {
   const links = getLinks();
   const phone = useSize() === 'phone';
   useActivity();
   const [facts, setFacts] = useState<Record<PcName, Facts>>({});
-  const tell = useCallback((name: PcName, now: Facts) => setFacts((old) => ({ ...old, [name]: now })), []);
+  // A transition, because after a sleep many values come at once: React ends the app at the fiftieth plain update that follows a drawing.
+  const tell = useCallback((name: PcName, now: Facts) => startTransition(() => setFacts((old) => ({ ...old, [name]: now }))), []);
   // A page that another PC than the first delivers reaches only that one (contracts 2).
   const elsewhere = usePcs().filter((pc) => !links.some((link) => link.pc.name === pc.name));
   const all = links.flatMap(({ pc }) => (facts[pc.name] ? [{ pc, facts: facts[pc.name] }] : []));
+  const states = useAllStates();
+  // Signed in with the password: every such browser is signed out where he stands (contracts 25.5).
+  const guest = !inTelegram && links.some(({ pc }) => states.get(pc.name)!.lookUntil !== null);
+  const botNeed = useBotNeed();
+  const one = usePcs().length === 1;
   return (
     <div className={css.home} data-phone={phone || undefined}>
       {links.map((link) => <PcScope key={link.pc.name} pc={link.pc} style={{ display: 'contents' }}><Source link={link} withLog={!phone} tell={tell} /></PcScope>)}
       {phone && (
         <header className={css.top}>
           <h1><Logo /><span className="vh">{APP_NAME}</span></h1>
-          <Button kind="plain" icon={IconHistory} label="Activity" onClick={() => go([links[0].pc.name, 'settings', 'activity'])} />
+          <Button kind="plain" icon={IconHistory} label="Activity" onClick={() => go([firstPc()!, 'settings', 'activity'])} />
           <Button kind="plain" icon={IconLock} label="Lock everything" onClick={lockEverything} />
+          {guest && <Button kind="plain" icon={IconLogout} label="Sign out" onClick={() => askSignOut(findLink(getConfig().pc)!)} />}
         </header>
       )}
       <div className={css.pcs}>
@@ -51,11 +61,12 @@ export function Home() {
         ))}
       </div>
       <div className={css.lists}>
-        <Needs all={all} brief={!phone} />
-        {phone && <Load all={all} />}
+        <Needs all={all} brief={!phone} more={botNeed} />
+        {phone && <Load all={all} cards={links.length + elsewhere.length} />}
         <Terminals all={all} />
         <Running />
         {!phone && <Lately all={all} />}
+        <div><Button onClick={() => go([firstPc() ?? getConfig().pc, 'settings', 'pcs', ...(one ? ['add'] : [])])}>{one ? 'Add another PC' : 'Your PCs'}</Button></div>
       </div>
     </div>
   );

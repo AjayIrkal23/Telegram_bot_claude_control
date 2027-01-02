@@ -10,9 +10,10 @@ WELL = 60                               # after so long the next end counts as t
 
 
 class Door:
-    def __init__(self, config: dict):
+    def __init__(self, config: dict, on_caa=lambda caa: None):
         self.argv = [config["door_bin"], "--config", config.get("path", ""), *config.get("door_args", [])]
-        self.links = 0
+        self.links, self.why = 0, ""                    # why: the front's reason, while it refuses this PC (27.2)
+        self.on_caa, self.caa = on_caa, None            # whether the DNS names this PC, once it has looked
         self.proc: asyncio.subprocess.Process | None = None
         self._task: asyncio.Task | None = None
         self._known: list[str] = []
@@ -27,15 +28,19 @@ class Door:
             task.cancel()
             await asyncio.wait({task})
 
+    @property
+    def runs(self) -> bool:
+        return self.proc is not None and self.proc.returncode is None
+
     def hang_up(self) -> None:
         """Every link and visitor anew: the network has changed under them."""
-        if self.proc and self.proc.returncode is None:
+        if self.runs:
             self.proc.send_signal(signal.SIGHUP)
 
     def tell(self, known: list[str]) -> None:
         """The households that known.py keeps places for. The door sees no login, and forgets them when it ends."""
         self._known = known
-        if self.proc and self.proc.returncode is None:
+        if self.runs:
             self.proc.stdin.write(json.dumps({"known": known}).encode() + b"\n")
 
     async def _keep(self) -> None:
@@ -47,6 +52,8 @@ class Door:
                 log.error("the door ended with %s", self.proc.returncode)
             except OSError as error:
                 log.error("the door does not start (%s)", error.strerror)
+            except Exception:                   # it is the only way in: whatever it said, it is started again
+                log.exception("the door had to be ended")
             if clock() - began > WELL:
                 delay = 1
             await asyncio.sleep(delay)
@@ -59,12 +66,19 @@ class Door:
         try:
             while line := await proc.stdout.readline():
                 try:
-                    self.links = int(json.loads(line)["links"])
-                except (ValueError, KeyError, TypeError):
+                    said = json.loads(line)
+                    if isinstance(said.get("caa"), bool):
+                        self.caa = said["caa"]
+                        self.on_caa(self.caa)
+                    else:
+                        self.links = int(said["links"])
+                        why = said.get("why")
+                        self.why = why if not self.links and why in ("limit", "full", "blocked") else ""
+                except (ValueError, KeyError, TypeError, AttributeError, OverflowError):
                     log.warning("the door said something else than its links")
             await proc.wait()
         finally:
-            self.links = 0
+            self.links, self.why = 0, ""
             proc.stdin.close()                  # the sign for it to end by itself
             try:
                 await asyncio.wait_for(asyncio.shield(proc.wait()), 3)

@@ -1,7 +1,7 @@
 import { act, fireEvent, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { afterReload, checkBuild, newBuild, notArrived, OWN_BUILD, reload, watchBuild } from '../shell/newBuild.ts';
-import { startApp } from '../state/app.ts';
+import { getConfig, startApp } from '../state/app.ts';
 import { holdPage } from '../state/hold.ts';
 import { present } from '../state/overlays.ts';
 import { replace } from '../state/nav.ts';
@@ -46,6 +46,14 @@ test('at most ten lines, and without any it still says what it is', async () => 
   delivers('2020-01-01.1');
   await look();                                                 // an older one: the installer went back
   expect(dialog()!.textContent).toContain('mercy now delivers version 2020-01-01.1 of this page.');
+});
+
+test('the dialog speaks of his one PC by its name', async () => {
+  delivers('2099-02-01.10', NEWS);
+  const { link } = renderApp([]);
+  startApp(getConfig(), [link], []);
+  await look();
+  expect(dialog()!.textContent).toContain('Everything that runs on mercy goes on.');
 });
 
 test.each([[OWN_BUILD], ['test'], [''], [undefined], ['2099-01-01'], ['2099-01-01.1<b>'], [7]])('build %s is no new version', async (build) => {
@@ -139,6 +147,20 @@ test('This app shows both versions and the button all the time, and asks first w
   expect(loaded).toHaveBeenCalledTimes(1);
   // The browser does not ask a second time.
   expect(window.dispatchEvent(new Event('beforeunload', { cancelable: true }))).toBe(true);
+  end();
+});
+
+test('an upload that begins while the dialog is open is not broken off without a word', async () => {
+  const loaded = vi.fn();
+  vi.stubGlobal('location', { ...window.location, reload: loaded });
+  delivers('2099-02-01.10', NEWS);
+  renderApp([]);
+  await look();
+  expect(dialog()).not.toBeNull();
+  const end = holdPage();
+  await click('Update now');
+  expect(screen.getByText(/An upload stops: choose the same file again/)).toBeTruthy();
+  expect(loaded).not.toHaveBeenCalled();
   end();
 });
 

@@ -28,7 +28,7 @@ describe('the page Bluetooth', () => {
   it('names the connected keyboard before it goes off', async () => {
     const view = show();
     await flip('Bluetooth');
-    expect(await askedText()).toMatch(/Turn Bluetooth off on mercy\? MX Keys stops working\./);
+    expect(await askedText()).toMatch(/Turn off Bluetooth on mercy\? MX Keys stops working\./);
     await sayYes();
     await vi.waitFor(() => expect(last(view)).toMatchObject({ id: 'bt.power', args: { on: false } }));
     expect(stopsNote(bt({ devices: [] }))).toBe('');
@@ -96,7 +96,7 @@ describe('the page Sound', () => {
     await vi.waitFor(() => expect(last(view)).toMatchObject({ id: 'sound.port', args: { port: 'phones' } }));
     await press('Use HDMI');
     await vi.waitFor(() => expect(last(view)).toMatchObject({ id: 'sound.default', args: { kind: 'sink', ref: 'hdmi' } }));
-    await flip('Mute Mic');
+    await press('Mute Mic');
     await vi.waitFor(() => expect(last(view)).toMatchObject({ id: 'sound.mute', args: { kind: 'source', ref: 'mic', on: true } }));
     await press('Test left of Analog');
     await vi.waitFor(() => expect(last(view)).toMatchObject({ id: 'sound.test', args: { ref: 'out', side: 'left' } }));
@@ -130,9 +130,23 @@ describe('the page Sound', () => {
     await vi.waitFor(() => expect(last(view)).toMatchObject({ id: 'sound.profile', args: { card: 'card0', profile: 'off' } }));
   });
 
-  it('on a PC without a sound output says what the slider controls and offers no tone', async () => {
+  it('keeps where a program plays on view while the move is sent', async () => {
+    renderArea(<SoundPage />, { topics: { sound: sound() }, act: (id) => (id === 'sound.move' ? new Promise(() => {}) : true) });
+    await press(/plays on/);
+    await click(await screen.findByRole('radio', { name: 'HDMI' }));
+    expect(screen.getByRole('button', { name: /plays on/ }).textContent).toContain('Analog');
+  });
+
+  it('marks 100 % only where the slider goes further', async () => {
+    const view = renderArea(<SoundPage />, { topics: { sound: sound() } });
+    expect((await slider('Analog', 'Volume')).parentElement!.querySelector('span')).toBeNull();
+    act(() => view.link.tell('sound', sound({ overamp: true })));
+    expect((await slider('Analog', 'Volume')).parentElement!.querySelector('span')).toBeTruthy();
+  });
+
+  it('on a PC without a sound card says so and offers no tone', async () => {
     show(sound({ sinks: [endpoint({ name: 'Dummy Output', hardware: false, ports: [] })], sources: [] }), { pc: 'girni', caps: { sound_out: false } });
-    expect(await screen.findByText('girni has no sound output; volume controls its dummy device.')).toBeTruthy();
+    expect(await screen.findByText('girni has no sound card.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /^Test/ })).toBeNull();
   });
 });

@@ -14,6 +14,7 @@ import (
 	"math/rand/v2"
 	"net"
 	"net/netip"
+	"regexp"
 	"sync"
 	"time"
 )
@@ -34,17 +35,16 @@ var dialer = net.Dialer{KeepAliveConfig: net.KeepAliveConfig{Enable: true, Idle:
 
 // links keeps idle links at the front, so that the next visitor finds one, and hands each on when he has come.
 type links struct {
-	dial   func(ctx context.Context) (net.Conn, error)
-	tls    *tls.Config
-	hello  []byte         // the first line, with the key
-	serve  func(*visitor) // gets every link that the front has opened
-	out    io.Writer      // for the agent: {"links": n}
-	linked chan struct{}  // closed when the first link stands
+	dial  func(ctx context.Context) (net.Conn, error)
+	tls   *tls.Config
+	hello []byte         // the first line, with the key
+	serve func(*visitor) // gets every link that the front has opened
+	out   io.Writer      // for the agent: {"links": n}
 
 	mu    sync.Mutex
 	idle  int
-	once  sync.Once
-	noted string // the last trouble in the log, so that it stands there once
+	why   refusal         // of the front's last answer, while it refuses this PC
+	noted map[string]bool // what the log says already about the present trouble
 }
 
 func newLinks(c *config, serve func(*visitor), out io.Writer) *links {
@@ -52,13 +52,14 @@ func newLinks(c *config, serve func(*visitor), out io.Writer) *links {
 		V    int    `json:"v"`
 		Host string `json:"host"`
 		Key  string `json:"key"`
-	}{1, c.Host, c.Front.Key}) // a number and two strings cannot fail
+		Join string `json:"join,omitempty"`
+	}{1, c.Host, c.Front.Key, c.Front.Join}) // a number and strings cannot fail
 	return &links{
-		dial:   func(ctx context.Context) (net.Conn, error) { return dialer.DialContext(ctx, "tcp", c.Front.Addr) },
-		hello:  append(hello, '\n'),
-		serve:  serve,
-		out:    out,
-		linked: make(chan struct{}),
+		dial:  func(ctx context.Context) (net.Conn, error) { return dialer.DialContext(ctx, "tcp", c.Front.Addr) },
+		hello: append(hello, '\n'),
+		serve: serve,
+		out:   out,
+		noted: map[string]bool{},
 		tls: &tls.Config{ServerName: c.Host, NextProtos: []string{linkProto}, MinVersion: tls.VersionTLS13,
 			InsecureSkipVerify: true, // no authority signs this certificate; it has to be exactly the one that the settings name
 			VerifyConnection: func(s tls.ConnectionState) error {
@@ -137,17 +138,25 @@ func (l *links) greet(ctx context.Context) (*tls.Conn, *bufio.Reader, error) {
 	defer stop()
 	conn := tls.Client(raw, l.tls)
 	r := bufio.NewReader(conn)
-	var answer struct{ OK bool }
+	var answer struct {
+		OK  bool
+		Why refusal
+	}
 	var line []byte
 	if _, err = conn.Write(l.hello); err == nil { // this shakes hands first
 		line, err = r.ReadSlice('\n')
+	}
+	if err == nil && json.Unmarshal(line, &answer) != nil {
+		answer.OK = false
 	}
 	switch {
 	case ctx.Err() != nil:
 		err = ctx.Err()
 	case errors.Is(err, io.EOF):
-		err = errors.New("the front hung up: does it know this key?")
-	case err == nil && (json.Unmarshal(line, &answer) != nil || !answer.OK):
+		err = errHungUp
+	case err == nil && !answer.OK && answer.Why.known():
+		err = answer.Why
+	case err == nil && !answer.OK:
 		err = errors.New("the front gave no ok")
 	}
 	if err != nil {
@@ -189,18 +198,29 @@ func (l *links) count(n int) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	l.idle += n
-	fmt.Fprintf(l.out, "{\"links\": %d}\n", l.idle)
 	if n > 0 {
-		l.noted = ""
-		l.once.Do(func() { close(l.linked) })
+		l.why = ""
+		clear(l.noted)
 	}
+	l.say()
 }
 
+// standing says whether a link waits, so that somebody from outside could come now.
+func (l *links) standing() bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.idle > 0
+}
+
+var ourPort = regexp.MustCompile(`:\d+->`) // another one at each try
+
+// note writes each kind of trouble down once, until a link stands again. The six fail in several ways at the same time, every few seconds, all night.
 func (l *links) note(err error) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	if l.noted != err.Error() {
-		l.noted = err.Error()
-		log.Printf("link to the front: %v", err)
+	l.heard(err)
+	if what := ourPort.ReplaceAllString(err.Error(), "->"); !l.noted[what] {
+		l.noted[what] = true
+		log.Printf("link to the front: %s", what)
 	}
 }

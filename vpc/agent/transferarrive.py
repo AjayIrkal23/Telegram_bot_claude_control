@@ -15,13 +15,16 @@ class Arrivals:
         self.book, self.others = book, others
         self.stopped: set[str] = set()
 
-    def about(self, request) -> dict | None:
-        """The copy to which this upload belongs; None for one of the page."""
+    def about(self, request, token) -> dict | None:
+        """The copy to which this upload belongs; None for one of the page. `size`: how large the file is there now. The
+        address is for the size that the page has read, maybe hours ago: with another one it could never become whole."""
         query = request.query
         if "copy" not in query:
             return None
-        if not ID.fullmatch(query["copy"]) or query.get("from") not in self.others:
+        if token.root or not ID.fullmatch(query["copy"]) or query.get("from") not in self.others:
             raise VpcError("refused", "That comes from no PC of yours.")
+        if "size" in query and number(query["size"], 2**53) != token.file[2]:
+            raise VpcError("refused", "It has changed since it was chosen.", {"reason": "changed"})
         of, size = number(query.get("of", ""), MOST), number(query.get("all", ""), 2**53)
         return {"id": query["copy"], "from": query["from"], "of": of, "all": size}
 

@@ -118,6 +118,9 @@ def test_not_more_bytes_on_their_way_than_the_line_takes():
         count += 1
         flow.sent(count, 40_000)
     assert flow.window == 12 and count == 2 + 7                     # 4000 kbit/s for 0.36 s and 0.15 s: 255 kB
+    flow.lost()
+    flow.sent(count + 1, 900_000)
+    assert not flow.full                                            # two may always be on their way (contracts 14.2)
 
 
 def test_a_hiccup_is_not_a_weak_line():

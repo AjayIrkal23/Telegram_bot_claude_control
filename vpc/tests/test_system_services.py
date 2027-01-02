@@ -54,6 +54,7 @@ def ctx_for(pc="girni", runs=()):
 
 @pytest.fixture(autouse=True)
 def clean(tmp_path, monkeypatch):
+    monkeypatch.setattr(services, "FOLDERS", {"system": (str(tmp_path / "units"),), "user": (str(tmp_path / "mine"),)})
     monkeypatch.setattr(sysfs, "SYS", str(tree(tmp_path, {
         "fs/cgroup/system.slice/ssh.service/memory.current": "4096000\n",
         "fs/cgroup/system.slice/system-postgresql.slice/postgresql@16-main.service/memory.current": "900\n"})))
@@ -119,12 +120,13 @@ def test_services_refuse_bad_arguments(args):
 
 
 USER = ["systemctl", "--user"]
+ASKED = "Id,Names,LoadState,SuccessAction,Requires,Wants,BindsTo"
 
 
 def user_ctx(pc="girni", state="loaded", names="", along=""):
     return FakeCtx(pc, runs=[
-        ([*USER, "show", "-p", "Id,Names,LoadState"], show({"Id": "gnome-terminal-server.service",
-                                                            "Names": names, "LoadState": state})),
+        ([*USER, "show", "-p", ASKED],
+         show({"Id": "gnome-terminal-server.service", "Names": names, "LoadState": state})),
         ([*USER, "show", "-p", "Id,RequiredBy,RequisiteOf,BoundBy,ConsistsOf,PropagatesStopTo"],
          show(stops("gnome-terminal-server.service", ConsistsOf=along))),
         ([*USER, "--no-ask-password"], "")])
@@ -152,7 +154,8 @@ def test_svc_user_refuses_the_terminal_server_of_a_shared_pc(op):
     ctx = user_ctx("girni")
     with pytest.raises(VpcError) as error:
         asyncio.run(services.user_op(ctx, {"unit": "gnome-terminal-server.service", "op": op}))
-    assert error.value.code == "refused" and "licence app" in error.value.msg
+    # the sentence of contracts 10.2: it names no PC and no program of one
+    assert error.value.code == "refused" and error.value.msg.startswith("Programs of others may run in its windows.")
     assert not ctx.commands(*USER, "--no-ask-password")
 
 
@@ -178,7 +181,7 @@ def test_svc_user_knows_only_the_units_that_systemd_knows():
 def test_a_failing_command_says_its_last_line_masked():
     along = "Id,RequiredBy,RequisiteOf,BoundBy,ConsistsOf,PropagatesStopTo"
     ctx = FakeCtx(runs=[
-        ([*USER, "show", "-p", "Id,Names,LoadState"], show({"Id": "a.service", "Names": "", "LoadState": "loaded"})),
+        ([*USER, "show", "-p", ASKED], show({"Id": "a.service", "Names": "", "LoadState": "loaded"})),
         ([*USER, "show", "-p", along], show(stops("a.service"))),
         ([*USER, "--no-ask-password"], 1, "", "Failed to start: --password hunter2\n")])
     with pytest.raises(VpcError) as error:

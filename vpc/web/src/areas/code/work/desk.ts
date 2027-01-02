@@ -6,6 +6,7 @@ import { stepping } from '../editor/parts.ts';
 import { DraftStore, type Drafts } from '../lib/drafts.ts';
 import { dropKept, keep, readKept, withRecent, type Kept } from '../lib/kept.ts';
 import type { Calls, Place, Project } from '../types/code.ts';
+import type { Naming } from '../types/naming.ts';
 import { Bell } from './bell.ts';
 import { DraftKeeper } from './drafting.ts';
 import { keyOf, OpenFile } from './file.ts';
@@ -30,6 +31,8 @@ export class Desk {
   inSecond = false;
   /** A path is on its way, and nobody knows yet whether it is a file or a folder. */
   arriving = false;
+  /** The sheet that asks for a name, with what he has typed: a lock takes the page away, and this outlives it. */
+  naming: Naming | null = null;
   /** The find bar of each file that has one open. */
   finders = new Map<OpenFile, HTMLElement>();
   /** Tabs, dots, versions, everything but the cursor. */
@@ -108,6 +111,7 @@ export class Desk {
   openBeside = (path: string): void => tabs.beside(this, path);
   endBeside = (): void => tabs.endBeside(this);
   renamed = (from: string, to: string): void => tabs.renamed(this, from, to);
+  holds = (from: string, to: string): OpenFile | undefined => tabs.inTheWay(this, from, to);
 
   /** The cursor went into this one of the two. */
   enter(file: OpenFile): void {

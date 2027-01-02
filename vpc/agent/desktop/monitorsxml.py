@@ -46,6 +46,9 @@ def _configuration(data, layout: list[dict]) -> ET.Element:
             monitor = ET.SubElement(logical, "monitor")
             monitor.append(_spec(specs[member["connector"]]))
             mode = known[member["connector"]][member["mode"]]
+            if mode["hz"] <= 0:                     # Mutter then refuses the whole file, the other layouts with it
+                raise VpcError("failed", "GNOME cannot save a layout of a monitor without a refresh rate. "
+                                         "It holds until the next login.")
             chosen = ET.SubElement(monitor, "mode")
             _text(chosen, "width", mode["w"])
             _text(chosen, "height", mode["h"])

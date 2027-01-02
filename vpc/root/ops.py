@@ -1,5 +1,6 @@
 """The ops of vpc-root's socket (contracts 8). What the agent sends is a stranger's text: every field is looked at for
 its kind and length here, and for its meaning where it is used."""
+import asyncio
 import hashlib
 import json
 import re
@@ -7,7 +8,12 @@ import re
 from vpc.common import registry
 from vpc.common.protocol import VpcError, b64u
 
-AGENT_EVENTS = {"use", "change_kept", "change_reverted", "screen_open", "screen_close", "listen", "camera"}
+from . import bottoken
+from .admin import ADMIN, ROOT
+from .auth import invite, peers
+
+AGENT_EVENTS = {"use", "change_kept", "change_reverted", "screen_open", "screen_close", "listen", "camera",
+                "talk_open", "talk_close", "join_try"}
 _WHO = {"addr": "str(64)", "origin": "str(200)"}
 
 
@@ -36,20 +42,33 @@ def fields(given: dict, spec: dict[str, str]) -> dict:
 def hello(core) -> dict:
     listed = json.dumps(registry.load(), sort_keys=True).encode()
     return {"pc": core.config.pc, "root_pub": b64u(core.key.public), "pin_set": core.pins.is_set,
-            "off": core.store.state["off"], "switches": core.config.switches,
+            "off": core.store.state["off"], "switches": {**core.config.switches, "web_control": core.login.first},
             "registry_sha": hashlib.sha256(listed).hexdigest()}
 
 
+def nonce(core) -> dict:
+    return {"nonce": core.sessions.nonce(), "login": core.login.is_set, "root_pub": b64u(core.key.public)}
+
+
 def auth(core, **given) -> dict:
-    answer = core.pairing.auth(**given)
+    answer = core.pairing.auth(passed=given.pop("pass", None), **given)
     core.spawn(core.changes.look())             # a restart that is planned, for this new session
     return answer
 
 
 def check(core, sid: str) -> dict:
     session = core.sessions.get(sid)
+    entry = core.devices.get(session.device)
     until = core.sessions.until_wall(session.device)
-    return {"unlocked": until is not None, "unlocked_until": until, "door": session.door, "device": session.device}
+    return {"unlocked": until is not None, "unlocked_until": until, "door": session.door, "device": session.device,
+            "look_until": core.login.look_until(entry), "control": core.devices.controls(entry),
+            "first": core.login.first_for(entry), "temp": entry["temp"], "login": bool(entry.get("login"))}
+
+
+def caa(core, caa: bool) -> bool:
+    core.caa = caa
+    core.peers.write()              # page.json says it
+    return True
 
 
 def active(core, sid: str) -> bool:
@@ -74,7 +93,7 @@ def log(core, ev: str, detail: dict, sid: str | None = None) -> bool:
     device = None
     if sid is not None:
         device = core.sessions.device_of(sid)
-    core.audit.write(ev, detail, device)
+    core.audit.from_agent(ev, detail, device)
     stuck = detail.get("code") == "failed"
     if ev == "change_reverted" and isinstance(detail.get("what"), str) and (stuck or sid is None):
         core.notices.reverted(detail["what"], stuck)        # with a sid he undid it himself and knows
@@ -88,11 +107,16 @@ def forward(core, app: str, title: str, body: str, chat: bool = True) -> bool:
     return True
 
 
-def notice(core, kind: str, text: str, view: str, tag: str, silent: bool = False) -> bool:
-    if kind not in ("job", "disk", "away") or (view and view not in registry.PAGES):
+async def notice(core, kind: str, text: str, view: str, tag: str, silent: bool = False,
+                 locked_by: str | None = None) -> bool:
+    """Whether somebody got it: a phone says so within PUSH_MAX seconds; the chat is sent to until Telegram has it."""
+    if kind not in ("job", "disk", "away", "bot") or (view and view not in registry.PAGES):
         raise VpcError("bad_args", "kind, view: not one of the list.")
-    core.notices.watched(kind, text, view, tag, silent)
-    return True
+    if locked_by is not None:
+        core.notices.locked(locked_by)              # this one is also a message in the chat, with a button
+        return True
+    took = core.notices.watched(kind, text, view, tag, silent).get("took")
+    return took is not None and await asyncio.shield(took)     # a caller that leaves must not cancel the delivery
 
 
 async def read(core, what: str):
@@ -105,14 +129,20 @@ _S = {"sid": "str(64)"}
 _SEALED = {**_S, "seal": "obj"}
 OPS = {  # op: (the function, its fields)
     "hello": (hello, {}),
-    "nonce": (lambda core: {"nonce": core.sessions.nonce()}, {}),
+    "nonce": (nonce, {}),
     "auth": (auth, {"nonce": "str(64)", "device": "str(16)", "sig": "str(128)", "platform": "str(20)",
-                    "init_data": "str(8192)?", **_WHO}),
+                    "init_data": "str(8192)?", "pub": "str(128)?", "pass": "str(2048)?", **_WHO}),
+    "login": (lambda core, **g: core.login.attempt(**g),
+              {"nonce": "str(64)", "pub": "str(128)", "sig": "str(128)", "browser": "str(20)", "os": "str(20)",
+               "own": "bool", "seal": "obj", "window": "str(16)?", **_WHO}),
+    "login_pass": (lambda core, sid, host: core.passes.give(sid, host), {**_S, "host": "str(200)"}),
+    "pass": (lambda core, **g: {"look_until": core.passes.renew(g["sid"], g["pass"])}, {**_S, "pass": "str(2048)"}),
+    "caa": (caa, {"caa": "bool"}),
     "pair": (lambda core, **g: core.pairing.pair(**g),
              {"nonce": "str(64)", "pub": "str(128)", "label": "str(200)", "platform": "str(20)", "mac": "str(64)",
-              "init_data": "str(8192)?", **_WHO}),
-    "web_begin": (lambda core, **g: core.web.begin(**g),
-                  {"nonce": "str(64)", "pub": "str(128)", "commit": "str(64)", **_WHO}),
+              "init_data": "str(8192)?", "own": "bool?", **_WHO}),
+    "web_begin":(lambda core, **g: core.web.begin(**g),
+                  {"nonce": "str(64)", "pub": "str(128)", "commit": "str(64)", "window": "str(16)?", **_WHO}),
     "web_reveal": (lambda core, **g: core.web.reveal(**g),
                    {"nonce": "str(64)", "req": "str(32)", "n_b": "str(64)", "browser": "str(20)", "os": "str(20)",
                     "own": "bool", **_WHO}),
@@ -123,83 +153,17 @@ OPS = {  # op: (the function, its fields)
     "act": (lambda core, **g: core.signed.act(**g),
             {**_S, "body": "str(4194304)", "sig": "str(128)", "opened_at": "num"}),
     "passkey_options": (lambda core, sid: core.unlocking.passkey_options(sid), _S),
-    "passkey_register": (lambda core, **g: core.unlocking.passkey_register(**g),
-                         {**_S, "cred_id": "str(1400)", "spki": "str(2800)", "alg": "int", "client_data": "str(8192)",
-                          "auth_data": "str(8192)"}),
     "bio_enroll": (lambda core, **g: core.unlocking.bio_enroll(**g), _SEALED),
     "log": (log, {"sid": "str(64)?", "ev": "str(20)", "detail": "obj"}),
     "forward": (forward, {"app": "str(200)", "title": "str(1000)", "body": "str(10000)", "chat": "bool?"}),
-    "notice": (notice, {"kind": "str(20)", "text": "str(300)", "view": "str(40)", "tag": "str(60)", "silent": "bool?"}),
+    "notice": (notice, {"kind": "str(20)", "text": "str(300)", "view": "str(40)", "tag": "str(60)", "silent": "bool?",
+                        "locked_by": "str(200)?"}),
     "read": (read, {"what": "str(20)"}),
 }
 
 
-# admin: from the agent only what looks or takes away; the rest from uid 0
-
-def _status(core) -> dict:
-    return {"on": not core.store.state["off"], "pin_set": core.pins.is_set, "devices": len(core.devices.all),
-            "browser_door": core.store.state["door"]}
-
-
-def _devices(core) -> dict:
-    return {"rows": core.devices.rows(), "browser_door": core.store.state["door"]}
-
-
-def _done(work):
-    def run(core, **given) -> bool:
-        work(core, **given)
-        return True
-    return run
-
-
-def _logged(event: str, work):
-    """Without an app there is no `act` line, so the event itself says it."""
-    def run(core) -> bool:
-        core.audit.write(event)
-        work(core)
-        return True
-    return run
-
-
-def _close_door(core) -> None:
-    core.audit.write("act", {"act": "vpc.web.door", "args": {"open": False}})
-    core.web.close()
-
-
-def _pair(core) -> dict:
-    core.trust_clock()
-    return core.pairing.new_code()
-
-
-async def _pin(core, new_pin: str) -> bool:
-    core.trust_clock()
-    await core.pins.set(new_pin)
-    core.lock_all()
-    core.audit.write("lock_all", {"why": "sudo vpc pin"})
-    return True
-
-
-def _on(core) -> None:
-    core.trust_clock()
-    core.on()
-
-
-def _log(core, verify: bool = False) -> dict:
-    return core.audit.verify() if verify else core.audit.rows(None, 200)
-
-
-ADMIN = {
-    "status": (_status, {}), "devices": (_devices, {}),
-    "remove": (_done(lambda core, device: core.devices.remove(device, "removed at the PC or in the chat")),
-               {"device": "str(16)"}),
-    "remove_browsers": (_done(lambda core: core.devices.remove_browsers()), {}),
-    "lock_all": (_logged("lock_all", lambda core: core.lock_all()), {}),
-    "off": (_logged("off", lambda core: core.off()), {}),
-    "deny_web": (_done(lambda core, req: core.web.deny(req)), {"req": "str(32)"}),
-    "close_door": (_done(_close_door), {}),
-}
-ROOT = {"pair": (_pair, {}), "pin": (_pin, {"new_pin": "str(200)"}), "on": (_done(_on), {}),
-        "log": (_log, {"verify": "bool?"})}
+OPS.update({**peers.OPS, **invite.OPS, **bottoken.OPS})
+_SETUPS = ("join", "leave", "reload", "setup")           # no command of their own: the setup sends them
 
 
 def find(request: dict, root: bool) -> tuple:
@@ -208,7 +172,8 @@ def find(request: dict, root: bool) -> tuple:
     if op == "admin":
         cmd = request.get("cmd")
         if isinstance(cmd, str) and cmd in ROOT and not root:
-            raise VpcError("refused", f"Only `sudo vpc {cmd}` does that.")
+            command = "setup" if cmd in _SETUPS else cmd.removesuffix("_set")
+            raise VpcError("refused", f"Only `sudo vpc {command}` does that.")
         work, spec = {**ADMIN, **ROOT}.get(cmd, (None, None)) if isinstance(cmd, str) else (None, None)
     else:
         work, spec = OPS.get(op, (None, None)) if isinstance(op, str) else (None, None)

@@ -5,16 +5,26 @@ import hashlib
 from vpc.common import registry
 from vpc.common.protocol import VpcError, lp
 
+from ..ops import fields
 from . import keys
 from .sessions import Session
 
 # These only take access away, or set the first PIN: also from a browser that is locked
-WITHOUT_UNLOCK = {"auth.lock", "auth.pin.set", "vpc.lock_all", "vpc.chat.close"}
+WITHOUT_UNLOCK = {"auth.lock", "auth.signout", "auth.pin.set", "vpc.lock_all", "vpc.chat.close"}
 # What lets somebody in, or can do anything afterwards, asks every time, also within danger_minutes
-OWN_PROOF = {"auth.pin.change", "vpc.pair.code", "vpc.web.approve", "term.root.new"}
+OWN_PROOF = {"auth.pin.change", "vpc.pair.code", "vpc.web.approve", "term.root.new", "vpc.chat.files", "vpc.login.set",
+             "vpc.login.trust", "vpc.login.control", "vpc.pc.invite", "vpc.pc.alone", "vpc.bot.set"}
+# A browser that is only for today lets nobody in and changes no door
+NOT_FOR_TODAY = {"vpc.pair.code", "vpc.web.approve", "vpc.bot.set", "auth.pin.set", "auth.pin.change"}
+NOT_FOR_TODAY_AREAS = ("vpc.login.", "vpc.pc.")
+TODAY = "This browser is only signed in for today. Use your phone for that."
+PHONE = "This browser may only look. Confirm it on your phone first."
 # Their answer is secret: there has to be a seal that it can go back in
-SECRET_ANSWER = {"vpc.pair.code", "net.wifi.share"}
-_BODY = {"sid", "seq", "act", "args", "seal"}
+SECRET_ANSWER = {"vpc.pair.code", "net.wifi.share", "vpc.pc.invite"}
+# Signed like an action, though the registry has none of that name (6.2)
+PASSKEY = {"cred_id": "str(1400)", "spki": "str(2800)", "alg": "int", "client_data": "str(8192)",
+           "auth_data": "str(8192)"}
+_BODY = {"sid", "seq", "epoch", "act", "args", "seal"}
 
 
 class Signed:
@@ -31,13 +41,20 @@ class Signed:
             if entry:                           # signed by him: the log may name it, also when it is refused below
                 what, args = entry["id"], request.get("args")
             self._count(session, request)
+            if not entry and request.get("act") == "passkey_register" and isinstance(request.get("args"), dict):
+                what = "passkey_register"       # the log names it; its keys say nothing there
+                self._may(session, what, "U", request.get("epoch"))
+                done = await self.core.unlocking.passkey_register(sid, request.get("seal"),
+                                                                  **fields(request["args"], PASSKEY))
+                self._log(session, "act", what, None)
+                return {"result": done}
             if not entry:
                 raise VpcError("unknown_action", "This PC does not know that action.")
             try:
                 clean = registry.validate(what, args)
             except ValueError as error:
                 raise VpcError("bad_args", str(error)) from None
-            answer = await self._run(session, entry, clean, request.get("seal"), opened_at)
+            answer = await self._run(session, entry, clean, request.get("seal"), request.get("epoch"), opened_at)
         except VpcError as error:
             self._log(session, "act_fail", what, args, error.code)
             raise
@@ -69,20 +86,25 @@ class Signed:
             raise VpcError("refused", "This was sent before.")
         session.seq = seq
 
-    async def _run(self, session: Session, entry: dict, args: dict, seal: object, opened_at: float) -> dict:
+    async def _run(self, session: Session, entry: dict, args: dict, seal: object, epoch: object,
+                   opened_at: float) -> dict:
         core, act = self.core, entry["id"]
         level = registry.level_for(act, core.config.shared)
         if entry["by"] != "R" and level != "D":
             raise VpcError("bad_args", "That action goes to the agent.")
-        self._may(session, act, level)
+        self._may(session, act, level, epoch)
         if core.config.switches["updates"] == "list_only" and (
                 args.get("on") if act == "sys.auto_updates" else act.startswith("pkg.") and act != "pkg.apt.refresh"):
             raise VpcError("refused", f"Packages of {core.config.pc} are only listed here, not changed.")
+        disturbs = act.startswith("pkg.") or (act.startswith("power.") and act != "power.cancel")
+        if disturbs and core.config.setup_runs():       # 27.6; asked before his PIN is
+            raise VpcError("busy", f"A setup of {core.config.pc} is running. Try again when it has ended.")
         opened = None if seal is None else core.unlocking.open(session, seal)
         if act in SECRET_ANSWER and not opened:
             raise VpcError("bad_args", "The answer is secret and needs a seal.")
         proof = await self._danger(session, act, opened) if level == "D" else None
-        if level != "L" and entry["log"]:       # the rest a page asks by itself, with nobody there
+        # the rest a page asks by itself, with nobody there; so does a queue for the address of its next file
+        if level != "L" and entry["log"] and act != "rfiles.upload":
             core.sessions.use(session.device)
         if entry["by"] == "A":
             return {"allow": {"act": act, "args": args}}
@@ -97,12 +119,19 @@ class Signed:
             await core.changes.way.outdate({args["uuid"]})
         return {"result": data}
 
-    def _may(self, session: Session, act: str, level: str) -> None:
+    def _may(self, session: Session, act: str, level: str, epoch: object) -> None:
+        device = self.core.devices.get(session.device)
+        if not self.core.devices.controls(device) and act not in registry.LOOK_ONLY:
+            raise VpcError("need_phone", PHONE)
+        if device["temp"] and (act in NOT_FOR_TODAY or act.startswith(NOT_FOR_TODAY_AREAS)):
+            raise VpcError("refused", TODAY)
         if act in WITHOUT_UNLOCK or (level == "L" and session.door == "tg"):
             return
         if not self.core.pins.is_set:
             raise VpcError("need_pin_setup", f"{self.core.config.pc} has no PIN yet.")
         self.core.sessions.need(session.device)
+        if epoch != session.epoch:      # signed before the last lock or unlock, and held back since
+            raise VpcError("locked", "This was signed before the last lock.")
 
     async def _danger(self, session: Session, act: str, opened) -> str | None:
         """What proved a `D` action: pin, bio, passkey, or None for a proof that is still young enough."""

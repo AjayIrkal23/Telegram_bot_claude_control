@@ -44,6 +44,15 @@ describe('the tabs of a computer', () => {
     expect(front_()).toContain('notes');
   });
 
+  it('gives the keyboard back to the terminal in front when he chooses it once more', async () => {
+    await open();
+    await waitFor(() => expect(FakeEmulator.all.at(-1)?.focused).toBeGreaterThan(0));
+    const emulator = FakeEmulator.all.at(-1)!;
+    const before = emulator.focused;
+    fireEvent.click(tab(/journal/));
+    await waitFor(() => expect(emulator.focused).toBe(before + 1));
+  });
+
   it('shows one of root that he has just opened before the list knows it, and asks the right service for it', async () => {
     const view = await open();
     fireEvent.click(screen.getByRole('button', { name: 'New terminal' }));
@@ -155,7 +164,7 @@ describe('the list of a phone', () => {
     expect(screen.getByText('journalctl · /var/log · opened 12 min ago')).toBeTruthy();
     fireEvent.click(screen.getByText('notes'));
     expect(currentPath()).toEqual(['mercy', 'terminal', 't2']);
-    fireEvent.click(await screen.findByRole('button', { name: 'Back to the list' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Back' }));
     expect(currentPath()).toEqual(['mercy', 'terminal']);
   });
 

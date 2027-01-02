@@ -26,6 +26,7 @@ export function useStage(host: RefObject<HTMLElement | null>, { id, root, touch,
   // The font and the system change without a new stage.
   }, [name, id, root, touch, act]);
 
+  useEffect(() => { if (!unlocked) stage?.wipe(); }, [stage, unlocked]);             // also when it ends while the PC does not answer; and before the next line
   useEffect(() => { stage?.allow(session === 'ready' && unlocked, (session === 'ready' || session === 'locked') && !unlocked); }, [stage, session, unlocked]);
   useEffect(() => { stage?.hide(hidden); }, [stage, hidden]);
   useEffect(() => { stage?.font(font); }, [stage, font]);

@@ -108,6 +108,29 @@ async def test_a_failure_is_not_remembered(lab, board):
 
 
 @scenario
+async def test_a_slow_board_is_not_asked_by_two_at_once(lab, board):
+    """Each question makes it slower. After 30 s the first may still be on its way."""
+    async with lab(shared=True) as it:
+        begun, answered = [], asyncio.Event()
+
+        async def run(argv, *_):
+            begun.append(argv)
+            await answered.wait()
+            return 0, next(answer["out"] for answer in ANSWERS if answer["argv"] == argv), ""
+
+        it.core.run = run
+        waiting = []
+        for _ in range(3):
+            waiting.append(asyncio.ensure_future(it.op("read", what="bmc")))
+            await asyncio.sleep(0.01)
+            it.pass_time(31)
+            it.core.clock.look()
+        assert len(begun) == 1
+        answered.set()
+        assert {(await answer)["power_w"] for answer in waiting} == {510}
+
+
+@scenario
 async def test_a_pc_without_a_board(lab, board):
     board.unlink()
     async with lab(answers=ANSWERS) as it:

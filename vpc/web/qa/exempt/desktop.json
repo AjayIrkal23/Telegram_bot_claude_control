@@ -1,0 +1,7 @@
+{
+  "src/areas/desktop/values.tsx#DisplaysValue": "Returns plain words or null, so the check build records no element of it. src/areas/desktop/values.test.tsx reads the words on the settings list.",
+  "src/areas/desktop/values.tsx#NotificationsValue": "Returns plain words or null, so the check build records no element of it. src/areas/desktop/values.test.tsx reads the words on the settings list.",
+  "src/areas/desktop/values.tsx#AboutValue": "Returns plain words or null, so the check build records no element of it. src/areas/desktop/values.test.tsx reads the words on the settings list.",
+  "src/areas/desktop/values.tsx#GuardValue": "Returns plain words or null, so the check build records no element of it. src/areas/desktop/values.test.tsx reads the words on the settings list.",
+  "src/areas/desktop/quick.tsx#settingSwitch/QuickSwitch.onToggle[0]": "The switch stands on the overview and Home; no scene of the desktop pages draws it. src/areas/desktop/desktop.test.tsx 'shows the state of the PC and writes the other one' presses both."
+}

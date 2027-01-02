@@ -25,8 +25,8 @@ TOPICS = ["net", "wifi", "net_saved", "netuse", "speed", "bt", "sound", "media",
 
 def test_the_areas_hold_exactly_the_actions_of_the_registry_that_the_agent_runs():
     mine = {a for a, entry in registry.load().items() if entry["by"] == "A" and entry["panel"] in (
-        "wifi", "cable", "addresses", "vpn", "proxy", "usage", "speed", "bluetooth", "sound", "media", "printers",
-        "cameras", "drives")}
+        "wifi", "cable", "addresses", "vpn", "proxy", "ports", "usage", "speed", "bluetooth", "sound", "media",
+        "printers", "cameras", "drives") and not a.startswith("talk.")}         # areas/talk.py serves these
     assert mine == set(ACTIONS) == set(network.HANDLERS) | set(devices.HANDLERS)
     assert set(TOPICS) == set(network.TOPICS) | set(devices.TOPICS)
     assert set(ROOT_ACTIONS) >= {"net.wifi.radio", "net.ip.set", "drive.unlock", "net.firewall.enable"}

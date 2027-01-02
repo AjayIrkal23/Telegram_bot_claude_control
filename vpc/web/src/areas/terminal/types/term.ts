@@ -16,7 +16,8 @@ export type TermState = { alternate_on: boolean; mouse: boolean; command: string
  * - `ended`: what ran in it has ended, its last words can be read. `gone`: there is no such terminal any more.
  */
 export type Phase = 'connecting' | 'open' | 'away' | 'locked' | 'ended' | 'gone';
-export type LineState = { phase: Phase; title: string; state: TermState | null; status: number | null };
+/** `why`: the PC answers, but does not open it, and these are its words. */
+export type LineState = { phase: Phase; title: string; state: TermState | null; status: number | null; why?: string };
 
 /** Which terminal, on which PC. */
 export type Place = { pc: string; id: string };

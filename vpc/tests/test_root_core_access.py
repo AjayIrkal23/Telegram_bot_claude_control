@@ -7,7 +7,7 @@ from urllib.parse import parse_qsl, urlencode
 
 import pytest
 
-from vpc.common.protocol import VpcError
+from vpc.common.protocol import VpcError, b64u
 from vpc.root.auth import telegram as init
 from vpc.root.config import TELEGRAM_KEY
 from vpc.tests.fixtures.rootdevices import PIN  # noqa: F401
@@ -28,7 +28,7 @@ THEN, BOT_ID, USER = 1733584792, 7342037359, 279058397
 
 
 def config(bot=BOT_ID, owner=USER):
-    return types.SimpleNamespace(telegram_key=TELEGRAM_KEY, bot_ids=[1, bot], owner_ids=[owner])
+    return types.SimpleNamespace(telegram_key=TELEGRAM_KEY, bot_ids=[1, bot], owner_ids=[owner], peer_bots=tuple)
 
 
 def test_real_telegram_data_passes():
@@ -58,6 +58,21 @@ def test_other_telegram_data_does_not(data, settings, now, code):
     assert caught.value.code == code
 
 
+def test_a_clock_that_is_behind_is_not_called_an_old_app():
+    """Opening the app again, as the other text says, would never help."""
+    with pytest.raises(VpcError) as caught:
+        init.verify(REAL, config(), THEN - 120, init.AGE_AUTH)
+    assert "clock" in caught.value.msg and "too long" not in caught.value.msg
+
+
+def test_an_empty_field_belongs_to_what_telegram_signed(telegram):  # noqa: F811
+    settings = types.SimpleNamespace(telegram_key=telegram.public, bot_ids=[7], owner_ids=[5], peer_bots=tuple)
+    fields = {"auth_date": str(THEN), "start_param": "", "user": '{"id":5}'}
+    signed = "7:WebAppData\n" + "\n".join(f"{key}={value}" for key, value in fields.items())
+    data = urlencode({**fields, "signature": b64u(telegram.key.sign(signed.encode()))})
+    assert init.verify(data, settings, THEN, init.AGE_AUTH) == 5
+
+
 def test_who_has_the_bots_token_cannot_make_telegram_data():
     """girni holds the token: a `hash` that fits it proves nothing here."""
     token = f"{BOT_ID}:leaked"
@@ -78,8 +93,10 @@ async def test_a_phone_pairs_with_a_code_and_unlocks_with_the_pin(lab):
         paired = await phone.pair("Ajay's phone")  # checks the PC's mac in WebCrypto too
         assert set(paired) == {"device", "root_pub", "mac"}
         got = await phone.auth()
-        assert set(got) == {"sid", "device", "unlocked_until", "methods", "pin_set", "root_pub"}
-        assert got["device"] == {"id": phone.device, "label": "Ajay's phone", "door": "tg", "phone": True}
+        assert set(got) == {"sid", "device", "unlocked_until", "methods", "pin_set", "root_pub", "look_until", "first",
+                            "epoch"}                            # contracts 5.1 ready, 6.2, 25.4
+        assert got["device"] == {"id": phone.device, "label": "Ajay's phone", "door": "tg", "phone": True,
+                                 "control": True, "own": True}
         assert got["unlocked_until"] is None and got["methods"] == ["pin"] and got["pin_set"]
         until = (await phone.unlock())["unlocked_until"]
         assert abs(until - it.core.clock.wall() - 900) < 3
@@ -88,6 +105,11 @@ async def test_a_phone_pairs_with_a_code_and_unlocks_with_the_pin(lab):
             "unlocked_until": until,
             "door": "tg",
             "device": phone.device,
+            "look_until": None,         # contracts 8, what the web login adds
+            "control": True,
+            "first": None,
+            "temp": False,
+            "login": False,
         }
         assert [line["ev"] for line in it.audit()] == ["start", "lock_all", "pair", "auth", "unlock"]
 

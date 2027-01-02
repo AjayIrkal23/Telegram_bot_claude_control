@@ -25,7 +25,7 @@ def test_what_is_danger_on_a_shared_pc_is_held_and_always_asks():
     assert mercy["net.wifi.radio"]["ask_if"] == {"on": False} and mercy["net.wifi.radio"]["ask"] == "tap"
     radio = girni["net.wifi.radio"]
     assert (radio["level"], radio["ask"], radio["ask_if"]) == ("D", "hold", {})
-    assert radio["before"] == "Turn Wi-Fi {on} on {pc}?" and radio["after"] == "Wi-Fi is {on}."
+    assert radio["before"] == "Turn {on} Wi-Fi on {pc}?" and radio["after"] == "Wi-Fi is {on}."
     assert "level_shared" not in radio
 
 
@@ -38,16 +38,55 @@ def test_what_can_ask_has_a_text_on_both_pcs():
                 assert entry["before"].strip().endswith(ends), entry["id"]
 
 
+def test_no_question_says_on_twice():
+    """The page writes "on" or "off" for a switch: before "on {pc}" that reads "Turn the firewall on on mercy?"."""
+    for entry in registry.for_pc("mercy", False):
+        switches = [name for name, kind in entry["args"].items() if str(kind).startswith("bool")]
+        assert not [name for name in switches if f"{{{name}}} on {{pc}}" in entry["before"]], entry["id"]
+
+
 def test_texts_of_the_one_pc():
     girni, mercy, other = of("girni", True), of("mercy", False), of("third", False)
-    assert mercy["pm2.op"]["before"] == "{op} {name} on {pc}?"
-    assert "Colleagues use it" in girni["pm2.op"]["before"]
-    assert mercy["power.logout"]["before"].startswith("Log out of {pc}? Apps close and the PC waits at the login screen")
+    # What each op does is said by the page (web/src/areas/system/Pm2Tab.tsx): a stop, a start and a restart cost different things.
+    assert girni["pm2.op"]["before"] == mercy["pm2.op"]["before"] == "{op} {name} on {pc}?{note}"
+    assert girni["power.reboot"]["before"].startswith("Restart {pc} {when}? {stops} What runs in terminal windows does not")
+    asked = "Log out of {pc}? Apps close and the PC waits at the login screen"
+    assert mercy["power.logout"]["before"].startswith(asked)
     assert girni["power.logout"]["before"] == mercy["power.logout"]["before"] + (
-        " The licence app and data uploader in terminal windows stop and do not start again.")
-    assert girni["files.trash"]["before"].endswith("girni empties the trash every 10 minutes.")
-    assert "10 minutes" not in mercy["files.trash"]["before"]
-    assert other["power.reboot"]["before"] == "Restart {pc}?"
+        " What others run in terminal windows stops and does not start again by itself.")
+    assert girni["files.trash"]["before"] == "Move {n} to the trash of {pc}? It may be emptied there without notice."
+    assert mercy["files.trash"]["before"] == "Move {n} to the trash of {pc}?"
+    assert other["power.reboot"]["before"] == "Restart {pc} {when}?"
+
+
+def test_a_restart_says_when_it_waits_for_a_password_at_its_own_keyboard(monkeypatch, tmp_path):
+    table_of_disks = tmp_path / "crypttab"
+    monkeypatch.setattr(registry, "CRYPTTAB", str(table_of_disks))
+    for lines, told in (("", False), ("# none\n", False), ("data UUID=1 /etc/keys/data luks\n", False),
+                        ("root UUID=2 none luks\n", True), ("swap /dev/sda2 /dev/urandom swap\nroot UUID=3 -\n", True)):
+        table_of_disks.write_text(lines)
+        for shared in (False, True):
+            before = of("attic", shared)["power.reboot"]["before"]
+            assert "{disk}" not in before and ("disk password at its own keyboard" in before) is told, (lines, shared)
+
+
+def test_no_word_of_a_disk_password_where_the_pc_starts_by_itself(monkeypatch, tmp_path):
+    table_of_disks, dracut = tmp_path / "crypttab", tmp_path / "dracut"
+    monkeypatch.setattr(registry, "CRYPTTAB", str(table_of_disks))
+    monkeypatch.setattr(registry, "DRACUT", str(dracut))
+
+    def told(options: str) -> bool:
+        table_of_disks.write_text(f"data UUID=1 none {options}\n")
+        return "disk password" in of("attic", False)["power.reboot"]["before"]
+
+    # neither option says that nobody asks: the initramfs ignores noauto, and fstab may still mount such a disk
+    assert told("luks,noauto") and told("luks,nofail") and told("luks,initramfs,nofail")
+    assert told("luks,tpm2-device=auto")                                # initramfs-tools ignores the option and asks
+    dracut.touch()
+    assert not told("luks,tpm2-device=auto")                            # dracut lets the TPM open it
+    assert told("luks,tpm2-device=auto,tpm2-pin=yes") and told("luks,fido2-device=auto")    # both want him there
+    table_of_disks.write_text("root UUID=2 none luks\ndata UUID=1 none luks,tpm2-device=auto\n")   # one is enough
+    assert "disk password" in of("attic", False)["power.reboot"]["before"]
 
 
 def test_a_new_root_terminal_asks_each_time_and_names_the_pc(monkeypatch):

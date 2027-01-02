@@ -17,12 +17,24 @@
   font-weight: 600;
 }
 
+/* Over the picture, where the top bar of a desktop is empty: it comes and goes with every key there, and the picture may not move under his finger. */
 .others {
-  flex: none;
-  align-self: flex-start;
-  margin: var(--space-2) var(--space-12);
-  color: var(--hint);
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  right: 25%;
+  padding: var(--space-4) var(--space-12);
+  border-radius: 0 0 var(--corner) var(--corner);
+  background: var(--over-ground);
+  box-shadow: var(--over-edge);
   font-size: var(--size-note);
+  font-weight: 600;
+  pointer-events: none;
+}
+
+.none {
+  margin-bottom: var(--space-12);
+  color: var(--hint);
 }
 
 .cover {

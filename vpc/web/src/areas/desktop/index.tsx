@@ -11,6 +11,7 @@ import { KeyboardPage } from './KeyboardPage.tsx';
 import { NotificationsPage } from './NotificationsPage.tsx';
 import { DND, NIGHT } from './quick.tsx';
 import { CLOCK, LANGUAGE, rowsPage } from './rowPages.tsx';
+import { AboutValue, DisplaysValue, GuardValue, NotificationsValue } from './values.tsx';
 import { WindowsPage } from './WindowsPage.tsx';
 
 type More = Partial<AreaDef>;
@@ -24,16 +25,16 @@ const desk = page.bind(null, 'desktop');
 const rows = (title: string, panel: string, ids?: string[]) => rowsPage(title, panel, ids);
 
 const areas: AreaDef[] = [
-  device('displays', 'Displays', IconDeviceDesktop, 330, 'monitor screen resolution scale rotate night light', DisplaysPage, { needs: ['desktop'], quick: NIGHT }),
+  device('displays', 'Displays', IconDeviceDesktop, 330, 'monitor screen resolution scale rotate night light', DisplaysPage, { needs: ['desktop'], quick: NIGHT, Value: DisplaysValue }),
   device('mouse', 'Mouse', IconMouse, 380, 'touchpad pointer speed left handed scroll', rows('Mouse', 'mouse')),
   device('keyboard', 'Keyboard', IconKeyboard, 390, 'layout language typing shortcuts keys', KeyboardPage),
   system('datetime', 'Date and time', IconCalendarTime, 470, 'clock time zone ntp', rows('Date and time', 'region', CLOCK)),
   system('region', 'Region', IconWorld, 480, 'language formats locale', rows('Region', 'region', LANGUAGE)),
-  system('about', 'About', IconInfoCircle, 490, 'version ubuntu hardware', rows('About', 'about')),
+  system('about', 'About', IconInfoCircle, 490, 'version ubuntu hardware', rows('About', 'about'), { Value: AboutValue }),
   desk('appearance', 'Appearance', IconBrush, 500, 'theme dark light accent wallpaper background', rows('Appearance', 'appearance')),
   desk('dock', 'Dock', IconAlignBoxBottomCenter, 510, 'ubuntu desktop taskbar icons tiling', rows('Dock', 'dock')),
   desk('multitasking', 'Multitasking', IconLayoutGrid, 520, 'workspaces hot corner virtual desktops', rows('Multitasking', 'multitasking')),
-  desk('notifications', 'Notifications', IconBell, 530, 'do not disturb popups forward', NotificationsPage, { quick: DND }),
+  desk('notifications', 'Notifications', IconBell, 530, 'do not disturb popups forward', NotificationsPage, { quick: DND, Value: NotificationsValue }),
   desk('search', 'Search', IconSearch, 540, 'activities results folders', rows('Search', 'search')),
   desk('apps', 'Apps', IconApps, 550, 'programs software default permissions start open removable media autorun', AppsPage),
   desk('windows', 'Windows', IconAppWindow, 560, 'close force quit switch open', WindowsPage, { needs: ['desktop'] }),
@@ -43,6 +44,6 @@ const areas: AreaDef[] = [
   desk('sharing', 'Sharing', IconShare, 600, 'remote desktop media ssh name', rows('Sharing', 'sharing')),
   desk('color', 'Colour', IconPalette, 610, 'color profile icc monitor', rows('Colour', 'color')),
   desk('accounts', 'Online accounts', IconUserCircle, 620, 'google microsoft nextcloud', rows('Online accounts', 'accounts')),
-  desk('guard', 'Face Guard', IconFaceId, 630, 'camera face lock unlock', GuardPage, { needs: ['face_guard'] }),
+  desk('guard', 'Face Guard', IconFaceId, 630, 'camera face lock unlock', GuardPage, { needs: ['face_guard'], Value: GuardValue }),
 ];
 export default areas;

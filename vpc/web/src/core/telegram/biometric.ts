@@ -1,4 +1,4 @@
-import { getConfig } from '../state/app.ts';
+import { getConfig, getLinks } from '../state/app.ts';
 import { at, isPhone, tg } from './telegram.ts';
 
 /**
@@ -12,11 +12,17 @@ const manager = () => tg!.BiometricManager;
 /** Only on the first PC's page: a page that another PC delivers must never read the first one's token. */
 export const mayUseFingerprint = (): boolean => isPhone && at('7.2') && getConfig().pc === getConfig().pcs[0]?.name;
 
+/** `init` calls back only the first time, and perhaps only one of those who ask meanwhile: they all wait for the same start. */
+let starting: Promise<void> | null = null;
+
 /** Whether this phone has a fingerprint or a face to offer. */
-export function fingerprintReady(): Promise<boolean> {
-  if (!mayUseFingerprint()) return Promise.resolve(false);
-  if (manager().isInited) return Promise.resolve(manager().isBiometricAvailable);     // `init` calls back only the first time
-  return new Promise((resolve) => manager().init(() => resolve(manager().isBiometricAvailable)));
+export async function fingerprintReady(): Promise<boolean> {
+  if (!mayUseFingerprint()) return false;
+  if (!manager().isInited) {
+    starting ??= new Promise<void>((resolve) => { manager().init(() => resolve()); }).finally(() => { starting = null; });
+    await starting;
+  }
+  return manager().isBiometricAvailable;
 }
 
 export const fingerprintSaved = async (): Promise<boolean> =>
@@ -60,7 +66,8 @@ export async function readFingerprint(pc: string, reason: string): Promise<Finge
 export async function saveFingerprint(pc: string, token: string): Promise<boolean> {
   if (!await fingerprintReady()) return false;
   if (!manager().isAccessGranted) {
-    const granted = await new Promise<boolean>((resolve) => manager().requestAccess({ reason: 'Unlock your PCs without typing the PIN' }, resolve));
+    const what = getLinks().length === 1 ? getLinks()[0].pc.name : 'your PCs';
+    const granted = await new Promise<boolean>((resolve) => manager().requestAccess({ reason: `Unlock ${what} without typing the PIN` }, resolve));
     if (!granted) return false;
   }
   const tokens = await readTokens('Add this PC to your fingerprint');

@@ -1,16 +1,26 @@
-import { Empty, ErrorState, formatBytes, Loading, Meter, Row, Screen, Section, usePc, useTopic } from '../../core/index.ts';
+import { Empty, formatBytes, Meter, Row, Screen, Section, usePc } from '../../core/index.ts';
+import { Trouble } from '../system/Trouble.tsx';
 import type { Gpu, Live } from '../system/types.ts';
 import { degrees, percent, usedOf } from './figures.ts';
 import css from './overview.module.css';
+import { Silent } from './Silent.tsx';
+import { Unread } from './Unread.tsx';
+import { useAsked } from './useAsked.ts';
 
 export function GpuPage() {
   const pc = usePc();
-  const { data, error } = useTopic<Live>('live');
+  const { data, error, stale, again } = useAsked<Live>('live');
   return (
-    <Screen title="Graphics">
-      {!data && (error ? <ErrorState error={error} /> : <Loading shape="block" />)}
-      {data && !data.gpu.length && <Empty text={`No graphics unit of ${pc.name} reports figures.`} />}
-      {data?.gpu.map((gpu, i) => <Card key={`${gpu.name}-${i}`} gpu={gpu} />)}
+    <Screen title="Graphics" wide>
+      {data && <Silent />}
+      {!data && <Unread error={error} again={again} />}
+      {data && <Trouble error={error} again={again} />}
+      {data && (
+        <div className={css.old} data-stale={stale || undefined}>
+          {!data.gpu.length && <Empty text={`No graphics unit of ${pc.name} reports figures.`} />}
+          <div className={css.cards}>{data.gpu.map((gpu, i) => <div key={`${gpu.name}-${i}`}><Card gpu={gpu} /></div>)}</div>
+        </div>
+      )}
     </Screen>
   );
 }

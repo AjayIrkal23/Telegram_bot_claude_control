@@ -71,6 +71,16 @@ async def test_a_change_that_would_take_the_link_with_it(lab, act):
         assert runs(it) == []
 
 
+@scenario
+async def test_on_a_pc_that_removes_the_settings_too(lab):
+    """APT::Get::Purge in apt's own settings: then the simulation says Purg for what goes."""
+    async with lab(answers=tried(REMOVE_HTOP.replace("Remv", "Purg"))) as it:
+        await it.verb("pkg.apt.remove", {"names": ["htop"]})
+    async with lab(answers=tried(REMOVE_NM.replace("Remv", "Purg"))) as it:
+        error = await refused(it.verb("pkg.apt.remove", {"names": ["foo"]}), "refused")
+        assert "network-manager" in error.msg and runs(it) == []
+
+
 @pytest.mark.parametrize("act", APT_ACTS)
 @pytest.mark.parametrize(
     "text, rc",

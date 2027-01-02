@@ -1,0 +1,77 @@
+/* What stands above the phone's keyboard. */
+.keyBar {
+  flex: none;
+}
+
+.keyLine {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  padding-right: var(--space-4);
+}
+
+/* The PC's sign stands in the free first place of the second row: both rows begin alike, and the picture loses no line. */
+.pc {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: center;
+  justify-items: center;
+  width: calc((100% - var(--target) - var(--space-4)) / 6);
+  height: max(var(--target), 46px);
+  font-size: var(--size-note);
+}
+
+.pc b {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Every key is on view: in two rows on an upright phone, the arrows under the thumb. A row that scrolls hid three of them. */
+.keyLine > :first-child {
+  display: grid;
+  flex: 1;
+  grid-template-columns: repeat(6, minmax(max-content, 1fr));
+  min-width: 0;
+}
+
+.keyLine > :first-child > :nth-child(7) {
+  grid-column: 2;
+}
+
+@container app (min-width: 38rem) {
+  .keyLine > :first-child {
+    grid-template-columns: repeat(11, minmax(max-content, 1fr));
+  }
+
+  .keyLine > :first-child > :nth-child(7) {
+    grid-column: auto;
+  }
+
+  /* One row here, without a free place: the sign stands before it. */
+  .pc {
+    position: static;
+    flex: none;
+    order: -1;
+    width: auto;
+    max-width: 8rem;
+    padding: 0 var(--space-8);
+  }
+}
+
+.hide {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--target);
+  height: var(--target);
+  border-radius: var(--corner);
+}
+
+.hide:active {
+  background: var(--soft);
+}

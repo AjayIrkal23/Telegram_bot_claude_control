@@ -1,54 +1,160 @@
-.tiles {
+/* One column on a phone: the one thing and the switches, the figures, the programs. */
+.board {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-8);
-  margin-top: var(--space-12);
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--between);
 }
 
-.tiles[data-stale] {
+.board > * {
+  min-width: 0;
+}
+
+/* Two columns side by side, the programs below the figures. */
+@container app (min-width: 44rem) {
+  .board {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    column-gap: var(--space-32);
+  }
+
+  .first {
+    grid-row: span 2;
+  }
+}
+
+/* Three columns only where the first still takes two quick switches side by side. */
+@container app (min-width: 70rem) {
+  .board {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(0, 20rem);
+  }
+
+  .first {
+    grid-row: auto;
+  }
+
+  /* The line is as long as the page, however few programs there are. */
+  .busiest {
+    align-self: stretch;
+    padding-left: var(--space-32);
+    border-left: var(--hairline);
+  }
+}
+
+.head {
+  overflow-wrap: anywhere;
+  font-size: var(--size-figure);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.2728;
+  text-wrap: balance;
+}
+
+.head button {
+  display: block;
+  width: 100%;
+  min-height: var(--target);
+  border-radius: var(--corner);
+  text-align: left;
+}
+
+.head small {
+  display: block;
   color: var(--hint);
+  font-size: var(--size-row);
+  font-weight: 400;
+  letter-spacing: 0;
+}
+
+.head[data-warn],
+.warn {
+  color: var(--warn);
+}
+
+.unread {
+  color: var(--hint);
+  font-size: var(--size-note);
+}
+
+.switches {
+  margin-top: var(--between);
+}
+
+/* The core dims the name of a quick switch while it is pressed: here the word under the pointer keeps its ink. */
+.switches button:active:enabled {
+  color: var(--text);
+}
+
+/* A figure that is still asked for: the bar of the quick switches. */
+.wait {
+  display: inline-block;
+  width: 36px;
+  height: 12px;
+  border-radius: 4px;
+  background: var(--soft);
+}
+
+/* "Try again" and "Try now" stand beside their sentence, not at the far end of the line. */
+div.beside {
+  justify-content: flex-start;
+}
+
+/* The bars and lines of old values are greyed too: they take the colour of text. */
+.old[data-stale] {
+  --text: var(--hint);
+
+  color: var(--text);
+}
+
+/* The course of the processor: its name, the figure, and ten minutes below. */
+.course {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-4) var(--space-8);
+  width: 100%;
+  margin-bottom: var(--space-8);
+  text-align: left;
+}
+
+.course > span {
+  flex: 1;
+}
+
+.course small {
+  color: var(--hint);
+  font-size: var(--size-note);
+}
+
+.course b {
+  font-size: var(--size-title);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.course svg {
+  flex: 0 0 100%;
+  height: 4.5rem;
 }
 
 @container app (min-width: 60rem) {
-  .tiles {
-    grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+  .course svg {
+    height: 9rem;
   }
 }
 
-.grid {
-  margin-top: var(--space-12);
+/* With its course it is higher than a row: the same room above it as between two others. */
+.network {
+  padding-block: var(--space-8);
 }
 
-@container app (max-width: 59.9rem) {
-  .whole {
-    grid-column: 1 / -1;
+@media (hover: hover) {
+  .head button:hover,
+  .old > button:hover,
+  .network > button:hover {
+    border-radius: var(--corner);
+    background: var(--softer);
+    box-shadow: calc(-1 * var(--space-8)) 0 var(--softer), var(--space-8) 0 var(--softer);
   }
-}
-
-.needs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-8);
-  padding: 0 var(--space-12) var(--space-12);
-}
-
-.net {
-  font-size: var(--size-title);
-}
-
-.top {
-  display: block;
-  overflow: hidden;
-  font-size: var(--size-row);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.second {
-  overflow: hidden;
-  font-size: var(--size-label);
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 /* A large figure above a chart. */
@@ -57,7 +163,7 @@
   align-items: baseline;
   justify-content: space-between;
   gap: var(--space-8);
-  padding: var(--space-10) var(--space-16) 0;
+  padding-top: var(--space-10);
 }
 
 .figure b {
@@ -72,24 +178,27 @@
 }
 
 .chart {
+  touch-action: pan-y;
   height: calc(var(--tile) * 1.5);
-  margin: var(--space-4) var(--space-8) var(--space-8);
+  margin: var(--space-4) 0 var(--space-8);
   font-family: var(--font);
   font-size: var(--size-note);
 }
 
+.chart :global(.u-hz .u-cursor-x) {
+  border-right: 1px solid var(--hint);
+}
+
 .cores {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(var(--across), minmax(0, var(--space-32)));
   gap: var(--space-2);
-  padding: var(--space-12) var(--space-16);
+  padding: var(--space-12) 0;
 }
 
 .cores > span {
   display: flex;
-  flex: 1 0 var(--space-8);
   align-items: flex-end;
-  max-width: var(--space-20);
   height: var(--bar);
   overflow: hidden;
   border-radius: min(var(--corner), 4px);
@@ -99,13 +208,30 @@
 .cores i {
   display: block;
   width: 100%;
-  background: var(--line, var(--text));
-}
-
-.cores i[data-high] {
-  background: var(--danger);
+  background: var(--text);
 }
 
 .meter {
-  padding: 0 var(--space-16) var(--space-10);
+  padding-bottom: var(--space-10);
+}
+
+/* A page of one figure: what it shows and the programs below each other, or side by side where there is room. */
+.pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--between) var(--space-32);
+}
+
+@container app (min-width: 44rem) {
+  .pair {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+}
+
+/* As many graphics units side by side as fit. */
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(22rem, 100%), 1fr));
+  gap: var(--between) var(--space-32);
 }

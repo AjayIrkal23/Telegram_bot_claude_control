@@ -38,7 +38,7 @@ func main() {
 	}
 	log.Printf("listening on %s, health on %s", ln.Addr(), health.Addr())
 
-	f := newFront(cfg.keys, cfg.cert)
+	f := cfg.front()
 	ended := make(chan error, 2)
 	go func() { ended <- f.serve(ln) }()
 	go func() { ended <- healthServer().Serve(health) }()
@@ -68,6 +68,10 @@ func (f *front) report() string {
 	fmt.Fprintf(&b, "visitors %d, refused %d, idle links", f.served.Swap(0), f.refused.Swap(0))
 	for _, name := range slices.Sorted(maps.Keys(f.pools)) {
 		fmt.Fprintf(&b, " %s=%d", name, f.pools[name].idleNow())
+	}
+	joined, idle := f.names.pools()
+	for i, name := range joined {
+		fmt.Fprintf(&b, " %s=%d", name, idle[i])
 	}
 	return b.String()
 }

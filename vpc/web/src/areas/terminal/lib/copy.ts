@@ -1,8 +1,9 @@
 import { toast } from '../../../core/index.ts';
 
-/** Into the clipboard of this device, inside a tap or a key. Where the page may not, as in some of Telegram's windows, through a field. */
-export async function copyText(text: string, what = 'Copied.'): Promise<void> {
-  if (!text) { toast('Nothing is selected.'); return; }
+/** Into the clipboard of this device, inside a tap or a key. Where the page may not, as in some of Telegram's windows, through a field.
+ *  true: the clipboard took the text. */
+export async function copyText(text: string, what = 'Copied.', refused = 'This app may not write the clipboard. Select the text and copy it by hand.'): Promise<boolean> {
+  if (!text) { toast('Nothing is selected.'); return false; }
   try {
     await navigator.clipboard.writeText(text);
   } catch {
@@ -13,7 +14,8 @@ export async function copyText(text: string, what = 'Copied.'): Promise<void> {
     const done = document.execCommand('copy');
     field.remove();
     before?.focus();
-    if (!done) { toast('This app may not write the clipboard. Select the text and copy it by hand.', 'warn'); return; }
+    if (!done) { toast(refused, 'warn'); return false; }
   }
   toast(what);
+  return true;
 }

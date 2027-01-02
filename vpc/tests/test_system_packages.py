@@ -2,6 +2,7 @@
 apt 3.2 on mercy printed on 23 December."""
 import asyncio
 import json
+import os
 
 import pytest
 
@@ -102,6 +103,8 @@ def world(tmp_path, monkeypatch):
     monkeypatch.setattr(updates, "LISTS", str(lists))
     monkeypatch.setattr(updates, "STATUS", str(status))
     monkeypatch.setattr(updates.identity, "REBOOT", str(reboot))
+    (tmp_path / "snaps").mkdir()
+    monkeypatch.setattr(updates, "SNAPS", str(tmp_path / "snaps"), raising=False)
     asked = []
 
     def snaps(path, url, timeout=10):
@@ -149,3 +152,84 @@ def test_a_source_that_fails_costs_its_own_list_only(world, monkeypatch):
     monkeypatch.setattr(updates.unixhttp, "get_json", broken)
     data = asyncio.run(updates.read(updates_ctx(firmware=(2, "")), {}))
     assert data["snap"] == [] and data["firmware"] == [] and len(data["apt"]) == 3
+
+
+def test_a_snapd_without_network_is_asked_again_after_a_minute_not_after_ten(world, monkeypatch):
+    now, up = [1000.0], [False]
+
+    def snapd(path, url, timeout=10):
+        world["asked"].append(url)
+        if not up[0]:
+            raise OSError("the answer was 500")
+        return {"result": [{"name": "firefox", "version": "160.0"}]}
+    monkeypatch.setattr(updates.unixhttp, "get_json", snapd)
+    monkeypatch.setattr(updates.time, "monotonic", lambda: now[0])
+    ctx = updates_ctx()
+    assert asyncio.run(updates.read(ctx, {}))["snap"] == []
+    up[0] = True
+    now[0] += 61
+    assert asyncio.run(updates.read(ctx, {}))["snap"] == [{"name": "firefox", "version": "160.0"}]
+    now[0] += 500
+    asyncio.run(updates.read(ctx, {}))
+    assert len(world["asked"]) == 2                         # an answer holds for ten minutes
+
+
+@pytest.mark.parametrize("value, on", [("1", True), ("7", True), ("12h", True), ("always", True), ("0", False),
+                                       ("", False)])
+def test_automatic_updates_are_on_for_every_interval_but_none(world, value, on):
+    assert asyncio.run(updates.read(updates_ctx(auto=value), {}))["auto"] is on
+
+
+def test_a_failing_apt_says_what_apt_said(world):
+    ctx = updates_ctx()
+    ctx.runs.append(([*SIM, "dist-upgrade"], 100, "", "W: a source is odd\nE: The list of sources could not be read.\n"))
+    ctx.runs = [row for row in ctx.runs if row[:2] != ([*SIM, "dist-upgrade"], UPGRADE)]
+    with pytest.raises(VpcError) as error:
+        asyncio.run(updates.read(ctx, {}))
+    assert error.value.msg == "apt could not say what would be upgraded. The list of sources could not be read."
+
+
+def test_a_dry_run_that_outlasts_the_wait_is_neither_ended_nor_started_twice(world):
+    """The page gives up on a read after 30 s, and apt on a loaded PC can need longer than that."""
+    started, ctx = [], updates_ctx()
+    plain = ctx.run
+
+    async def go():
+        gate = asyncio.Event()
+
+        async def slow(argv, stdin=None, timeout=20, env=None):
+            if argv[:len(SIM)] == SIM:
+                started.append(argv)
+                await gate.wait()
+            return await plain(argv, stdin, timeout, env)
+        ctx.run = slow
+        with pytest.raises(asyncio.TimeoutError):
+            await asyncio.wait_for(updates.read(ctx, {}), 0.05)
+        viewers = [asyncio.ensure_future(updates.read(ctx, {})) for _ in range(2)]
+        await asyncio.sleep(0.05)
+        gate.set()
+        return await asyncio.gather(*viewers)
+    first, second = asyncio.run(go())
+    assert first["apt"] == second["apt"] and len(first["apt"]) == 3
+    assert len(started) == 1
+
+
+def test_a_snap_that_was_updated_leaves_the_list_at_once(world):
+    ctx = updates_ctx()
+    asyncio.run(updates.read(ctx, {}))
+    os.utime(world["tmp"] / "snaps", (1, 1))               # snapd put a new one there
+    asyncio.run(updates.read(ctx, {}))
+    assert len(world["asked"]) == 2
+
+
+def test_a_firmware_that_was_updated_leaves_the_list_at_once(world, monkeypatch):
+    history = world["tmp"] / "pending.db"                  # fwupd writes every update into it
+    history.write_text("")
+    monkeypatch.setattr(updates, "HISTORY", str(history), raising=False)
+    ctx = updates_ctx()
+    assert asyncio.run(updates.read(ctx, {}))["firmware"]
+    ctx.runs = [row for row in ctx.runs if row[0][0] != "fwupdmgr"]
+    ctx.runs.append((["fwupdmgr", "get-updates", "--json"], 2, "", ""))        # "nothing to do"
+    assert asyncio.run(updates.read(ctx, {}))["firmware"]                      # nothing was written: the answer holds
+    os.utime(history, (1, 1))
+    assert asyncio.run(updates.read(ctx, {}))["firmware"] == []

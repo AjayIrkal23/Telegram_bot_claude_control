@@ -13,8 +13,14 @@
   position: relative;
 }
 
+/* The frame of the keyboard lies on the row that it is on: round the list it stood round the empty space below a single result. The list has it while that row is scrolled away. */
 .lines:focus-visible {
   outline-offset: -2px;
+}
+
+/* Not "none": where Windows forces its own colours, the frame of the list is drawn again. */
+.lines:focus-visible:has(.line[data-now]) {
+  outline-color: transparent;
 }
 
 .line {
@@ -31,6 +37,8 @@
 
 .lines:focus-visible .line[data-now] {
   background: var(--pressed);
+  outline: 2px solid var(--line, var(--text));
+  outline-offset: -2px;
 }
 
 @media (hover: hover) {
@@ -41,6 +49,12 @@
   .line[aria-selected='true']:hover {
     background: var(--soft);
   }
+}
+
+/* A heading between the rows does nothing when pressed, and does not look as if it would. */
+.line:has(> .title) {
+  cursor: default;
+  background: none;
 }
 
 .entry,
@@ -56,6 +70,11 @@
 
 .entry {
   padding: 0 0 0 calc(var(--space-6) + var(--deep) * var(--space-12));
+}
+
+/* The number at its end stands clear of the edge that a finger takes hold of. */
+.file {
+  padding-right: var(--space-16);
 }
 
 .turn {
@@ -76,6 +95,13 @@
 
 .name b {
   font-weight: 500;
+}
+
+/* A long name before its folder: it takes what it needs of the line, up to all of it (FileName). */
+.name b:has(> span) {
+  display: inline-flex;
+  max-width: 100%;
+  vertical-align: bottom;
 }
 
 .name small {

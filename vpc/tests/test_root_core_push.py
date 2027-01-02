@@ -148,16 +148,39 @@ async def test_what_the_agent_has_seen_goes_to_the_phones_only(lab):
     async with lab() as it:
         given = {"kind": "disk", "text": "The disk / is nearly full", "view": "overview", "tag": "disk:/"}
         it.core.push = None
-        assert await it.op("notice", **given) is True  # nobody listens: nothing happens
+        assert await it.op("notice", **given) is False  # nobody listens: nothing happens, and it says so
         it.core.push = push = Push()
         assert await it.op("notice", **given, silent=True) is True
-        await it.settle(lambda: push.told == [("disk", given["text"], "overview", "disk:/", True)])
+        assert push.told == [("disk", given["text"], "overview", "disk:/", True)]
+        it.core.push = Push(False)                      # no phone takes it
+        assert await it.op("notice", **given) is False
+        it.core.push = push
         for change in ({"kind": "access"}, {"kind": "change"}, {"view": "https://evil.example"}, {"text": "x" * 301}):
             await refused(it.op("notice", **{**given, **change}), "bad_args")
-        for _ in range(18):
+        for _ in range(17):                             # twenty an hour, the three above counted
             await it.op("notice", **given)
         await refused(it.op("notice", **given), "busy")
         assert it.telegram.calls == []
+
+
+@scenario
+async def test_a_caller_that_leaves_does_not_end_the_delivery_and_a_slow_phone_is_no_answer(lab, monkeypatch):
+    monkeypatch.setattr(notices, "PUSH_MAX", 0.2)
+    given = {"kind": "disk", "text": "The disk / is nearly full", "view": "overview", "tag": "disk:/"}
+
+    class Slow(Push):
+        async def tell(self, *args, **more):
+            await asyncio.sleep(self.answer)
+            return True
+
+    async with lab() as it:
+        it.core.push = Slow(0.05)
+        leaving = asyncio.create_task(it.op("notice", **given))
+        await asyncio.sleep(0.01)
+        leaving.cancel()
+        assert await it.op("notice", **given) is True   # the task that hands to the phones is still there
+        it.core.push = Slow(60)
+        assert await it.op("notice", **given) is False
 
 
 @scenario

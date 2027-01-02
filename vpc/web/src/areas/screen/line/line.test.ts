@@ -153,12 +153,52 @@ test('after a loss a new offer goes out, which also closes the old path at the P
   expect(directs.made).toHaveLength(4);
 });
 
+test('a direct path that dies again and again soon after it opened is given up: each time the picture stands still and what he holds is let go', () => {
+  for (let i = 0; i < 60; i += 1) {
+    const now = directs.made.at(-1)!;
+    if (!now.closed) { now.open(); socket.say({ t: 'path', via: 'direct' }); wait(2500); socket.say({ t: 'path', via: 'relay' }); }
+    wait(10_000);
+  }
+  expect(directs.made).toHaveLength(4);
+});
+
+test('one that has stood for long is offered again at once, however often it has gone before', () => {
+  for (let i = 1; i < 8; i += 1) {
+    goDirect(); wait(40_000);
+    directs.made.at(-1)!.die(); wait(2100);
+    expect(directs.made).toHaveLength(i + 1);
+  }
+});
+
+test('a paste that is too long for the direct path takes the socket: the path stays, and what comes after it does not overtake it', () => {
+  goDirect();
+  line.send({ t: 'paste', s: 'ಕ'.repeat(40_000) });
+  wait(2000);
+  line.send({ t: 'text', s: 'after it' });
+  socket.bufferedAmount = 9000;                                             // a slow line still sends it
+  wait(5000);
+  line.send({ t: 'text', s: 'still' });
+  expect([kinds(socket.input), directs.made[0].closed]).toEqual([['paste', 'text', 'text'], false]);
+  socket.bufferedAmount = 0;
+  wait(1100);
+  line.send({ t: 'text', s: 'now' });
+  expect(directs.made[0].sent).toEqual([{ t: 'text', s: 'now' }]);
+});
+
 test('a PC without a direct path is not asked again', () => {
   socket.say({ t: 'error', code: 'no_rtc', msg: '' });
   wait(100_000);
   expect(directs.made).toHaveLength(1);
   expect(directs.made[0].closed).toBe(true);
   expect(heard).toEqual([]);
+});
+
+test('pause and resume also go over the socket: a phone that is put away may freeze before the direct path has sent', () => {
+  goDirect();
+  line.send({ t: 'pause' });
+  line.send({ t: 'resume' });
+  expect(kinds(socket.input)).toEqual(['pause', 'resume']);
+  expect(kinds(directs.made[0].sent)).toEqual(['pause', 'resume']);
 });
 
 test('an acknowledgement takes the path of its picture', () => {

@@ -23,7 +23,7 @@ const KNOWN: Known[] = [
   { name: 'Dockerfile', short: ['dockerfile', 'docker'], ends: 'dockerfile', files: /^(Dockerfile|Containerfile)(\..*)?$/i,
     load: () => old(import('@codemirror/legacy-modes/mode/dockerfile').then(({ dockerFile }) => dockerFile)) },
   { name: 'TOML', short: ['toml'], ends: 'toml', files: /^(uv|poetry|Cargo)\.lock$/, load: () => old(import('@codemirror/legacy-modes/mode/toml').then(({ toml }) => toml)) },
-  { name: 'Settings', short: ['ini', 'env', 'conf', 'properties'], ends: 'ini conf cfg properties service timer socket desktop env', files: /^\.env(\..*)?$|^\.(editorconfig|gitconfig|npmrc)$/,
+  { name: 'INI', short: ['ini', 'env', 'conf', 'properties'], ends: 'ini conf cfg properties service timer socket desktop env', files: /^\.env(\..*)?$|^\.(editorconfig|gitconfig|npmrc)$/,
     load: () => old(import('@codemirror/legacy-modes/mode/properties').then(({ properties }) => properties)) },
 ];
 

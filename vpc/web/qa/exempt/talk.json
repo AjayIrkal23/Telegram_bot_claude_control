@@ -1,0 +1,3 @@
+{
+  "src/areas/talk/line/line.ts#top/voice.onmessage[0]": "the direct voice channel opens only to a PC that answers the offer, and the PC of the stage does not; tested in src/areas/talk/line/line.test.ts, 'beside the socket the direct line is offered, carries the voice too and brings it without doubles'"
+}

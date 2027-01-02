@@ -1,0 +1,34 @@
+{
+  "route:n": [{ "pc": "@1", "id": "open_chat", "args": { "path": "@2", "chat": null } }],
+  "route:c": [{ "pc": "@1", "id": "open_chat", "args": { "path": "@2", "chat": "@3" } }],
+  "route:y": [{ "pc": "@1", "id": "stop", "args": { "names": ["@2"] } }],
+  "route:cl": [
+    { "pc": "@1", "id": "clear", "args": { "names": ["@2"] } },
+    { "pc": "@1", "id": "clear", "args": { "names": ["rc-web"] } }
+  ],
+  "route:so": [{ "pc": "@1", "id": "stop_older", "args": { "before": "@2" } }],
+  "route:gl": [{ "pc": "@1", "id": "github_login", "args": {} }],
+  "route:ft": [{ "pc": "@1", "id": "receive", "args": { "file": "*", "target": "@3" } }],
+  "route:fm": [{ "pc": "@1", "id": "vpc:chat_files", "args": { "do": "mark", "id": "@2" } }],
+  "route:fc": [
+    { "pc": "@1", "id": "vpc:chat_files", "args": { "do": "clear", "id": "@2", "page": "@3" } },
+    { "pc": "@1", "id": "vpc:chat_files", "args": { "do": "clear", "page": "@3" } }
+  ],
+  "route:fs": [{ "pc": "@1", "id": "vpc:chat_files", "args": { "do": "send", "chat": 1 } }],
+  "route:vq": [{ "pc": "@1", "id": "vpc:speed", "args": {} }],
+  "route:vr": [{ "pc": "@1", "id": "vpc:speed", "args": {} }],
+  "route:vy": [{ "pc": "@1", "id": "vpc:remove", "args": { "device": "@2" } }],
+  "route:vbd": [{ "pc": "@1", "id": "vpc:remove_browsers", "args": {} }],
+  "route:vcd": [{ "pc": "@1", "id": "vpc:close_door", "args": {} }],
+  "route:vz": [{ "pc": "@1", "id": "vpc:off", "args": {} }],
+  "route:vk": [{ "pc": "*", "id": "vpc:lock_all", "args": {} }],
+  "route:vpc:lock": [{ "pc": "*","id": "vpc:lock_all", "args": {} }],
+  "route:vpc:deny": [{ "pc": "@2", "id": "vpc:deny_web", "args": { "req": "@3" } }],
+  "route:vpc:remove": [{ "pc": "@2", "id": "vpc:remove", "args": { "device": "@3" } }],
+  "route:vpc:notme": [
+    { "pc": "@2", "id": "vpc:not_me", "args": { "device": "@3", "round": "@4" } },
+    { "pc": "@2", "id": "vpc:not_me", "args": { "round": "@4" } }
+  ],
+  "route:vpc:loginoff": [{ "pc": "@2", "id": "vpc:login_off", "args": {} }],
+  "route:vpc:closedoor": [{ "pc": "@2", "id": "vpc:close_door", "args": {} }]
+}

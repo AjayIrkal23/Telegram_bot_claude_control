@@ -12,18 +12,25 @@ export function useRoom(touch: boolean, typing: boolean, closed: () => void): { 
   useEffect(() => {
     if (!touch) return undefined;
     const view = window.visualViewport;
-    let least = Infinity;
+    const now = () => view?.height ?? window.innerHeight;
+    let [least, wide] = [Infinity, 0];
     const measure = () => {
-      const height = view?.height ?? window.innerHeight;
       // While a keyboard is open the window is low and wide, which is no turning.
       if (!typing) { setLow(look()); return; }
-      least = Math.min(least, height);
-      if (height - least > KEYBOARD) { least = Infinity; end.current(); }
+      if (window.innerWidth !== wide) [least, wide] = [Infinity, window.innerWidth];           // turned: another height, and the keyboard is still open
+      least = Math.min(least, now());
+      if (now() - least > KEYBOARD) { least = Infinity; end.current(); }
     };
+    // On in another field: what grew before that is the keyboard of the field he has left.
+    const anew = () => { least = now(); };
     measure();
     const target: EventTarget = view ?? window;
     target.addEventListener('resize', measure);
-    return () => target.removeEventListener('resize', measure);
+    document.addEventListener('focusin', anew);
+    return () => {
+      target.removeEventListener('resize', measure);
+      document.removeEventListener('focusin', anew);
+    };
   }, [touch, typing]);
   return { low };
 }

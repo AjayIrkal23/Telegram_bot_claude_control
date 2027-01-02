@@ -2,6 +2,7 @@ import { act, fireEvent, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { askedText, holdToConfirm, renderArea, sayYes, typePin } from '../../core/testing.tsx';
 import { currentPath } from '../../core/state/nav.ts';
+import { toasts } from '../../core/state/overlays.ts';
 import { ProcessesPage } from './ProcessesPage.tsx';
 import { asTree } from './procTree.ts';
 import type { ProcRow } from './types.ts';
@@ -18,10 +19,11 @@ const press = (name: string) => act(async () => { fireEvent.click(await screen.f
 const ran = (view: ReturnType<typeof show>) => view.link.ran.filter((r) => r.id !== 'power.impact');
 
 describe('the processes', () => {
-  it('lists each with its figures and says how many there are', async () => {
+  it('lists each with its figures, under a search field whose example fits a phone', async () => {
     show([row({}), row({ pid: 101, name: 'node', unit: 'ollama.service', user: 'root', own: false })]);
-    expect(await screen.findByPlaceholderText('Search 500 programs')).toBeTruthy();
-    expect(screen.getByText('root, ollama.service')).toBeTruthy();
+    expect(await screen.findByPlaceholderText('Search')).toBeTruthy();
+    // A line this long is two spans: its middle gives way where there is no room (FileName).
+    expect(screen.getByRole('button', { name: /^node/ }).textContent).toContain('root, ollama.service');
     expect(screen.getAllByText('1.0 GB')).toHaveLength(2);
   });
 
@@ -38,7 +40,7 @@ describe('the processes', () => {
   it('ends his own program with proc.signal and never without asking', async () => {
     const view = show([row({})]);
     await open('firefox');
-    expect(await screen.findByText('/usr/bin/firefox --password ***')).toBeTruthy();
+    expect((await screen.findByText('--password')).closest('p')!.textContent).toBe('/usr/bin/firefox --password ***');
     await press('End');
     expect(await screen.findByText('End firefox (pid 100) on mercy?')).toBeTruthy();
     expect(ran(view)).toHaveLength(0);
@@ -85,7 +87,10 @@ describe('the processes', () => {
     await vi.waitFor(() => expect(screen.getByRole('button', { name: 'Force end' })).toBeTruthy(), { timeout: 2500 });
     clock.mockRestore();
     await press('Force end');
+    expect(await askedText()).toBe('Force end firefox (pid 100) on mercy? Work that it has not saved is lost.');
+    expect(document.querySelector('dialog[open] [data-answer]')!.textContent).toBe('Force end firefox (pid 100) on mercy');
     await sayYes();
+    expect(toasts.get().at(-1)).toMatchObject({ text: 'Forced firefox to end. Work that it had not saved is lost.', pc: 'mercy' });
     await vi.waitFor(() => expect(ran(view)[1]).toMatchObject({ id: 'proc.signal', args: { sig: 'kill' } }));
   });
 

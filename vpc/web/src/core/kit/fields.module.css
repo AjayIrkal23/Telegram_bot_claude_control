@@ -54,6 +54,7 @@
 
 .segments {
   display: flex;
+  flex-wrap: wrap;               /* many PCs or long words: a second row, never a page that scrolls sideways */
   border-radius: var(--corner);
   background: var(--soft);
 }
@@ -66,7 +67,7 @@
   align-items: center;
   justify-content: center;
   gap: var(--space-8);
-  min-width: 0;
+  min-width: max-content;        /* equal shares, but never less than its word with the room at both sides */
   min-height: var(--target);
   padding: 0 var(--space-12);
   border-radius: var(--corner);
@@ -89,6 +90,16 @@
   background: var(--chosen-ground);
   box-shadow: var(--chosen-edge);
   content: '';
+}
+
+/* Greyed with all around it: which one is chosen can be read, but none looks like a key. */
+.segments button:disabled {
+  color: var(--hint);
+}
+
+.segments button:disabled::before {
+  background: var(--soft);
+  box-shadow: none;
 }
 
 .field {
@@ -135,7 +146,7 @@
   color: var(--hint);
 }
 
-/* One line: what it is, the slider, how much. */
+/* Name, slider, figure on one line. A long name takes more lines beside them; only with less than 6rem left for it do the three go below. */
 .level {
   display: flex;
   flex-wrap: wrap;
@@ -145,8 +156,24 @@
 }
 
 .level label {
-  flex: 0 1 auto;
+  flex: 1 1 6rem;
   min-width: 0;
+  max-width: max-content;
+  overflow-wrap: break-word;
+}
+
+.much {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  gap: var(--space-16);
+  min-width: fit-content;                /* with a large font the button behind the figure stood outside the row */
+}
+
+/* A menu behind a field or a figure stands under those of the rows (rows.module.css, .end). */
+.inputs > [data-icon][data-kind='plain']:last-child,
+.much > [data-icon][data-kind='plain']:last-child {
+  margin-right: calc((20px - var(--target)) / 2);
 }
 
 .number {
@@ -163,6 +190,7 @@
   display: flex;
   flex: 1 1 8rem;
   align-items: center;
+  min-width: 6rem;                       /* what a finger can still set, beside a long name */
   height: var(--target);
 }
 
@@ -171,6 +199,7 @@
   width: 100%;
   height: 100%;
   margin: 0;
+  border-radius: var(--corner);          /* the line of the keyboard's focus goes round it as round the other controls */
   appearance: none;
   background: none;
   cursor: pointer;

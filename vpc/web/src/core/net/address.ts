@@ -11,8 +11,8 @@ function host(pc: PcName): string {
 /** An address on that PC, for `/dl/<token>` and `/up/<token>`. */
 export const url = (pc: PcName, path: string): string => `https://${host(pc)}${path}`;
 
-/** Opens the terminal's or the screen's socket and hands over the ticket, which is good once and for 30 s. Holds the page until it closes. */
-export function ticketSocket(pc: PcName, path: '/ws/term' | '/ws/screen', ticket: string): WebSocket {
+/** Opens the socket of a terminal, the screen or a talk and hands over the ticket, which is good once and for 30 s. Holds the page until it closes. */
+export function ticketSocket(pc: PcName, path: '/ws/term' | '/ws/screen' | '/ws/talk', ticket: string): WebSocket {
   const socket = new WebSocket(`wss://${host(pc)}${path}`);
   socket.binaryType = 'arraybuffer';
   socket.addEventListener('close', holdPage(), { once: true });

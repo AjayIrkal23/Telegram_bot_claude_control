@@ -1,6 +1,7 @@
 """The projects of this PC and the sessions of Claude in them. The app says the name of a project or the key of a session, never
 a path, and both are looked up again on every tap. What is there is always read from tmux through the bot's functions, so the
 app and the chat show the same."""
+import re
 import weakref
 
 from ...common.files.paths import shown
@@ -10,6 +11,7 @@ from .bot import call
 
 OPENS, STOPS, READS = 60, 120, 60       # seconds; the transcripts of a large project are read whole for their titles
 TITLE = 200
+HALF = re.compile("[\ud800-\udfff]")    # half a character: Claude cuts a title without looking, also through an emoji
 GONE = "This session has ended."
 FAILED = {"exited": "Claude ended while it was starting.", "stopped": "It was stopped while it was starting."}
 
@@ -52,6 +54,9 @@ async def _find(ctx, name: str) -> dict:
     """{path, label, session}. The bot looks for the name in its own list of folders; "" is the home folder."""
     found = await call(ctx, "find", key=mark(name) if name else "~")
     if found is None:
+        if name in (await projects(ctx, {}))["names"]:                      # it is there, only the bot does not go in
+            why = "its name is not UTF-8" if "\ufffd" in name else "it is a link to a folder elsewhere"
+            raise VpcError("refused", f"Claude cannot start in this folder: {why}.")
         raise VpcError("not_found", f"There is no such project on {ctx.pc} any more.")
     return found
 
@@ -59,7 +64,7 @@ async def _find(ctx, name: str) -> dict:
 async def _chats(ctx, path: str) -> list[dict]:
     found = await call(ctx, "chats", READS, path=path)
     _of(ctx).chats[path] = {chat["id"] for chat in found}
-    return [{"id": chat["id"], "title": shown(chat["title"])[:TITLE], "mtime": int(chat["mtime"])} for chat in found]
+    return [{"id": chat["id"], "title": HALF.sub("\ufffd", chat["title"])[:TITLE], "mtime": int(chat["mtime"])} for chat in found]
 
 
 async def projects(ctx, args):
@@ -86,13 +91,16 @@ async def open_(ctx, args):
 
     async def work(job) -> None:
         job.update(line="Waiting for its link.", rows=[asked | {"state": "starting"}])
-        if live and live["url"]:                # nothing to wait for, and nothing may be typed into it
+        if live and live["url"] and not live["stopping"]:   # nothing to wait for, and nothing may be typed into it
             now = {"session": live["name"], "url": live["url"], "state": "running", "reused": True, "tail": ""}
-        else:
+        else:                                   # of one that is being stopped it says so
             now = await call(ctx, "open_chat", OPENS, path=path, chat=asked["chat"])
+        key = mark(now["session"])
+        if now["state"] == "exited" and ("stop", key) in _of(ctx).jobs:     # he did it, and the session has not gone yet
+            now["state"] = "stopped"
         job["rows"].clear()                     # its one row says from here on how it ended
         job.update(line="It runs." if now["url"] else "It runs, but there is no link yet.", rows=[asked | {
-            "key": mark(now["session"]), **{name: now[name] for name in ("url", "state", "reused", "tail")}}])
+            "key": key, **{name: now[name] for name in ("url", "state", "reused", "tail")}}])
         if now["state"] in FAILED:
             raise VpcError("failed", FAILED[now["state"]])
     return _join(ctx, ("open", path), f"Start Claude in {args['name'] or 'the home folder'}", work)

@@ -18,8 +18,10 @@
   flex: 1 1 0;
 }
 
+/* What stands in place of a terminal ("No Terminal in …") scrolls here: a low panel below the text would otherwise make the whole app taller than the window. */
 .shell {
   position: relative;
   flex: 1;
   min-height: 0;
+  overflow: auto;
 }

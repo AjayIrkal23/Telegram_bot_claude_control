@@ -5,6 +5,13 @@
   text-align: center;
 }
 
+/* `.stack`: a field and the button under it in a sheet, with room between them. */
+.before,
+.stack {
+  display: grid;
+  gap: var(--space-12);
+}
+
 .letters {
   max-width: 21ch;
   font-family: var(--mono);
@@ -41,12 +48,12 @@
 }
 
 .approve input::placeholder {
-  color: color-mix(in srgb, var(--hint) 60%, var(--card));
+  color: var(--hint);
   opacity: 1;
 }
 
 .error {
-  color: var(--danger);
+  color: var(--warn);
 }
 
 .honest {
@@ -54,6 +61,34 @@
   gap: var(--space-8);
   padding-top: var(--space-4);
   text-wrap: pretty;
+}
+
+/* What the PC said last. While it does not answer that can be read, and one word switches off every control of it. */
+.told {
+  min-width: 0;
+  margin: var(--between) 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.told:disabled {
+  color: var(--hint);
+}
+
+/* A fieldset between two sections: the room that a section keeps from the one before it. */
+.told + section {
+  margin-top: var(--between);
+}
+
+/* A key that takes something away is as grey as the others, or it would look ready. */
+.told:disabled [data-danger] span {
+  color: inherit;
+}
+
+.since {
+  padding-bottom: var(--space-12);
+  color: var(--hint);
+  font-variant-numeric: tabular-nums;
 }
 
 .keys {
@@ -122,8 +157,11 @@ section:first-of-type > .day {
 
 .more {
   display: grid;
+  gap: var(--space-8);
   justify-items: center;
   padding: var(--space-16) 0;
+  overflow-wrap: anywhere;
+  text-align: center;
 }
 
 /* The settings: on a computer two groups in each of two columns, with a line between them. */
@@ -146,7 +184,7 @@ section:first-of-type > .day {
   .groups::before {
     position: absolute;
     top: calc(-1 * var(--space-16));
-    bottom: calc(-1 * var(--space-24));
+    bottom: calc(-1 * (var(--space-24) + var(--under, 0px)));          /* also past what a bar at the foot covers (kit/Screen) */
     left: 50%;
     width: 1px;
     min-height: calc(var(--height) - var(--head) - 28px);          /* from the line at the top to the line of state */

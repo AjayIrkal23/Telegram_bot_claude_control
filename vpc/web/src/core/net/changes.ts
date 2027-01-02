@@ -23,6 +23,9 @@ export class Changes {
 
   get list(): LiveChange[] { return this.#list; }
 
+  /** Nothing more will be heard of them for now: after an unlock or a new session the PC names those that still hold. */
+  hide(): void { this.#put([]); }
+
   /** A new session: the PC names again what still holds, and what it does not name is over. */
   connected(openedAt: number): void {
     this.#openedAt = openedAt;

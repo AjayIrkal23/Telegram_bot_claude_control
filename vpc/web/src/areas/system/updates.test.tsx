@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { holdToConfirm, renderArea, sayYes, typePin } from '../../core/testing.tsx';
+import { VpcError } from '../../core/index.ts';
+import { askedText, holdToConfirm, renderArea, sayYes, typePin } from '../../core/testing.tsx';
 import { UpdatesPage } from './UpdatesPage.tsx';
 import { heavyWarning } from './words.ts';
 
@@ -38,6 +39,7 @@ describe('the updates', () => {
     expect(screen.getByText('This replaces the kernel under running work.')).toBeTruthy();
     expect(ran(view).map((r) => r.id)).toEqual(['pkg.simulate']);
     await press('Upgrade 3 packages');
+    expect(await askedText()).toMatch(/^Upgrade 3 packages on girni\?/);
     await holdToConfirm();
     await typePin();
     await vi.waitFor(() => expect(ran(view).map((r) => r.id)).toContain('pkg.apt.upgrade'));
@@ -86,7 +88,7 @@ describe('the updates', () => {
       await press(sheet);
       fireEvent.click(await screen.findByRole('tab', { name: 'Snap' }));
       fireEvent.change(screen.getByLabelText('Name of the program'), { target: { value: 'vlc' } });
-      await press(/^(Install|Remove)$/);
+      await press(/^(Install|Remove vlc)$/);
       await holdToConfirm();
       await typePin();
       await vi.waitFor(() => expect(ran(view).at(-1)).toMatchObject({ id, args: { name: 'vlc' } }));
@@ -131,7 +133,8 @@ describe('the updates', () => {
 
   it('offers full access when snapd asked for it', async () => {
     const view = show({ act: acts(), topics: { jobs: { rows: [{ id: 'j2', title: 'Install code', kind: 'pkg.snap.install', state: 'failed', progress: null, line: 'error: run with --classic', started: 1, root: true }] } } });
-    await press(/code asks for full access/);
+    await press('Install code with full access');
+    expect(await askedText()).toMatch(/^Install code with full access on mercy\? It can then read and change every file on mercy;/);
     await holdToConfirm();
     await typePin();
     await vi.waitFor(() => expect(ran(view)[0]).toMatchObject({ id: 'pkg.snap.install', args: { name: 'code', classic: true } }));
@@ -143,6 +146,99 @@ describe('the updates', () => {
     expect(screen.queryByRole('button', { name: 'Check now' })).toBeNull();
     expect(screen.queryByRole('button', { name: /Upgrade|Install a|Refresh all/ })).toBeNull();
     expect((screen.getByRole('switch', { name: 'Automatic updates' }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  const job = (state: string) => ({ id: 'j1', title: 'Upgrade', kind: 'pkg.apt.upgrade', state, progress: null, line: 'x', started: 1, root: true });
+
+  // The second reading gets no answer yet: what stands on the page then is what the page kept.
+  it.each([['running'], [undefined]])('reads again when a job ends (seen before as %s), and keeps the list on view meanwhile', async (seen) => {
+    let reads = 0;
+    const view = show({ topics: { updates: () => (reads++ ? undefined : updates()), jobs: { rows: seen ? [job(seen)] : [] } } });
+    expect(await screen.findByText('htop')).toBeTruthy();
+    await act(async () => view.link.tell('jobs', { rows: [job('done')] }));
+    expect(reads).toBe(2);
+    expect(screen.getByText('htop')).toBeTruthy();
+  });
+
+  it('while a package job runs it starts no second change of apt', async () => {
+    show({ topics: { jobs: { rows: [job('running')] } } });
+    expect((await screen.findByRole('button', { name: 'Check now' }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.queryByRole('button', { name: /a program/ })).toBeNull();
+    expect(screen.getAllByText('Another change runs')).toHaveLength(2);
+  });
+
+  it('forgets a chosen program that is no longer in the list', async () => {
+    const view = show();
+    fireEvent.click(await screen.findByRole('button', { name: /^htop/ }));
+    expect(screen.getByRole('button', { name: 'Upgrade 1 chosen' })).toBeTruthy();
+    await act(async () => view.link.tell('updates', updates({ apt: [{ name: 'vim', from: '1', to: '2', security: false }] })));
+    expect(screen.getByRole('button', { name: 'Upgrade all' })).toBeTruthy();
+  });
+
+  it('offers to try again when the list cannot be read', async () => {
+    let reads = 0;
+    show({ topics: { updates: () => (reads++ ? updates() : new VpcError('failed', 'apt could not say what would be upgraded.')) } });
+    expect(await screen.findByText('apt could not say what would be upgraded.')).toBeTruthy();
+    await press('Try again');
+    expect(await screen.findByText('htop')).toBeTruthy();
+  });
+
+  const check = async (name: string) => {
+    await press(/Install a program/);
+    fireEvent.change(await screen.findByLabelText('Name of the program'), { target: { value: name } });
+    await press('Check');
+  };
+  const field = () => (screen.getByLabelText('Name of the program') as HTMLInputElement).value;
+
+  it('keeps the name after a dry run, and offers no button when nothing would change', async () => {
+    show({ act: acts({ 'pkg.simulate': { install: [], upgrade: [], remove: [] } }) });
+    await check('htop');
+    expect(await screen.findByText('Nothing would change: it is installed already.')).toBeTruthy();
+    expect(field()).toBe('htop');
+    expect(screen.queryByRole('button', { name: 'Install htop' })).toBeNull();
+  });
+
+  it('after a dry run that failed the name and Check stay', async () => {
+    show({ act: (id) => { if (id === 'pkg.simulate') throw new VpcError('bad_args', 'There is no package htopp.'); return true; } });
+    await check('htopp');
+    expect(await screen.findByText('There is no package htopp.')).toBeTruthy();
+    expect(field()).toBe('htopp');
+    expect(screen.getByRole('button', { name: 'Check' })).toBeTruthy();
+  });
+
+  it('takes one snap at a time, and drops none silently', async () => {
+    const view = show({ act: acts() });
+    await press(/Install a program/);
+    fireEvent.click(await screen.findByRole('tab', { name: 'Snap' }));
+    fireEvent.change(screen.getByLabelText('Name of the program'), { target: { value: 'vlc code' } });
+    await press('Install');
+    expect(await screen.findByText('One snap at a time.')).toBeTruthy();
+    expect(field()).toBe('vlc code');
+    expect(ran(view)).toEqual([]);
+  });
+
+  it('says one package, not one packages', async () => {
+    show({ act: acts({ 'pkg.simulate': { install: [], upgrade: ['htop'], remove: [] } }) });
+    await press('Upgrade all');
+    await press('Upgrade 1 package');
+    expect(await askedText()).toMatch(/^Upgrade 1 package on mercy\?/);
+  });
+
+  it('refreshes one snap and names it in the question', async () => {
+    const view = show({ act: acts() });
+    await press(/^firefox/);
+    expect(await askedText()).toBe('Update firefox on mercy?');
+    await sayYes();
+    await vi.waitFor(() => expect(ran(view)[0]).toMatchObject({ id: 'pkg.snap.refresh', args: { name: 'firefox' } }));
+  });
+
+  it('draws no button for what the PC does not have', async () => {
+    const view = show();
+    await screen.findByRole('button', { name: 'Check now' });
+    await act(async () => view.link.set({ actions: new Map() }));
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(screen.queryByRole('switch')).toBeNull();
+    expect(screen.getByText('htop')).toBeTruthy();
   });
 
   it('warns on a PC that others use only about what the list holds', () => {

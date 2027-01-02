@@ -35,6 +35,12 @@ describe('a picture', () => {
     expect(disk.of('rfiles.read')).toHaveLength(1);
   });
 
+  it('that fails for a reason of its own says that reason, when the file is no text either', async () => {
+    const { onSeen } = show('scan.pdf', { 'files.read': { b64: 'AA', size: 1, binary: true }, 'files.preview': () => { throw new VpcError('failed', 'The file is damaged or needs a password.'); } });
+    expect(await screen.findByText('The file is damaged or needs a password.')).toBeTruthy();
+    expect(onSeen).toHaveBeenLastCalledWith('nothing');
+  });
+
   it('is looked for of a document that is no text', async () => {
     const { onSeen } = show('letter.docx', { 'files.read': { b64: 'AA', size: 1, binary: true }, 'files.preview': nothing });
     await screen.findByText('There is nothing to see of this kind of file.');
@@ -63,6 +69,24 @@ describe('a text', () => {
     expect(disk.of('files.read').at(-1)).toMatchObject({ tail: true });
     fireEvent.click(screen.getByRole('tab', { name: 'Start' }));
     await waitFor(() => expect(lines()[0]).toBe('first line'));
+  });
+
+  it('never calls its beginning the end: not while that is on its way, not when it does not come, and not when it comes too late', async () => {
+    const answers: { ok: (piece: object) => void; no: (why: VpcError) => void }[] = [];
+    show('big.log', { 'files.read': (args: any) => (args.tail ? new Promise((ok, no) => { answers.push({ ok, no }); }) : file(args)) }, { size: 600_000 });
+    await waitFor(() => expect(lines()[0]).toBe('first line'));
+    const tab = (name: string) => settle(async () => { fireEvent.click(screen.getByRole('tab', { name })); });
+    await tab('End');
+    expect(screen.queryByText(/^The last /)).toBeNull();
+    await settle(async () => { answers[0].no(new VpcError('timeout', 'mercy did not answer.')); });
+    expect(screen.getByText('mercy did not answer.')).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'Start' }).getAttribute('aria-selected')).toBe('true');
+    expect(lines()[0]).toBe('first line');
+    await tab('End');
+    await tab('Start');
+    await settle(async () => { answers[1].ok({ text: 'the last line\n', size: 600_000, binary: false }); });
+    expect(lines()[0]).toBe('first line');
+    expect(screen.queryByText('mercy did not answer.')).toBeNull();
   });
 
   it('is looked through, and a file of strangers is only ever text', async () => {

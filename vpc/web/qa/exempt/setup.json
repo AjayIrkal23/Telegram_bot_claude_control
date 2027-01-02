@@ -1,0 +1,41 @@
+{
+  "sentences": {
+    "Invitation from another of your PCs": "only in the terminal: the page asks \"Do you have an invitation?\"",
+    "Keep it": "the page shows no choice where there is only one",
+    "There is no such question.": "the page asks only what the program sends",
+    "First choose the bot.": "the page of the owner comes after the bot",
+    "At the PC with the keys of your server: {}, then a deploy of the server's app.": "the page has the command in a box of its own with [Copy], and the sentence around it",
+    "Paste the line of your server.": "an empty field leads to the box \"Without an address\"",
+    "Paste the token of the bot.": "said by the page itself, before it asks",
+    "No bot runs on this PC.": "the choice stands there only while one runs",
+    "The invitation brings no bot. Type the token here.": "the choice stands there only when it brings one",
+    "Choose one.": "one is always chosen on the page",
+    "Choose the folders.": "the page always sends a list",
+    "This invitation brings no web login.": "the choice stands there only when it brings one",
+    "Nothing was changed.": "only in the terminal",
+    "The setup goes on without this window.": "only in the terminal",
+    "What was done stays.": "only in the terminal",
+    "The webhook at {} was removed.": "only in the terminal: the page adds that nothing else was changed",
+    "A setup was broken off. Go on with it or put it back first.": "the page offers only these two then",
+    "Choose what to do first.": "the page always chooses first",
+    "One answer is missing: {}.": "the page asks every question before the summary",
+    "The setup does not know that.": "the page sends only what the menu names",
+    "The setup is still running.": "the page has no [Close] during a run",
+    "The setup does not run.": "the page asks for a run only after it was started",
+    "Only the user who started the setup may ask it.": "for another user of the PC, who gets no page",
+    "The setup said no.": "an answer without a sentence; every refusal of the root part has one",
+    "Stopped. What was done is put back.": "in the log and with --answers; the page says \"Stopped\" and what came back",
+    "Ubuntu's package list does not have {}; it is left out.": "in the log",
+    "There is no such line.": "the page asks only for lines that it got",
+    "Someone else is setting up this PC.": "printed where the program was started a second time",
+    "Docketrun Assist on your PCs": "in the \"/\" menu of the bot",
+    "Lock everything": "in the \"/\" menu of the bot",
+    "Running sessions": "in the \"/\" menu of the bot",
+    "Face Guard": "in the \"/\" menu of the bot",
+    "Your PCs in one chat: projects, Claude sessions, files and status. Only its owner can use it.": "the description of the bot in Telegram",
+    "My PCs in one chat.": "the description of the bot in Telegram"
+  },
+  "functions": {
+    "summary.js: ...(plan.notes || []).map((note) => h('p', { class: 'why' }, words(note))),": "only a removal has notes today; contracts 28.5 allow them for every kind"
+  }
+}

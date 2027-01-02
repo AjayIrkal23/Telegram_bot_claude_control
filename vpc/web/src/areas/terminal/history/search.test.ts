@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { find, prompts } from './search.ts';
+import { aside, find, prompts } from './search.ts';
 
 const at = (text: string) => { const lines = text.split('\n'); return prompts(lines).map((line) => lines[line]); };
 
@@ -21,6 +21,16 @@ describe('from prompt to prompt', () => {
     expect(at('downloading 100%\n95 files done')).toEqual([]);
     expect(at('')).toEqual([]);
     expect(at('100% done\n100% done again\nready')).toEqual([]);
+  });
+});
+
+describe('sideways to a hit', () => {
+  it('stands at the left edge when the hit fits there, stays while the hit shows, and else goes just so far', () => {
+    expect(aside(300, 390, 100, 160)).toBe(0);
+    expect(aside(300, 390, 500, 560)).toBe(300);
+    expect(aside(0, 390, 500, 560)).toBe(170);
+    expect(aside(800, 390, 500, 560)).toBe(170);
+    expect(aside(0, 100, 200, 500)).toBe(200);                               // wider than the window: its beginning
   });
 });
 

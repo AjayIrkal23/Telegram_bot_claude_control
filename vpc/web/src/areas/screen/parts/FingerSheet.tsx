@@ -1,4 +1,4 @@
-import { Segmented, Sheet } from '../../../core/index.ts';
+import { Segmented, Sheet, usePc } from '../../../core/index.ts';
 import type { Kept } from '../types/view.ts';
 import css from './sheets.module.css';
 
@@ -13,8 +13,9 @@ const TOUCH = [
 
 /** What the fingers do: a mouse of their own, or the place that they touch. */
 export function FingerSheet({ open, onClose, mode, onMode }: { open: boolean; onClose: () => void; mode: Kept['mode']; onMode: (mode: Kept['mode']) => void }) {
+  const pc = usePc();
   return (
-    <Sheet open={open} onClose={onClose} title="Fingers">
+    <Sheet open={open} onClose={onClose} title="Fingers" pc={pc.name}>
       <Segmented label="What fingers do" value={mode} onChange={onMode} options={[{ v: 'trackpad', label: 'Trackpad' }, { v: 'touch', label: 'Touch' }]} />
       <dl className={css.gestures}>
         {(mode === 'touch' ? TOUCH : TRACKPAD).map(([what, does]) => <div key={what}><dt>{what}</dt><dd>{does}</dd></div>)}

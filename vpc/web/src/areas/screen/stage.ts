@@ -27,7 +27,7 @@ export type StageNeed = Pick<ViewerNeed, 'open' | 'socket' | 'direct' | 'warn' |
 /** What the buttons around the picture show of the input. */
 export type InputState = { types: boolean; dragLock: boolean; relative: boolean; zoomed: boolean; latch: Partial<Record<LatchKey, LatchState>> };
 
-const LONGEST = 200_000;             // characters: the PC cuts off what is more
+export const LONGEST = 200_000;            // characters: the PC cuts off what is more
 
 /** Text for the PC: no control characters but new line and tab (security.md 4, rule 8). */
 export const clean = (text: string): string =>
@@ -52,14 +52,18 @@ export class Stage {
     parts.canvas.width = 0;                                          // the picture of the monitor before this one
     parts.mark.hidden = true;
     this.surface = new Surface(parts, monitor, () => { this.#rates.changed(); this.#look(); });
-    this.#rates = new RateTeller(() => rateFor(need.quality(), phone, monitor.w, this.surface.shownWidth, thrift(phone) !== null),
+    this.#rates = new RateTeller(() => rateFor(need.quality(), phone, this.#need.monitor.w, this.surface.shownWidth, thrift(phone) !== null),
       (rate) => this.viewer.send({ t: 'rate', ...rate }));
     this.#map = new MiniMap(parts, this.surface, parts.canvas);
     const paint = painter(parts.canvas);
     this.viewer = new Viewer(monitor.id, {
       ...need,
       rate: () => this.#rates.first(),
-      paint: (picture) => { paint(picture); this.surface.shaped(picture); this.#map.painted(); this.#last.painted(); },
+      paint: (picture) => {
+        paint(picture); this.surface.shaped(picture); this.#map.painted(); this.#last.painted();
+        // A tap of the mouse area clicks at the pointer, so he has to see it. Only looking never moves the pointer of the PC.
+        if (need.phone && need.mode() === 'trackpad') this.surface.stand(this.hands.pointer.at);
+      },
       pointer: (message) => {
         if (message.t === 'pointer') this.hands.pointer.told({ x: message.x, y: message.y });
         else if (message.t === 'cursor') this.surface.shape(message);
@@ -94,6 +98,7 @@ export class Stage {
     this.#last.stop();
     if (document.pointerLockElement === this.#need.parts.box) document.exitPointerLock();
     this.#rates.stop();
+    this.viewer.gone = true;
     this.viewer.stop();
     this.hands.stop();
     this.#map.stop();
@@ -113,8 +118,11 @@ export class Stage {
     this.#listeners.forEach((listener) => listener());
   }
 
-  /** The mouse area of a phone. */
-  bindArea = (area: HTMLElement): (() => void) => bindSurface(area, this.hands, false, () => {});
+  /** The mouse area of a phone. It comes with "Trackpad": a picture that is there gets its ring now, because a still desktop may send no other one. */
+  bindArea = (area: HTMLElement): (() => void) => {
+    if (this.viewer.get().phase === 'live') this.surface.stand(this.hands.pointer.at);
+    return bindSurface(area, this.hands, false, () => {});
+  };
 
   /** [Left] (0) and [Right] (2) at its foot. */
   bindButton(element: HTMLElement, button: number): () => void { return bindButton(element, this.hands, button); }
@@ -127,10 +135,16 @@ export class Stage {
   }
 
   /** The most that the PC may send now, in kbit/s. */
-  get most(): number { return this.#rates.told.kbit; }
+  get most(): number { return this.#rates.wanted.kbit; }
 
   /** The quality was changed. */
   again(): void { this.#rates.changed(); }
+
+  /** The row of the monitor has another size: it is the same monitor, so the stage stays. */
+  resized(monitor: Monitor): void {
+    this.#need.monitor = monitor;
+    this.surface.resize(monitor);
+  }
 
   /** Inside a tap or click, or no phone opens its keyboard. */
   focus(): void { this.#need.parts.field.focus({ preventScroll: true }); }

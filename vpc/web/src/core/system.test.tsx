@@ -2,7 +2,7 @@ import { act, fireEvent, screen } from '@testing-library/react';
 import { afterEach, expect, inject, test } from 'vitest';
 import { openSearch } from './search/open.ts';
 import { currentPath, replace } from './state/nav.ts';
-import { systemOf, useSystem } from './system.ts';
+import { DESKTOP_PAGES, systemOf, useSystem } from './system.ts';
 import { renderApp, renderArea } from './testing.tsx';
 import type { AreaDef } from './types/area.ts';
 
@@ -72,6 +72,24 @@ test('a PC with Windows has PowerShell, and what it does not serve is nowhere', 
   expect(screen.getByText('There is no such page on mercy.')).toBeTruthy();
   await act(async () => replace(['mercy', 'screen']));
   expect(screen.getByText('There is no such page on mercy.')).toBeTruthy();
+});
+
+test.each([
+  ['Linux', {}], ['Windows', WINDOWS],
+  ['a PC without a desktop', { caps: { gnome: false }, pages: ['overview', 'paired', 'activity', 'app'], areas }],
+])('the list of the PCs opens on %s whatever pages it names, and the search finds it', async (_, options) => {
+  renderApp(['mercy', 'settings', 'pcs'], { areas, ...options });
+  expect(screen.getByRole('heading', { name: 'Your PCs' })).toBeTruthy();
+  expect(screen.queryByText(/There is no such page|has no desktop/)).toBeNull();
+  await act(async () => replace(['mercy', 'settings']));
+  act(openSearch);
+  fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'your pcs' } });
+  fireEvent.submit(screen.getByRole('search'));
+  expect(currentPath().slice(1)).toEqual(['settings', 'pcs']);
+});
+
+test('a PC without a desktop says so on each page that needs one, and they are the pages of the PC', () => {
+  expect([...DESKTOP_PAGES].sort()).toEqual([...inject('registry').desktop].sort());
 });
 
 test('the search finds only what the PC has, by the name that it has there', async () => {

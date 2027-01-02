@@ -1,31 +1,17 @@
 // The screens and states of the app core. An example for the areas too: `do` gets the page and the fake PCs.
+import { diskOf, HOME } from '../src/areas/files/testing/disk.ts';
 import { groupCode } from '../src/core/lib/bytes.ts';
+import { scenes as login } from '../src/core/login/scenes.mjs';
+import { scenes as pcs } from '../src/core/pages/pcs/scenes.mjs';
 import { scenes as pwa } from '../src/core/pwa/scenes.mjs';
+import { button, held, hold, proves, typePin, unlocks } from './hands.mjs';
+import { scenes as states } from './scenes-states.mjs';
+
+export { held, hold, sayYes, typePin } from './hands.mjs';
 
 const CODE = Uint8Array.from({ length: 16 }, (_, i) => i * 13 + 7);
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
 const code = groupCode([...CODE].map((byte) => byte.toString(2).padStart(8, '0')).join('').padEnd(130, '0').match(/.{5}/g).map((bits) => LETTERS[parseInt(bits, 2)]).join(''));
-
-const button = (page, name) => page.getByRole('button', { name, exact: true });
-/** The button that is held: "Hold to restart girni". */
-export const held = (page) => page.getByRole('button', { name: /^Hold/ });
-/** Answers an open question ("Turn Wi-Fi off on mercy") and waits until its sheet has gone. */
-export const sayYes = async (page) => {
-  await page.locator('dialog[open] [data-answer]').click();
-  await page.waitForTimeout(350);
-};
-/** Holds the button for as long as it wants to be held. */
-export async function hold(page) {
-  const box = await held(page).boundingBox();
-  await page.mouse.move(box.x + 40, box.y + 20);
-  await page.mouse.down();
-  await page.waitForTimeout(1350);
-  await page.mouse.up();
-}
-/** Types the PIN of the fake PCs on the keypad. */
-export async function typePin(page, pin = '246813') {
-  for (const digit of pin) await button(page, digit).click();
-}
 
 const now = () => Date.now() / 1000;
 const change = (over) => ({ id: 'c1', kind: 'rev', what: 'DNS of Home 5G', net: true, seconds_left: 47, state: 'pending', keep_act: 'change.keep_root', ...over });
@@ -40,10 +26,14 @@ const audit = {
 const jobs = () => ({ rows: [{ id: 'j1', title: 'Upgrade 147 packages', kind: 'pkg.apt.upgrade', state: 'running', progress: 0.43, line: 'Unpacking libgnome-desktop-4-2 (44.5-1) over (44.4-1)', started: now() - 90, root: true }] });
 
 /** A PC with another system: its words, and fewer pages. */
-const WINDOWS = { system: 'windows', pages: ['overview', 'screen', 'terminal', 'files', 'wifi', 'bluetooth', 'power', 'processes', 'paired', 'activity', 'app'] };
+const WINDOWS = { system: 'windows', pages: ['overview', 'screen', 'terminal', 'files', 'wifi', 'bluetooth', 'power', 'processes', 'paired', 'activity', 'app', 'pcs'] };
+/** His home folder, as the scenes of `files` answer it: a press on Files shows a folder and no waiting bars. */
+const disk = diskOf({ '/home/mercy': HOME });
+export const FILES = { 'files.places': (args) => disk.answer('files.places', args), 'files.list': (args) => disk.answer('files.list', args) };
+const HOME_ACTS = { acts: { 'vpc.audit': audit, ...FILES } };
 
 export const scenes = [
-  { name: 'home', set: { door: 'tg', pcs: { mercy: { acts: { 'vpc.audit': audit } }, girni: { acts: { 'vpc.audit': audit } } } } },
+  { name: 'home', set: { door: 'tg', pcs: { mercy: HOME_ACTS, girni: HOME_ACTS } } },
   { name: 'home-locked', set: { pcs: { mercy: { unlocked: false }, girni: { unlocked: false } } } },
   { name: 'home-telegram-locked', set: { door: 'tg', pcs: { mercy: { unlocked: false }, girni: { unlocked: false } } } },
   { name: 'home-girni-off', set: { door: 'tg', pcs: { girni: { online: false } } } },
@@ -91,12 +81,13 @@ export const scenes = [
   },
   {
     name: 'unlock-wrong', set: { door: 'tg', path: ['girni', 'settings', 'paired'], pcs: { girni: { unlocked: false } } },
-    do: async ({ page }) => { await typePin(page, '135791'); await button(page, 'Unlock').click(); await page.getByRole('alert').waitFor(); },
+    do: async ({ page }) => { await typePin(page, '135791'); await unlocks(page).click(); await page.getByRole('alert').waitFor(); },
   },
   { name: 'unlock-no-pin', set: { door: 'tg', path: ['girni', 'settings', 'paired'], pcs: { girni: { unlocked: false, pin: null } } }, do: async ({ page }) => { await page.getByText('has no PIN yet').waitFor(); } },
   {
     name: 'unlock-fingerprint', set: { door: 'tg', size: 'phone', path: ['mercy', 'settings', 'paired'], pcs: { mercy: { unlocked: false } } },
-    do: async ({ page }) => { await typePin(page); await button(page, 'Unlock').click(); await button(page, 'Switch on').waitFor(); },
+    // The presses open it as a computer too, which has no fingerprint in Telegram.
+    do: async ({ page }) => { await typePin(page); await unlocks(page).click(); if (await page.evaluate(() => navigator.maxTouchPoints)) await button(page, 'Switch on').waitFor(); },
   },
   {
     name: 'hold', set: {
@@ -105,7 +96,7 @@ export const scenes = [
         users: [{ user: 'docketrun', idle_s: 180 }],
       } } } },
     },
-    do: async ({ page }) => { await button(page, 'More for girni').click(); await button(page, 'Restart').click(); await held(page).waitFor(); },
+    do: async ({ page }) => { await button(page, 'More for girni').click(); await button(page, 'Restart girni').click(); await held(page).waitFor(); },
   },
   {
     name: 'question', set: { path: ['mercy', 'settings', 'paired'] },
@@ -115,7 +106,7 @@ export const scenes = [
     name: 'proof', set: { door: 'tg' },
     do: async ({ page }) => {
       await button(page, 'More for mercy').click();
-      await page.getByRole('button', { name: 'Restart' }).click();
+      await button(page, 'Restart mercy').click();
       await held(page).waitFor();
       await page.waitForTimeout(300);
       await hold(page);
@@ -156,7 +147,7 @@ export const scenes = [
       await hold(page);
       await page.getByText('for this one step').waitFor();
       await typePin(page);
-      await button(page, 'Confirm').click();
+      await proves(page).click();
       await button(page, 'Copy').waitFor();
     },
   },
@@ -170,5 +161,8 @@ export const scenes = [
   { name: 'reconnecting', set: { path: ['mercy', 'settings'] }, wait: 2600, do: async ({ page, pcs }) => { await page.waitForTimeout(300); pcs.mercy.online = false; pcs.mercy.drop(); } },
   { name: 'rail', set: { size: { width: 768, height: 1024 }, path: ['girni', 'settings'] } },
   { name: 'laptop', set: { size: 'laptop', door: 'tg' } },
+  ...states,
   ...pwa,
+  ...login,
+  ...pcs,
 ];

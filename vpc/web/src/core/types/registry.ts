@@ -28,5 +28,7 @@ export type SettingRow = {
   min?: number; max?: number; step?: number; unit?: string; hint?: string;
   rev?: boolean; tap?: boolean; absent?: string;
   act?: { id: string; arg: string; args?: Record<string, unknown> };
+  /** There is nothing to go back to: the row offers no reset. */
+  default?: false;
 };
 export type SettingIndexEntry = { id: string; label: string; panel: string; words: string };

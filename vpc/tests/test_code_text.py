@@ -176,6 +176,8 @@ async def test_files_he_may_not_write(w, tmp_path):
     assert (await do(w, "code.open", path=str(path)))["can_write"] is False
     path.parent.chmod(0o755)
     assert (await do(w, "code.open", path="/etc/hostname"))["can_write"] is False
+    w.patch.setattr(os, "geteuid", lambda: os.getuid() + 1)     # somebody else's, though his group may write it: its owner would change
+    assert (await do(w, "code.open", path=str(path)))["can_write"] is False
 
 
 @scenario
@@ -223,6 +225,10 @@ KEY = "-----BEGIN EXAMPLE KEY-----\nnothing\n"
     ("/p/app.yaml", "password: x1\n", False), ("/p/a.json", '{\n  "apiKey": "abcdef123",\n}', True),
     ("/p/a.json", '{\n  "keyboard": "abcdef123"\n}', False), ("/p/a.toml", "secret_file = '/run/secret'", False),
     ("/p/a.txt", "password: hunter22", False),
+    # A value that is only a version number is none (contracts 23.1); a number that is a password still is.
+    ("/p/package.json", '{\n  "cookie": "^0.7.2",\n  "jsonwebtoken": "9.0.2-rc.1"\n}', False),
+    ("/p/package.json", '{"cookie": ">=0.7.x", "token": "v1.22.0"}', False),
+    ("/p/a.json", '{"password": "123456"}', True), ("/p/app.yaml", "password: 12345678\n", True),
 ])
 def test_of_which_files_no_draft_is_kept(path, text, secret):
     assert is_secret(path, text) is secret

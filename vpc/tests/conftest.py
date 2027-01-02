@@ -6,7 +6,17 @@ from pathlib import Path
 
 import pytest
 
+from vpc.common import pcs
+
 CONF = Path(__file__).resolve().parents[1] / "common" / "term.tmux.conf"
+
+
+@pytest.fixture(autouse=True)
+def not_the_settings_of_this_pc(monkeypatch):
+    """A PC that is set up has its own settings and list; no test reads them, only what it wrote itself."""
+    nowhere = Path("/nonexistent/vpc-tests")
+    for name in ("AGENT", "ROOT", "SETUP", "PCS_FILE"):
+        monkeypatch.setattr(pcs, name, nowhere / name)
 
 
 @pytest.fixture

@@ -1,14 +1,24 @@
 package main
 
 import (
+	"bufio"
+	"context"
+	"crypto/tls"
 	"crypto/x509"
 	"encoding/base64"
 	"encoding/pem"
+	"errors"
+	"io"
 	"maps"
+	"net"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"os/exec"
 	"strings"
+	"syscall"
 	"testing"
+	"time"
 )
 
 // A front key looks like the output of `openssl rand -hex 32`, and PC_KEYS holds what `printf %s "$key" | sha256sum` says: the hash of its text, not of
@@ -74,10 +84,15 @@ func TestConfigRefused(t *testing.T) {
 		"short hash":         {"PC_KEYS", "pc.docketrun.in=0a0b"},
 		"no name":            {"PC_KEYS", "=" + hash},
 		"comma at the end":   {"PC_KEYS", "pc.docketrun.in=" + hash + ","},
-		"one PC twice":       {"PC_KEYS", "pc.docketrun.in=" + hash + ",PC.docketrun.in=" + hash},
+		"one PC twice":       {"PC_KEYS", "pc.docketrun.in=" + hash + ",PC.docketrun.in=" + strings.Repeat("0b", 32)},
+		"address, no name":   {"PC_KEYS", "https://pc.docketrun.in=" + hash}, // no visitor and no PC would ever fit it, and nothing would say so
+		"space in a name":    {"PC_KEYS", "pc.docketrun.in =" + hash},
+		"one key for two":    {"PC_KEYS", "pc.docketrun.in=" + hash + ",pc-girni.docketrun.in=" + hash}, // each could pass for the other
 		"no certificate":     {"LINK_CERT", ""},
 		"not base64":         {"LINK_CERT", "-----BEGIN CERTIFICATE-----"},
 		"key of another one": {"LINK_KEY", goodEnv(t)["LINK_KEY"]},
+		// What an installer writes when making the key has failed: anybody could be that PC with an empty key, and get a certificate in its name.
+		"hash of an empty key": {"PC_KEYS", "pc.docketrun.in=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			env := maps.Clone(good)
@@ -100,5 +115,91 @@ func TestHealth(t *testing.T) {
 		if w.Code != want || want == 200 && w.Body.String() != "ok" {
 			t.Fatalf("%s: %d %q", path, w.Code, w.Body)
 		}
+	}
+}
+
+// TestMain lets a test start the program as it is: the test binary then is vpc-front.
+func TestMain(m *testing.M) {
+	if os.Getenv("VPC_FRONT_IS_ME") != "" {
+		main()
+		return
+	}
+	os.Exit(m.Run())
+}
+
+// program runs the front with these settings on free ports, and answers what it prints. It is killed after half a minute at the latest.
+func program(t *testing.T, env map[string]string) (*exec.Cmd, *bufio.Reader) {
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	t.Cleanup(cancel)
+	cmd := exec.CommandContext(ctx, os.Args[0])
+	cmd.Env = []string{"VPC_FRONT_IS_ME=1", "LISTEN=127.0.0.1:0", "HEALTH_LISTEN=127.0.0.1:0"}
+	for name, value := range env {
+		cmd.Env = append(cmd.Env, name+"="+value)
+	}
+	said, err := cmd.StderrPipe()
+	if err == nil {
+		err = cmd.Start()
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { cancel(); cmd.Wait() })
+	return cmd, bufio.NewReader(said)
+}
+
+// What Coolify and the runs of the whole app rely on: the first line names the ports, /healthz answers there, a PC gets its link, and SIGTERM ends the
+// program with 0 and the link with it, so that the PC dials the front that comes next.
+func TestTheProgram(t *testing.T) {
+	cmd, said := program(t, goodEnv(t))
+	line, err := said.ReadString('\n')
+	_, ports, _ := strings.Cut(strings.TrimSpace(line), "listening on ")
+	listen, health, ok := strings.Cut(ports, ", health on ")
+	if err != nil || !ok {
+		t.Fatalf("it began with %q, %v", line, err)
+	}
+	client := &http.Client{Timeout: 5 * time.Second, Transport: &http.Transport{DisableKeepAlives: true}}
+	res, err := client.Get("http://" + health + "/healthz")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	if body, _ := io.ReadAll(res.Body); res.StatusCode != 200 || string(body) != "ok" {
+		t.Fatalf("/healthz: %d %q", res.StatusCode, body)
+	}
+	c, err := tls.DialWithDialer(&net.Dialer{Timeout: 5 * time.Second}, "tcp", listen,
+		&tls.Config{ServerName: mercy, NextProtos: []string{linkProto}, InsecureSkipVerify: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	c.SetDeadline(time.Now().Add(5 * time.Second))
+	io.WriteString(c, `{"v":1,"host":"pc.docketrun.in","key":"`+exampleKey+`"}`+"\n")
+	link := bufio.NewReader(c)
+	if answer, err := link.ReadString('\n'); answer != `{"ok":true}`+"\n" {
+		t.Fatalf("the link got %q, %v", answer, err)
+	}
+	if err := cmd.Process.Signal(syscall.SIGTERM); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := link.ReadString('\n'); err == nil || isTimeout(err) {
+		t.Errorf("the link goes on: %q, %v", got, err)
+	}
+	io.Copy(io.Discard, said)
+	if err := cmd.Wait(); err != nil {
+		t.Errorf("after SIGTERM: %v", err)
+	}
+}
+
+func TestTheProgramRefusesWrongSettings(t *testing.T) {
+	env := goodEnv(t)
+	env["LINK_CERT"] = "no certificate"
+	cmd, said := program(t, env)
+	all, _ := io.ReadAll(said)
+	var ended *exec.ExitError
+	if err := cmd.Wait(); !errors.As(err, &ended) || ended.ExitCode() != 1 {
+		t.Errorf("ended with %v", err)
+	}
+	if !strings.Contains(string(all), "LINK_CERT") || strings.Contains(string(all), env["LINK_CERT"]) || strings.Contains(string(all), env["LINK_KEY"]) {
+		t.Errorf("it said %q", all)
 	}
 }

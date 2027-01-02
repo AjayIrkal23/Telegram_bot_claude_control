@@ -54,6 +54,8 @@ test('choice, slider, number and text send a value of their kind, a number not b
   await act(async () => { fireEvent.pointerUp(slider); });
   const size = screen.getByRole('textbox', { name: 'Text size' });
   fireEvent.change(size, { target: { value: '9' } });
+  expect((button('Save') as HTMLButtonElement).disabled).toBe(true);
+  fireEvent.change(size, { target: { value: '3' } });
   await click(button('Save'));
   const key = screen.getByRole('textbox', { name: 'Overview key' });
   fireEvent.change(key, { target: { value: 'Super_R' } });
@@ -61,6 +63,19 @@ test('choice, slider, number and text send a value of their kind, a number not b
   await waitFor(() => expect(written(link).map(({ args }) => [args.id, args.value])).toEqual([
     ['style', '"prefer-dark"'], ['night.warmth', '3000'], ['a.text', '3'], ['overview_key', '"Super_R"'],
   ]));
+});
+
+test('a page may name its rows shorter, and a row without a default has nothing to reset to', async () => {
+  const rows = [
+    { id: 'app.firefox.sound', label: 'Firefox: sound', kind: 'toggle', value: true },
+    { id: 'app.firefox.banners', label: 'Firefox: pop-ups', kind: 'toggle', value: false, default: false },
+  ];
+  renderArea(<SettingRows panel="notifications" title={({ label }) => label.replace('Firefox: ', '')} />, { act: (id) => (id === 'settings.list' ? rows : true) });
+  expect(await screen.findByRole('switch', { name: 'Firefox: sound' })).toBeTruthy();          // the control says all of its name
+  expect(screen.getByText('sound')).toBeTruthy();
+  expect(screen.queryByText('Firefox: sound')).toBeNull();
+  expect(button('More for Firefox: sound')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'More for Firefox: pop-ups' })).toBeNull();
 });
 
 test('a list is added to, reordered and saved, and a row marked `tap` asks first', async () => {
@@ -79,7 +94,7 @@ test('a list is added to, reordered and saved, and a row marked `tap` asks first
 test('a row with an action of its own runs that one, with its level and its question', async () => {
   const { link } = show();
   await click(await screen.findByRole('switch', { name: 'Desktop sharing' }));
-  expect(await screen.findByText(/^Turn Desktop sharing on on mercy\?/)).toBeTruthy();
+  expect(await screen.findByText(/^Turn on Desktop sharing on mercy\?/)).toBeTruthy();
   await holdToConfirm();
   await typePin();
   await waitFor(() => expect(written(link)).toMatchObject([{ id: 'sys.sharing', args: { service: 'rdp', on: true }, signed: true }]));
@@ -130,4 +145,11 @@ test.each([
 ] as const)('the quick switches of all areas stand in their order: %s, %s', (pc, where, expected) => {
   renderArea(<QuickGrid where={where} />, { pc, areas });
   expect(screen.getByRole('group', { name: 'Quick switches' }).textContent).toBe(expected);
+});
+
+test('the buttons among the quick switches stand together behind them, however many switches there are', () => {
+  renderArea(<QuickGrid where="overview" />, { areas });
+  const line = screen.getByText('Lock').parentElement!;
+  expect(line.textContent).toBe('Screens offLock');
+  expect(line.previousElementSibling!.textContent).toBe('Wi-FiSoundNight light');
 });

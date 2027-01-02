@@ -5,6 +5,9 @@ export const WORDS = {
   snaps: 'Snaps',
 };
 
+/** What a restart does, in its question: the reason that a PC gives for a container is about its end. */
+export const RUNS_AGAIN = 'It stands still for a moment and runs again.';
+
 /** The warning above an upgrade on a PC that others work on: what of it replaces software under running work. */
 export function heavyWarning(names: string[]): string | null {
   const hit = (pattern: RegExp) => names.some((name) => pattern.test(name));

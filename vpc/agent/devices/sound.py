@@ -1,13 +1,21 @@
 """The topic `sound` and the `sound.*` actions, with pulsectl: one way for PipeWire and PulseAudio. pulsectl blocks, so
 every look and change runs in a thread on a connection of its own. 1.0 is 100 % of the desktop's slider."""
+import asyncio
 import re
+from concurrent.futures import ThreadPoolExecutor
 
-import pulsectl
+try:
+    import pulsectl
+    from pulsectl._pulsectl import LibPulse
+    LOST = (pulsectl.PulseError, LibPulse.CallError, OSError)   # the second, no PulseError: it ended between two calls
+except OSError:                         # no libpulse on this PC: the other devices go on without it
+    pulsectl, LOST = None, ()
 
-from .. import env as programs
 from ..context import VpcError
 from ..network import commands
 
+WAIT = 10                               # seconds for one look or change; a server that hangs is given up then
+_THREADS = ThreadPoolExecutor(2, thread_name_prefix="vpc-sound")        # all that a hung server can ever hold
 SOUND = "org.gnome.desktop.sound"
 OVERAMP = "allow-volume-above-100-percent"
 NO_CARD = 0xFFFFFFFF                    # a dummy or a virtual output belongs to no sound card
@@ -24,16 +32,19 @@ OPEN = _open                            # a test puts a fake server here
 
 def _with(work):
     with OPEN() as server:
-        server.connect(timeout=3)
+        server.connect()        # with a `timeout` pulsectl waits all of it, connected or not; WAIT bounds the caller
         return work(server)
 
 
-async def pulse(work):
+async def pulse(work, wait: float | None = None):
+    if pulsectl is None:
+        raise VpcError("not_supported", "This PC has no sound system.")
+    done = asyncio.get_running_loop().run_in_executor(_THREADS, _with, work)
     try:
-        return await programs.in_thread(_with, work)
-    except VpcError:
-        raise
-    except (pulsectl.PulseError, OSError) as error:
+        return await asyncio.wait_for(done, wait or WAIT)
+    except asyncio.TimeoutError:
+        raise VpcError("timeout", "The sound system does not answer.") from None
+    except LOST as error:
         raise VpcError("failed", "The sound system does not answer.") from error
 
 
@@ -64,15 +75,18 @@ def _device(server_default: str, o) -> dict:
     return found
 
 
+def _sources(server) -> list:
+    return [s for s in server.source_list() if not s.name.endswith(".monitor")]  # what an output plays is no microphone
+
+
 def _read(server) -> dict:
     info, sinks = server.server_info(), server.sink_list()
     by_index = {s.index: s.name for s in sinks}
     return {
         "server": info.server_name,
         "sinks": [_device(info.default_sink_name, s) for s in sinks],
-        "sources": [_device(info.default_source_name, s) for s in server.source_list()
-                    if not s.name.endswith(".monitor")],                  # what an output plays is no microphone
-        "streams": [{"index": i.index, "app": i.proplist.get("application.name") or i.name,
+        "sources": [_device(info.default_source_name, s) for s in _sources(server)],
+        "streams":[{"index": i.index, "app": i.proplist.get("application.name") or i.name,
                      "sink": by_index.get(i.sink, ""), "volume": round(max(i.volume.values, default=0), 3),
                      "mute": bool(i.mute)} for i in server.sink_input_list()],
         "cards": [{"ref": c.name, "name": c.proplist.get("device.description") or c.name,
@@ -87,7 +101,7 @@ async def read(ctx, args: dict) -> dict:
 
 
 def _find(server, kind: str, ref: str):
-    listed = {"sink": server.sink_list, "source": server.source_list, "stream": server.sink_input_list}[kind]()
+    listed = {"sink": server.sink_list, "source": lambda: _sources(server), "stream": server.sink_input_list}[kind]()
     for one in listed:
         if (str(one.index) if kind == "stream" else one.name) == ref:
             return one
@@ -177,17 +191,22 @@ async def test(ctx, args: dict) -> None:
 
 async def set_overamp(ctx, args: dict) -> None:
     env = commands.environment(await ctx.env())
-    await commands.out(ctx, ["gsettings", "set", SOUND, OVERAMP, "true" if args["on"] else "false"], env=env)
+    value = "true" if args["on"] else "false"
+    await commands.out(ctx, ["gsettings", "set", SOUND, OVERAMP, value], env=env)
+    # gsettings ends well and says nothing when the store of the desktop took nothing: a full disk, a lost bus
+    if (await commands.out(ctx, ["gsettings", "get", SOUND, OVERAMP], env=env)).strip() != value:
+        raise VpcError("failed", "The desktop did not keep this setting.")
     if args["on"]:
         return
 
     def work(server):                       # nothing stays louder than the slider can show
-        for sink in server.sink_list():
-            now = list(sink.volume.values)
+        for device in [*server.sink_list(), *_sources(server), *server.sink_input_list()]:
+            now = list(device.volume.values)
             if max(now, default=0) > 1:
-                _set_volumes(server, sink, [one / max(now) for one in now])
+                _set_volumes(server, device, [one / max(now) for one in now])
     await pulse(work)
 
 
 async def has_output() -> bool:
-    return await pulse(lambda server: any(sink.card != NO_CARD for sink in server.sink_list()))
+    # 2 s: `caps` has 3 s for the whole area, and Bluetooth and the camera must not be lost with the sound
+    return await pulse(lambda server: any(sink.card != NO_CARD for sink in server.sink_list()), wait=2)

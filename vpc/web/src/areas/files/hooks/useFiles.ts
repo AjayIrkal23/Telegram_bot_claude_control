@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useAct, usePc, useSession, useSystem, type VpcError } from '../../../core/index.ts';
+import { keep, useAct, usePc, useSession, useSystem, type VpcError } from '../../../core/index.ts';
 import { itemsOf, keyOf, one } from '../lib/refs.ts';
 import type { Item, Listing, Look, Ref } from '../types/files.ts';
 
@@ -18,14 +18,14 @@ export function useLook(): [Look, (patch: Partial<Look>) => void] {
   const { name } = usePc();
   const [look, setLook] = useState<Look>(() => {
     try {
-      const { sort, desc, hidden } = JSON.parse(localStorage.getItem(place(name)) ?? '{}');
+      const { sort, desc, hidden } = JSON.parse(keep.getItem(place(name)) ?? '{}');
       return { sort: ['name', 'size', 'mtime'].includes(sort) ? sort : 'name', desc: desc === true, hidden: hidden === true };
     } catch { return LOOK; }
   });
   return [look, (patch) => {
     const next = { ...look, ...patch };
     setLook(next);
-    try { localStorage.setItem(place(name), JSON.stringify(next)); } catch { /* it holds until he leaves */ }
+    try { keep.setItem(place(name), JSON.stringify(next)); } catch { /* it holds until he leaves */ }
   }];
 }
 

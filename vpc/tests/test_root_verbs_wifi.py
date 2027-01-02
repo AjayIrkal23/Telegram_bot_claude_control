@@ -208,7 +208,8 @@ async def shared(it, phone) -> dict:
     "answer, password, qr",
     [
         (saved(), "p;a:s\\s", "WIFI:T:WPA;S:Caf\u00e9\\, 5G;P:p\\;a\\:s\\\\s;;"),
-        (saved("sae", "yes", "secret123", "x"), "secret123", "WIFI:T:SAE;S:x;P:secret123;H:true;;"),
+        # WPA3 is `WPA` too: nmcli writes it so into its own code, and iPhones are reported to know no `SAE`
+        (saved("sae", "yes", "secret123", "x"), "secret123", "WIFI:T:WPA;S:x;P:secret123;H:true;;"),
         (saved("", "no", "", "Open"), "", "WIFI:T:nopass;S:Open;;"),
         (saved(ssid="x\n802-11-wireless-security.psk:forged"), "p;a:s\\s", "WIFI:T:WPA;S:x;P:p\\;a\\:s\\\\s;;"),
     ],
@@ -229,8 +230,14 @@ async def test_the_shared_password_is_written_nowhere(lab, capfd):
         assert "Geheim-1234" not in captured.out + captured.err
 
 
-@pytest.mark.parametrize("answer, code", [(saved(psk=""), "failed"), (saved("wpa-eap"), "not_supported")])
+_FAILS = {"argv": ["nmcli", "-s"], "rc": 1, "err": "Error: 'Geheim-1234' is not valid.\n"}
+
+
+@pytest.mark.parametrize(
+    "answer, code", [(saved(psk=""), "failed"), (saved("wpa-eap"), "not_supported"), (_FAILS, "failed")]
+)
 @scenario
 async def test_nothing_to_share(lab, answer, code):
     async with lab(answers=[answer, *ALONE]) as it:
-        await refused(shared(it, await it.ready()), code)
+        error = await refused(shared(it, await it.ready()), code)
+        assert "Geheim" not in error.msg

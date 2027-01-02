@@ -47,6 +47,7 @@ def test_each_action_calls_the_cups_program(tmp_path, monkeypatch):
     page.write_text("x")
     file.write_text("x")
     monkeypatch.setattr(printers, "TESTPAGE", str(page))
+    monkeypatch.setattr(printers, "USER_OPTIONS", str(tmp_path / "no lpoptions"))     # not those of the PC that tests
     ctx = FakeCtx(runs=RUNS)
     run(printers.pause, ctx, printer="IT4R")                                    # print.pause
     run(printers.resume, ctx, printer="IT4R")                                   # print.resume

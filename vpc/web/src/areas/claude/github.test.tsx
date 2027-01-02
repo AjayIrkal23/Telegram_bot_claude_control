@@ -63,7 +63,8 @@ it('waits on while the PC is away for a moment', async () => {
   expect(page()).not.toContain('is not connected');
 });
 
-it.each([['failed', 'That did not work.', 'access_denied'], ['gone', 'Another login took its place.', '']])('says %s', async (state, says, shows) => {
+// `gone` is also what the PC answers after its restart, when no other login took the place of this one.
+it.each([['failed', 'That did not work.', 'access_denied'], ['gone', 'This login is over: it has ended, or a newer one took its place.', '']])('says %s', async (state, says, shows) => {
   open('github', { acts: { 'github.login': given, 'github.result': { state, user: null, screen: shows } } });
   await begin();
   expect(await reads(says)).toBeTruthy();
@@ -83,6 +84,39 @@ it('stops asking when he leaves, and goes on with the same code when he comes ba
   await act(async () => { go(['mercy', 'settings', 'claude', 'github']); });
   expect(await reads('AB12-CD34')).toBeTruthy();
   expect(it.ran('github.result').length).toBeGreaterThan(asked);
+});
+
+it('does not call a login too old that he finished on GitHub when he comes back after a quarter of an hour, and waits for a PC that is away', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const wait = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+  let answer = (): object => pending;
+  open('github', { acts: { 'github.login': given, 'github.result': () => answer() } });
+  await begin();
+  await act(async () => { go(['mercy', 'settings', 'claude']); });
+  await wait(20 * 60_000);
+  answer = () => { throw new VpcError('offline', 'mercy is not connected.'); };
+  await act(async () => { go(['mercy', 'settings', 'claude', 'github']); });
+  await wait(1000);
+  expect(seen().getByText('It has run out. mercy has not said yet whether you entered it in time.')).toBeTruthy();
+  answer = () => { throw new VpcError('locked', 'mercy is locked.'); };
+  await wait(5100);
+  answer = () => ({ state: 'ok', user: 'octo', screen: '' });
+  await wait(5100);
+  expect(await reads('octo')).toBeTruthy();
+  expect(page()).not.toContain('The code ran out.');
+});
+
+it('does not say for ever who has logged in here: later the PC says who it is', async () => {
+  let user = 'old';
+  open('github', { acts: { 'claude.account': () => ({ claude: null, github: user }), 'github.login': given, 'github.result': { state: 'ok', user: 'octo', screen: '' } } });
+  await reads('old');
+  await begin();
+  await reads('octo');
+  user = 'third';                                     // meanwhile in the chat
+  await act(async () => { go(['mercy', 'overview']); });
+  await act(async () => { go(['mercy', 'settings', 'claude', 'github']); });
+  expect(await reads('third')).toBeTruthy();
+  expect(seen().queryByText('octo')).toBeNull();
 });
 
 it('asks again when GitHub was silent, and shows what came in place of a code', async () => {

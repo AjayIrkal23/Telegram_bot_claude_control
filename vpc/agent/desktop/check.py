@@ -1,6 +1,6 @@
 """Whether a value from the app fits its row: of its kind, within its limits, one of its choices. Schema, key and
 command never come from the app; only the value does, and only after this."""
-import math
+import sys
 
 from ..context import VpcError
 from . import custom
@@ -14,7 +14,7 @@ def _wrong(text: str):
 
 
 def _number(view: dict, value, key_type: str | None):
-    if type(value) not in (int, float) or not math.isfinite(value):
+    if type(value) not in (int, float) or not abs(value) <= sys.float_info.max:     # also a NaN, and 1 with 400 zeros
         _wrong("A number.")
     low, high = view.get("min"), view.get("max")
     if (low is not None and value < low) or (high is not None and value > high):
@@ -53,7 +53,7 @@ def fits(row, view: dict, value, key_type: str | None = None):
     """The value as the key takes it, or `bad_args`."""
     kind = view["kind"]
     if row.via == "custom":
-        return custom.check(value)
+        return custom.check(value, view["value"])
     if kind == "toggle":
         return value if isinstance(value, bool) else _wrong("On or off.")
     if kind == "choice":

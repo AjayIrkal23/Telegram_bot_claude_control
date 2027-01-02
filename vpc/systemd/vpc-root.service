@@ -1,0 +1,19 @@
+[Unit]
+Description=Docketrun Assist: root service
+After=NetworkManager.service
+StartLimitIntervalSec=0
+
+[Service]
+# Not caged: what it is asked for is done as root. It looks up names and reaches the push services over HTTPS, so no
+# IPAddressDeny, no PrivateNetwork and no family less than AF_INET and AF_INET6 (192).
+ExecStart=/usr/bin/python3 -I -B /opt/vpc/vpc/root/main.py
+Restart=always
+RuntimeDirectory=vpc
+# terminals and jobs live on in /run/vpc while this service is started again
+RuntimeDirectoryPreserve=yes
+StateDirectory=vpc
+StateDirectoryMode=0700
+LogsDirectory=vpc
+
+[Install]
+WantedBy=multi-user.target

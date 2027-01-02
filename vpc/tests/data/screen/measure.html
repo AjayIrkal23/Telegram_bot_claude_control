@@ -9,7 +9,7 @@ const canvas = document.getElementById('c');
 const ctx = canvas.getContext('2d', { alpha: false, willReadFrequently: true });
 const ws = new WebSocket(`ws://${location.host}/ws`);
 ws.binaryType = 'arraybuffer';
-let decoder = null, video = null, pc = null, ctl = null, direct = false, last = 0, changed = null, grey = null;
+let decoder = null, video = null, pc = null, channel = null, ctl = null, direct = false, last = 0, changed = null, grey = null;
 const stats = { pictures: 0, bytes: 0, keys: 0, decode: [], errors: [], paths: [], codec: null, dropped: 0 };
 const born = new Map(), parts = new Map();
 
@@ -58,16 +58,21 @@ function heard(message) {
     video = message; stats.codec = message.codec;
   } else if (message.t === 'path') { direct = message.via === 'direct'; stats.paths.push(message.via); }
   else if (message.t === 'rtc') {
-    if (message.type) pc.setRemoteDescription({ type: message.type, sdp: message.sdp });
-    else pc.addIceCandidate({ candidate: message.candidate, sdpMLineIndex: message.mline }).catch(() => {});
+    // As the app does it: an address may come before the answer it belongs to.
+    if (message.type) pc.setRemoteDescription({ type: message.type, sdp: message.sdp }).then(() => early.splice(0).forEach(add));
+    else if (pc.remoteDescription) add({ candidate: message.candidate, sdpMLineIndex: message.mline });
+    else early.push({ candidate: message.candidate, sdpMLineIndex: message.mline });
   } else if (message.t === 'error') stats.errors.push(message.code);
 }
+
+const early = [];
+const add = (candidate) => pc.addIceCandidate(candidate).catch(() => {});
 
 ws.onmessage = (event) => (typeof event.data === 'string' ? heard(JSON.parse(event.data)) : media(event.data));
 
 async function openDirect() {
   pc = new RTCPeerConnection({ iceServers: want.stun ? [{ urls: 'stun:stun.cloudflare.com:3478' }] : [] });
-  const channel = pc.createDataChannel('video');
+  channel = pc.createDataChannel('video');
   ctl = pc.createDataChannel('ctl');
   pc.createDataChannel('move', { ordered: false, maxRetransmits: 0 });
   channel.binaryType = 'arraybuffer';
@@ -88,6 +93,7 @@ async function openDirect() {
   const began = performance.now();
   while (!direct && performance.now() - began < 6000) await pause(5);
   stats.direct_ms = direct ? Math.round(performance.now() - began) : null;
+  stats.ice = `${pc.connectionState} ${pc.iceConnectionState} ${channel.readyState} ${ctl.readyState}`;
 }
 
 const pause = (ms) => new Promise((done) => setTimeout(done, ms));

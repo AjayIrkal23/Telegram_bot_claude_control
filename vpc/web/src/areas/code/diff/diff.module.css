@@ -22,8 +22,23 @@
   overflow: hidden;
   font-size: var(--size-row);
   font-weight: 600;
+  line-height: var(--target);
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* Where they do not fit beside the name they go below it together: two of them left over looked like a mistake. */
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  margin-left: auto;
+}
+
+/* Each of the two has the width of its word and the same room at its sides: of equal halves "Last commit" filled its own to the edge. */
+.tools [role='tablist'] button {
+  flex: auto;
 }
 
 .head small {
@@ -38,6 +53,11 @@
   min-height: 0;
   overflow: auto;
   overscroll-behavior: contain;
+}
+
+.both,
+.both :global(.cm-mergeViewEditor) {
+  container-type: inline-size;
 }
 
 .both :global(.cm-mergeView) {

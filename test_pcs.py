@@ -1,22 +1,25 @@
-"""Two PCs: the list of them, the call through ssh, the GitHub login on a PC, and which PC listens to Telegram."""
+"""The bot on its own PC (contracts 26.5): what it asks of it, what it refuses, the GitHub login there, and how the bot starts."""
 import asyncio
 import json
 import os
-import signal
+import subprocess
+import sys
 import time
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-from telegram.error import Conflict
 
 import agent
+import bot
 import github
-import lead
-import pcs
-from bot import set_commands
+import menu
+import pccall
+import projects
+import serving
 from fakechat import INFO
-from pcs import Offline, Pc, read_pcs
+from fakepcs import entry, pcs
+from pcs import PCS, Offline
 
 # --- GitHub: a one-time code for the phone ---
 
@@ -62,56 +65,50 @@ def test_github_login_against_a_fake_gh(tmp_path, monkeypatch):
     asyncio.run(run())
 
 
-# --- the list of PCs and the way to the other one ---
+# --- this PC, and only this one ---
 
-def test_read_pcs():
-    on_mercy = read_pcs("mercy, girni=docketrun@10.0.0.2:Documents/bot", "mercy")
-    assert on_mercy == [Pc(0, "mercy", True), Pc(1, "girni", False, "docketrun@10.0.0.2", "Documents/bot")]
-    on_girni = read_pcs("mercy,girni", "girni")
-    assert [pc.here for pc in on_girni] == [False, True] and [pc.index for pc in on_girni] == [0, 1]
-    assert read_pcs("", "")[0].here
-    with pytest.raises(SystemExit):
-        read_pcs("mercy,girni", "gurni")
-    with pytest.raises(Offline):                                                # girni has no address of mercy
-        asyncio.run(on_girni[0].call("info"))
+def test_a_page_asks_nothing_of_another_pc(monkeypatch):
+    asked = []
+    monkeypatch.setitem(agent.OPS, "info", lambda: asked.append("here"))
+    found = pcs(entry("girni"), entry("mercy"), me="girni")
+    monkeypatch.setattr(PCS, "me", found.me)
+    with pytest.raises(Offline, match="mercy"):
+        asyncio.run(pccall.call(found.named("mercy"), "info"))
+    assert not asked
 
 
-def test_call_through_ssh_runs_the_agent_there(tmp_path, monkeypatch):
-    """`sh` in place of ssh: it drops the address and runs the same command line on this PC, in a process of its own."""
-    monkeypatch.setattr(pcs, "SSH", ["sh", "-c", 'cd && eval "$2"', "ssh"])
-    docs, code = tmp_path / "Documents", tmp_path / "Documents" / "CODE_FILES"
-    monkeypatch.setenv("PROJECTS_ROOT", f"{code}:{docs}")
-    for made in (code / "new app", docs / "a b'c", docs / "new app"):
-        made.mkdir(parents=True)
-    girni = Pc(1, "girni", False, "user@host", str(Path(__file__).parent))
-    listing = asyncio.run(girni.call("projects"))                               # both folders, CODE_FILES itself is no project
-    assert listing == {"root": f"{code} and {docs}", "names": ["new app", "Documents/a b'c", "Documents/new app"]}
-    for name, path in (("new app", code / "new app"), ("Documents/new app", docs / "new app"), ("", Path.home())):
-        assert asyncio.run(girni.call("folder", name=name))["path"] == str(path)
-    found = asyncio.run(girni.call("find", key=agent.mark("Documents/a b'c")))  # a button, looked up again over there
-    assert found == {"path": str(docs / "a b'c"), "label": "a b'c", "session": None}
-    for name in ("../etc", "Documents/..", "Documents/nothing", "other/new app"):
-        assert asyncio.run(girni.call("folder", name=name)) is None
-    with pytest.raises(RuntimeError, match="system"):                           # not in the list of actions
-        asyncio.run(girni.call("system", command="id"))
+def test_an_action_that_does_not_end_is_given_up(monkeypatch):
+    async def stuck():
+        await asyncio.sleep(30)
 
-
-def test_a_pc_that_does_not_answer_is_offline(monkeypatch):
-    girni = Pc(1, "girni", False, "user@host")
-    monkeypatch.setattr(pcs, "SSH", ["sh", "-c", "exit 255"])                   # what ssh does when it gets no connection
-    with pytest.raises(Offline, match="girni"):
-        asyncio.run(girni.call("info"))
-    monkeypatch.setattr(pcs, "SSH", ["sh", "-c", "exec sleep 30"])
-    t0 = time.monotonic()
+    monkeypatch.setitem(agent.OPS, "info", stuck)
+    monkeypatch.setattr(pccall, "MORE", 0)
+    started = time.monotonic()
     with pytest.raises(Offline):
-        asyncio.run(girni.call("info", 0.3))
-    assert time.monotonic() - t0 < 5
-    monkeypatch.setattr(pcs, "SSH", ["sh", "-c", "echo no such file >&2; exit 1"])
-    with pytest.raises(RuntimeError, match="no such file"):
-        asyncio.run(girni.call("info"))
+        asyncio.run(pccall.call(PCS.me, "info", 0.2))
+    assert time.monotonic() - started < 5
+
+
+def test_the_program_of_the_app_runs_only_the_listed_actions(tmp_path):
+    """The app starts `python agent.py` (contracts 21): one request, one answer, nothing beside OPS."""
+    program = Path(__file__).parent / "agent.py"
+    env = {**os.environ, "BOT_ENV": str(tmp_path / "no.env"), "PROJECTS_ROOT": str(tmp_path)}
+    (tmp_path / "a b'c").mkdir()
+
+    def ask(op, **args):
+        out = subprocess.run([sys.executable, str(program)], input=json.dumps({"op": op, "args": args}), capture_output=True,
+                             text=True, env=env, timeout=60, check=True)
+        return json.loads(out.stdout.splitlines()[-1])
+
+    assert ask("projects") == {"ok": {"root": str(tmp_path), "names": ["a b'c"]}}
+    assert "error" in ask("system", command="id")
+    for name in ("../etc", "nothing", "other/a b'c"):
+        assert ask("folder", name=name) == {"ok": None}
 
 
 def test_the_agent_takes_its_two_settings_from_the_env_file(tmp_path, monkeypatch):
+    monkeypatch.delenv("BOT_ENV", raising=False)
+    monkeypatch.setenv("HOME", str(tmp_path))
     monkeypatch.delenv("PROJECTS_ROOT", raising=False)
     monkeypatch.setenv("CLAUDE_CMD", "from the service")
     monkeypatch.delenv("TELEGRAM_BOT_TOKEN", raising=False)
@@ -119,127 +116,79 @@ def test_the_agent_takes_its_two_settings_from_the_env_file(tmp_path, monkeypatc
     env.write_text('# comment\nTELEGRAM_BOT_TOKEN=1:x\nPROJECTS_ROOT="/srv/my projects"\nCLAUDE_CMD=claude x\n')
     try:
         agent.read_env(env)
-        assert agent.roots() == [Path("/srv/my projects")] and agent.claude_cmd() == ["from", "the", "service"]
+        assert projects.roots() == [Path("/srv/my projects")] and agent.claude_cmd() == ["from", "the", "service"]
         assert "TELEGRAM_BOT_TOKEN" not in os.environ
     finally:
         os.environ.pop("PROJECTS_ROOT", None)
 
 
+def test_a_reload_takes_the_file_but_not_another_token(tmp_path, monkeypatch):
+    env = tmp_path / "bot.env"
+    env.write_text("TELEGRAM_BOT_TOKEN=2:new\nDENY_TEXT=Go away.\nPCS=mercy,lab\n")
+    monkeypatch.setenv("BOT_ENV", str(env))
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "1:old")
+    monkeypatch.setenv("DENY_TEXT", "No.")
+    monkeypatch.setenv("PCS", "")
+    monkeypatch.setenv("ALLOWED_USER_IDS", "7")
+    monkeypatch.setattr(PCS, "names", "")
+    try:
+        agent.load_settings()
+        assert os.environ["DENY_TEXT"] == "No."                  # at the start the service's environment wins
+        serving.reread()
+        assert os.environ["TELEGRAM_BOT_TOKEN"] == "1:old" and os.environ["DENY_TEXT"] == "Go away." and PCS.names == "mercy,lab"
+    finally:
+        monkeypatch.undo()
+        serving.ui.read()
+
+
+def test_blank_lines_and_comments_of_the_settings_do_not_stop_the_start(tmp_path, monkeypatch):
+    """A file that he has edited by hand: systemd passes over these lines, and so has the bot."""
+    env = tmp_path / "bot.env"
+    env.write_text("# his own\n\nDENY_TEXT=Go away.\n   \n; also a comment\n=nothing\n")
+    monkeypatch.setenv("BOT_ENV", str(env))
+    monkeypatch.delenv("DENY_TEXT", raising=False)
+    try:
+        agent.load_settings()
+        agent.load_settings(over=True)                          # SIGHUP
+        assert os.environ["DENY_TEXT"] == "Go away." and not [key for key in os.environ if key.startswith(("#", ";"))]
+    finally:
+        os.environ.pop("DENY_TEXT", None)
+
+
 def test_info_is_plain_json(monkeypatch):
     info = json.loads(json.dumps(asyncio.run(agent.info())))
     assert set(info) == set(INFO) and 0 < info["free_gb"] <= info["total_gb"]
+    assert 0 <= info["disk_pct"] <= 100 and 0 < info["since"] <= time.time()
 
 
-# --- who listens ---
+# --- how the bot starts ---
 
-class FakeUpdater:
-    def __init__(self):
-        self.running, self.started = False, []
-
-    async def start_polling(self, **kw):
-        self.running = True
-        self.started.append(kw)
-
-    async def stop(self):
-        self.running = False
-
-
-async def nothing_waits(**_):
-    return ()
-
-
-def listener(here_first: bool):
-    app = SimpleNamespace(updater=FakeUpdater(), bot=SimpleNamespace(get_updates=nothing_waits))
-    return lead.Listener(app, [Pc(0, "mercy", here_first), Pc(1, "girni", not here_first)]), app.updater
-
-
-def test_the_second_pc_listens_only_while_the_first_is_silent(monkeypatch):
-    girni, updater = listener(here_first=False)
-    age = [5.0]
-    monkeypatch.setattr(lead, "silent_for", lambda: age[0])
-
-    async def run():
-        await girni.step()
-        assert not updater.running
-        age[0] = lead.SILENT + 1                                                # mercy is switched off
-        await girni.step()
-        assert updater.running and updater.started[0]["drop_pending_updates"] is False   # his /start still gets its answer
-        age[0] = 2.0                                                            # mercy is back
-        await girni.step()
-        assert not updater.running
-
-        age[0] = 999.0                                                          # only the way between the two is broken
-        await girni.step()
-        girni.on_error(Conflict("terminated by other getUpdates request"))      # Telegram says that mercy listens
-        await girni.step()
-        assert not updater.running
-        girni.hold = time.monotonic()                                           # later it tries again
-        await girni.step()
-        assert updater.running
-
-    asyncio.run(run())
-
-
-def test_the_first_pc_always_listens_and_tells_the_others(monkeypatch):
-    mercy, updater = listener(here_first=True)
-    heard, beats = [["girni"]], []
-
-    async def beat(_):
-        beats.append(1)
-        return heard[0]
-
-    monkeypatch.setattr(lead, "beat", beat)
-    monkeypatch.setattr(lead, "CHECK", -1)                                      # no pause for girni to stop in this test
-
-    async def run():
-        await mercy.step()
-        assert updater.running and beats
-        heard[0] = []                                                           # girni is switched off
-        await mercy.step()
-        mercy.on_error(Conflict("girni was still listening"))
-        await mercy.step()
-        assert updater.running and len(updater.started) == 1 and len(beats) == 3
-
-    asyncio.run(run())
-
-
-def test_the_command_menu_is_set_when_the_bot_starts(monkeypatch):
-    """lead.run does not use run_polling(), so it calls the post_init of the application itself."""
-    made = []
-
-    class FakeApp:
-        updater = FakeUpdater()
-        post_init = staticmethod(set_commands)
-
-        async def initialize(self):
-            made.append("initialize")
-
-        async def start(self):
-            made.append("start")
-
-        async def stop(self):
-            made.append("stop")
-
-        async def shutdown(self):
-            made.append("shutdown")
+def test_what_a_start_wakes_is_woken_once_and_when_this_pc_listens(monkeypatch):
+    seen = []
 
     async def set_my_commands(commands):
-        made.append([name for name, _ in commands])
+        seen.append([name for name, _ in commands])
+
+    async def woken(app):
+        seen.append("woken")
+
+    monkeypatch.setattr(menu, "PCS", pcs(entry("girni", guard=True, host="")))
+    app = SimpleNamespace(bot=SimpleNamespace(set_my_commands=set_my_commands), bot_data={}, chat_data={})
 
     async def run():
-        app = FakeApp()
-        app.bot = SimpleNamespace(set_my_commands=set_my_commands, get_updates=nothing_waits)
-        asyncio.get_running_loop().call_later(0.2, os.kill, os.getpid(), signal.SIGTERM)
-        await lead.run(app, [Pc(0, "mercy", True)])
+        listening, left = serving.hooks(menu.on_listen, woken)
+        left(app)                               # a PC that stands by wakes nothing
+        assert seen == [] and app.bot_data["listening"] is False
+        await listening(app, True)
+        await listening(app, False)
+        left(app)
+        await listening(app, True)
 
     asyncio.run(run())
-    assert made == ["initialize", ["start", "projects", "sessions", "guard"], "start", "stop", "shutdown"]
+    commands = ["start", "projects", "sessions", "guard", "status"]
+    assert seen == [commands, "woken", commands] and app.bot_data["listening"]
 
 
-def test_beat_reaches_the_file_that_the_other_pc_looks_at(tmp_path, monkeypatch):
-    monkeypatch.setenv("HOME", str(tmp_path))
-    assert lead.silent_for() == float("inf")
-    monkeypatch.setattr(pcs, "SSH", ["sh", "-c", 'cd && eval "$2"', "ssh"])
-    others = [Pc(0, "mercy", True), Pc(1, "girni", False, "user@host"), Pc(2, "nowhere", False)]
-    assert asyncio.run(lead.beat(others)) == ["girni"]
-    assert (Path(tmp_path) / lead.MARK).exists() and lead.silent_for() < 5
+def test_the_application_is_built_without_an_updater():
+    app = bot.build(serving.builder("123456789:" + "T" * 35))
+    assert app.updater is None and app.post_init is None

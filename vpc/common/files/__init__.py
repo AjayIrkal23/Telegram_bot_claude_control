@@ -4,10 +4,11 @@ One function per action, its arguments named as the action's. Standard library o
 thread. Errors are VpcError, with extra.reason gone | permission | exists | full | link | name | typed."""
 from .browse import list_dir as list  # noqa: A004 - named as the action
 from .browse import read, stat
-from .change import chmod, chown, delete, mkdir, rename, write
+from .change import mkdir, rename, write
 from .jobs import copy_command, du_command, search_command
-from .send import file_to, zip_to
-from .upload import Upload
+from .many import chmod, chown, delete
+from .send import file_to, unsized, zip_to
+from .upload import Upload, part_path
 
-__all__ = ["Upload", "chmod", "chown", "copy_command", "delete", "du_command", "file_to", "list", "mkdir", "read",
-           "rename", "search_command", "stat", "write", "zip_to"]
+__all__ = ["Upload", "chmod", "chown", "copy_command", "delete", "du_command", "file_to", "list", "mkdir", "part_path",
+           "read", "rename", "search_command", "stat", "unsized", "write", "zip_to"]

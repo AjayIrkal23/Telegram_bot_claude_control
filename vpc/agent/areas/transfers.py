@@ -59,11 +59,11 @@ async def room(ctx, args) -> dict:
 
 
 async def cancel(ctx, args) -> None:
-    await ctx.app.transfers.cancel(args["id"])
+    await ctx.app.transfers.cancel(args["id"], ctx.device, ctx.sid)
 
 
 async def clear(ctx, args) -> None:
-    ctx.app.transfers.book.clear()
+    await ctx.app.transfers.clear()
 
 
 async def setup(app) -> None:

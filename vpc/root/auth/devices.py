@@ -38,32 +38,70 @@ class Devices:
     def label(self, device: str | None) -> str | None:
         return self.all[device]["label"] if device in self.all else None
 
+    def controls(self, entry: dict) -> bool:
+        """False for a browser that only signed in (25.2). An entry of before the web login has no such field."""
+        return entry.get("control", True)
+
     def public(self, device: str) -> dict:
         entry = self.get(device)
-        return {key: entry[key] for key in ("id", "label", "door", "phone")}
+        return {**{key: entry[key] for key in ("id", "label", "door", "phone")},
+                "control": self.controls(entry), "own": not entry["temp"]}
 
     def rows(self) -> list[dict]:
         found = sorted(self.all.values(), key=lambda e: -e["last_used"])
-        return [{**self.public(e["id"]), "origin": e["origin"], "browser": e["browser"],
-                 "last_used": self.clock.to_wall(e["last_used"])} for e in found]
+        return [{**{key: e[key] for key in ("id", "label", "door", "phone", "origin", "browser")},
+                 "last_used": self.clock.to_wall(e["last_used"]), "since": self.clock.to_wall(e["created"]),
+                 "control": self.controls(e), "login": e.get("login") and
+                 {key: self.clock.to_wall(e["login"][key]) for key in ("at", "used")}} for e in found]
 
-    def add(self, pub: bytes, label: str, door: str, platform: str, origin: str, browser: str | None = None,
-            temp: bool = False) -> str:
-        """Pairs a key. One that was paired before starts anew: no token, no passkey, no old wrong PINs."""
+    def enter(self, pub: bytes, label: str, platform: str, door: str, *, control: bool, login: dict | None,
+              origin: str = "", temp: bool = False, pin_at: int | None = None, browser: str = "") -> dict:
+        """The one way in for a code, Telegram, the password and a pass (30.1). The same key keeps its entry, which is
+        changed in place: `control` only ever goes from false to true, `temp`, his label and passkey stay."""
         device, now = device_id(pub), self.clock.now()
-        others = [e for e in self.all.values() if e["id"] != device]
-        limit = self.core.config.switches["max_browsers"]
-        if len(others) >= MAX or (door == "web" and sum(e["door"] == "web" for e in others) >= limit):
-            raise VpcError("refused", "Too many devices are connected with this PC. Remove one first.")
-        entry = {"id": device, "pub": b64u(pub), "door": door, "platform": platform, "phone": platform in PHONES,
-                 "label": clean_label(label) or browser or "Device", "origin": origin, "browser": browser,
-                 "temp": temp, "created": now, "last_used": now, "houses": {}, "pin_at": 0, "bio": None}
+        old = self.all.get(device)
+        anew = old is not None and control and self.controls(old)   # connected again: no unlock and no finger of before
+        if not old:
+            self._make_room(door)
+        entry = dict(old) if old else {
+            "id": device, "pub": b64u(pub), "label": clean_label(label) or browser or "Device", "temp": temp,
+            "created": now, "houses": {}, "pin_at": 0, "bio": None, "control": False, "login": None, "browser": None}
+        entry.update(door=door, platform=platform, phone=platform in PHONES, origin=origin, last_used=now,
+                     control=control or (bool(old) and self.controls(old)), login=login or entry.get("login"),
+                     browser=browser or entry["browser"])
+        if pin_at is not None:
+            entry["pin_at"] = pin_at
+        if anew:
+            entry["bio"] = None
+            entry.pop("push", None)         # 19.2: the subscription goes with a pairing anew
         with self.store.edit("devices") as new:
-            _unlink(new, device)
+            if anew:
+                _unlink(new, device)        # a code from his phone is the way back when the passkey is lost
             new["devices"][device] = entry
-            new["removed"] = [d for d in new["removed"] if d != device]
-        self.core.sessions.drop_device(device, "revoked")       # what an older pairing of this key had open
-        return device
+            if control:
+                new["removed"] = [d for d in new["removed"] if d != device]
+        if control:                 # his own proof: what was wrong before is forgotten, and a pass may look again
+            self.store.edit_quietly("state", lambda new: new["wrong"].pop(device, None))
+            self.core.passes.forget(device)
+        if anew:
+            self.core.sessions.drop_device(device, "revoked")       # what an older pairing of this key had open
+        return entry
+
+    def _make_room(self, door: str) -> None:
+        """At a limit the entry without control that was not used for the longest time goes; none with control ever
+        does. So strangers who have the password cannot fill the list."""
+        limits = [(list(self.all.values()), MAX)]
+        if door == "web":
+            limits.append(([e for e in self.all.values() if e["door"] == "web"],
+                           self.core.config.switches["max_browsers"]))
+        for held, most in limits:
+            there = [e for e in held if e["id"] in self.all]
+            if len(there) < most:
+                continue
+            spare = [e for e in there if not self.controls(e)]
+            if not spare or len(there) > most:      # a limit lowered below what there is: nobody new until he removes some
+                raise VpcError("refused", "Too many devices are connected with this PC. Remove one first.")
+            self.let_go(min(spare, key=lambda e: e["last_used"])["id"], "made room")
 
     def change(self, device: str, **values) -> None:
         with self.store.edit("devices") as new:
@@ -79,28 +117,49 @@ class Devices:
             if save:
                 self.store.edit_quietly("devices", lambda new: None)
 
-    def remove(self, device: str, why: str, by: str | None = None) -> None:
-        """Out at once, whatever the disk says."""
-        self.get(device)
+    def remove(self, device: str, why: str, by: str | None = None, asked: bool = True) -> None:
+        """Out at once, whatever the disk says. asked: he wanted it, so no pass of another PC brings it back."""
+        label = self.get(device)["label"]
+        if asked:
+            try:
+                self.core.passes.removed(device)
+            except VpcError:            # it goes all the same; the disk says at the next thing that it is full
+                pass
         try:
             with self.store.edit("devices", closing=True) as new:
                 _unlink(new, device)
-                label = new["devices"].pop(device)["label"]
+                del new["devices"][device]
                 new["removed"] = [*new["removed"], device][-REMEMBER:]
         finally:
             self.core.sessions.drop_device(device, "revoked")
+            self.core.audit.write("remove", {"device": device, "label": label, "why": why}, by)
         self.store.edit_quietly("state", lambda new: new["wrong"].pop(device, None))
-        self.core.audit.write("remove", {"device": device, "label": label, "why": why}, by)
+
+    def let_go(self, device: str, why: str) -> None:
+        """A removal that nobody asked for. A disk that takes nothing stops neither the start nor what goes on."""
+        if device not in self.all:
+            return
+        try:
+            self.remove(device, why, asked=False)
+        except VpcError:        # it is out in memory; the next start finds it and lets it go again
+            pass
 
     def remove_browsers(self, by: str | None = None) -> None:
+        """The disk may refuse to note one: the others are out all the same, and he hears of it at the end."""
+        failed = None
         for device in [e["id"] for e in self.all.values() if e["door"] == "web"]:
-            self.remove(device, "every browser", by)
+            try:
+                self.remove(device, "every browser", by)
+            except VpcError as error:
+                failed = error
+        if failed:
+            raise failed
 
     def end_guests(self) -> None:
         """At the start: a browser that was let in for one session has none any more."""
         for entry in list(self.all.values()):
             if entry["temp"]:
-                self.remove(entry["id"], "only for today")
+                self.let_go(entry["id"], "only for today")
 
     def expired(self, entry: dict) -> str | None:
         """Why a browser's entry has come to its end by itself."""
@@ -119,7 +178,7 @@ class Devices:
     def sweep(self) -> None:
         for entry in list(self.all.values()):
             if why := self.expired(entry):
-                self.remove(entry["id"], why)
+                self.let_go(entry["id"], why)
 
     # fingerprint: vpc-root keeps only the SHA-256 of a token
 

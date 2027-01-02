@@ -54,7 +54,8 @@ export class FakeDirect implements Direct {
   on: DirectEvents;
   constructor(on: DirectEvents) { this.on = on; }
   hear(fields: object): void { this.heard.push(fields); }
-  send(text: string): void { if (this.breaks) throw new Error('closing'); this.sent.push(JSON.parse(text)); }
+  /** A browser also throws at more than 64 KiB. */
+  send(text: string): void { if (this.breaks || new TextEncoder().encode(text).length > 65_536) throw new Error('closing'); this.sent.push(JSON.parse(text)); }
   toss(text: string): void { if (this.breaks) throw new Error('closing'); this.tossed.push(JSON.parse(text)); }
   close(): void { this.closed = true; this.ready = false; }
   open(): void { this.ready = true; this.on.opened(); }

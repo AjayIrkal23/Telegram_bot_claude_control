@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Button, Loading, Sheet, Toggle, usePc, type VpcError } from '../../../core/index.ts';
 import { useFilesAct } from '../hooks/useFiles.ts';
-import { countOf, many, one } from '../lib/refs.ts';
+import { brief, countOf, many, nameOf, one } from '../lib/refs.ts';
 import type { Stat } from '../types/files.ts';
 import { useTyped } from './DeleteSheet.tsx';
 import type { ItemsProps } from './Dialogs.tsx';
@@ -30,10 +30,11 @@ export function ModeSheet({ items, root, onClose, onDone, onFail }: ItemsProps) 
     } catch (failed) { onFail(failed, items); throw failed; }
   };
   return (
-    <Sheet open onClose={onClose} title="Permissions" pc={pc.name} danger={root}
+    <Sheet open onClose={onClose} title={`Permissions of ${brief(countOf(items))}`} pc={pc.name} danger={root}
       actions={<Button kind="primary" disabled={!good || !typed.ready} onClick={save}>Change</Button>}>
       {error ? <p role="alert" className={css.wrong}>{error}</p> : mode === null ? <Loading count={3} /> : (
         <div className={css.form}>
+          {items.length > 1 && <p className={css.note}>{`These are the rights of ${nameOf(items[0])}. Change sets them for all ${items.length}.`}</p>}
           <table className={css.rights}>
             <thead><tr><td />{MAY.map(([word]) => <th key={word} scope="col">{word}</th>)}</tr></thead>
             <tbody>
@@ -49,6 +50,7 @@ export function ModeSheet({ items, root, onClose, onDone, onFail }: ItemsProps) 
             <input value={mode} inputMode="numeric" maxLength={4} autoComplete="off" aria-invalid={!good || undefined} onChange={(event) => setMode(event.target.value)} />
           </label>
           {folder && <div className={css.switch}><span>Everything inside too</span><Toggle label="Everything inside too" checked={below} onChange={setBelow} /></div>}
+          {folder && good && (bits & 0o500) !== 0o500 && <p className={css.note} role="status">Without Read and Run for its owner a folder does not open.</p>}
           {typed.field}
         </div>
       )}

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useAct, useSession } from '../../core/index.ts';
+import { useAct, useSession, type VpcError } from '../../core/index.ts';
 
 const AT_ONCE = 50;
 /** `apps.icons` for the ids that are not yet known, a few at a time. Kept for as long as the page is open. */
@@ -13,7 +13,9 @@ export function useIcons(ids: string[]): Record<string, string> {
     if (!unlocked || !wanted.length) return;
     wanted.forEach((id) => asked.add(id));
     act('apps.icons', { ids: wanted }, { quiet: true }).then(
-      (answer: Record<string, string>) => setFound((old) => ({ ...old, ...answer })), () => {});
+      (answer: Record<string, string>) => setFound((old) => ({ ...old, ...answer })),
+      // Lost with the connection: the page is drawn anew when that comes back, and asks again. Another failure would only repeat itself.
+      (reason: VpcError) => { if (reason.code === 'offline') wanted.forEach((id) => asked.delete(id)); });
   });
   return found;
 }

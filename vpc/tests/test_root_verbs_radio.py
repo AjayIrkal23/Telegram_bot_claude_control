@@ -18,7 +18,7 @@ from vpc.tests.data.root_verbs.network import (
     writes,
 )
 from vpc.tests.fixtures.rootlab import PIN, browser, lab, refused, scenario, telegram  # noqa: F401
-from vpc.tests.fixtures.rootparts import states
+from vpc.tests.fixtures.rootparts import DEVICE, POINT, states
 
 OFF = ["nmcli", "radio", "wifi", "off"]
 
@@ -62,6 +62,16 @@ async def test_radio_on_needs_no_way_back(lab):
         assert writes(it) == [["nmcli", "radio", "wifi", "on"]]
 
 
+@pytest.mark.parametrize("hardware, code", [("disabled", "failed"), ("enabled", None), ("missing", None)])
+@scenario
+async def test_a_switch_on_the_pc_itself_that_keeps_wifi_off(lab, hardware, code):
+    """NetworkManager takes "on" and ends with 0, and the app would say "Wi-Fi is on."."""
+    state = {"argv": ["nmcli", "-t", "-f", "WIFI-HW", "radio"], "out": f"{hardware}\n"}
+    async with lab(answers=[state, *ALONE]) as it:
+        work = it.verb("net.wifi.radio", {"on": True})
+        assert "itself" in (await refused(work, code)).msg if code else await work is None
+
+
 @pytest.mark.parametrize("minutes", [1, 5, 15])
 @scenario
 async def test_off_for_a_while(lab, minutes):
@@ -93,6 +103,26 @@ async def test_flight_mode_leaves_bluetooth_off_that_was_off(lab):
         await it.verb("net.airplane_for", {"minutes": 5})
         await made(it)
         assert writes(it) == [OFF] and note(it)["undo"]["run"] == [nm.back("radio", HOME)]
+
+
+@scenario
+async def test_a_search_that_is_running_already_is_no_failure(lab):
+    said = "Error: Scanning not allowed while already scanning.\n"
+    rescan = ["nmcli", "device", "wifi", "rescan", "ifname", "wlp13s0"]
+    async with lab(answers=[{"argv": rescan, "rc": 1, "err": said}, *ALONE]) as it:
+        assert await it.verb("net.wifi.scan") is None
+
+
+@scenario
+async def test_forgetting_what_runs_on_a_second_card_guards_that_card(lab):
+    """A USB stick beside the built-in card: the way back has to bring the network up where it ran."""
+    there = ports(wifi="disconnected:")
+    there["out"] += f"wlx0200000000bb:wifi:connected:{HOME}\n"
+    async with lab(answers=[profiles(home="wlx0200000000bb"), there, DEVICE, POINT, *routes("wlx0200000000bb")]) as it:
+        await it.verb("net.wifi.forget", {"uuid": HOME})
+        await made(it)
+        assert DEVICE["argv"] + ["s", "wlx0200000000bb"] in it.argvs()
+        assert note(it)["undo"]["run"] == [nm.back("port", "wlx0200000000bb", HOME)]
 
 
 @scenario

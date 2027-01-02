@@ -1,0 +1,45 @@
+{
+  "src/core/kit/Quick.tsx#QuickSwitch/button.onClick[0]": [
+    { "pc": "mercy", "id": "claude.account", "args": {} },
+    { "pc": "mercy", "id": "claude.projects", "args": {} },
+    { "pc": "mercy", "id": "settings.list", "args": { "panel": "power" } },
+    { "pc": "mercy", "id": "settings.list", "args": { "panel": "displays" } },
+    { "pc": "girni", "id": "claude.account", "args": {} },
+    { "pc": "girni", "id": "claude.projects", "args": {} },
+    { "pc": "girni", "id": "settings.list", "args": { "panel": "power" } },
+    { "pc": "girni", "id": "settings.list", "args": { "panel": "displays" } }
+  ],
+  "src/core/kit/Quick.tsx#QuickSwitch/button.onClick[1]": [
+    null,
+    { "pc": "mercy", "id": "settings.list", "args": { "panel": "notifications" } },
+    { "pc": "mercy", "id": "settings.list", "args": { "panel": "displays" } },
+    { "pc": "girni", "id": "settings.list", "args": { "panel": "notifications" } },
+    { "pc": "girni", "id": "settings.list", "args": { "panel": "displays" } }
+  ],
+  "src/areas/devices/quick.tsx#Radio/QuickSwitch.onToggle[0]": [
+    { "pc": "mercy", "id": "bt.power", "args": { "on": false } },
+    { "pc": "girni", "id": "bt.power", "args": { "on": false } }
+  ],
+  "src/areas/desktop/quick.tsx#settingSwitch/QuickSwitch.onToggle[0]": [
+    { "pc": "mercy", "id": "settings.set", "args": { "id": "dnd", "value": "true" } },
+    { "pc": "girni", "id": "settings.set", "args": { "id": "dnd", "value": "true" } },
+    { "pc": "mercy", "id": "settings.set", "args": { "id": "night.on", "value": "false" } },
+    { "pc": "girni", "id": "settings.set", "args": { "id": "night.on", "value": "false" } }
+  ],
+  "src/areas/devices/quick.tsx#Loudness/QuickSwitch.onToggle[0]": [
+    { "pc": "mercy", "id": "sound.mute", "args": { "kind": "sink", "ref": "s1", "on": true } },
+    { "pc": "girni", "id": "sound.mute", "args": { "kind": "sink", "ref": "s1", "on": true } }
+  ],
+  "src/areas/system/quick.tsx#ScreensOff/QuickSwitch.onToggle[0]": [{ "pc": "mercy", "id": "power.screen_off", "args": {} }],
+  "src/areas/system/quick.tsx#Lock/QuickSwitch.onToggle[0]": [{ "pc": "mercy", "id": "power.lock", "args": {} }],
+  "src/core/kit/Slider.tsx#SliderRow/input.onKeyUp[0]": [
+    { "pc": "mercy", "id": "sound.volume", "args": { "kind": "sink", "ref": "s1", "value": 0.63 } },
+    { "pc": "mercy", "id": "sound.volume", "args": { "kind": "sink", "ref": "s1", "value": 0.62 } },
+    { "pc": "mercy", "id": "sound.volume", "args": { "kind": "sink", "ref": "s1", "value": 1 } },
+    { "pc": "mercy", "id": "sound.volume", "args": { "kind": "sink", "ref": "s1", "value": 0 } },
+    { "pc": "girni", "id": "sound.volume", "args": { "kind": "sink", "ref": "s1", "value": 0.63 } },
+    { "pc": "girni", "id": "sound.volume", "args": { "kind": "sink", "ref": "s1", "value": 0.62 } },
+    { "pc": "girni", "id": "sound.volume", "args": { "kind": "sink", "ref": "s1", "value": 1 } },
+    { "pc": "girni", "id": "sound.volume", "args": { "kind": "sink", "ref": "s1", "value": 0 } }
+  ]
+}

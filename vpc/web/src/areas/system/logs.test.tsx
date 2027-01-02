@@ -48,7 +48,7 @@ describe('the journal', () => {
   it('asks the PC for the priority, the text and the boot; the one before cannot be followed', async () => {
     const view = renderArea(<LogsPage rest={['ssh.service']} />, { topics: { journal: batch([]) } });
     const all = asked(view);
-    expect(await screen.findByPlaceholderText('Text in ssh.service')).toBeTruthy();
+    expect(await screen.findByText('Only ssh.service')).toBeTruthy();
     fireEvent.click(screen.getByRole('tab', { name: 'Errors' }));
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'fail' } });
     await vi.waitFor(() => expect(all).toContainEqual(['journal', { unit: 'ssh.service', priority: 'err', q: 'fail', boot: 0, follow: true }]), { timeout: 2000 });
@@ -56,15 +56,16 @@ describe('the journal', () => {
     fireEvent.click(await screen.findByRole('tab', { name: 'The one before' }));
     expect(all.at(-1)).toEqual(expect.arrayContaining(['journal']));
     expect(all).toContainEqual(['journal', { unit: 'ssh.service', priority: 'err', q: 'fail', boot: -1, follow: false }]);
-    expect((screen.getByRole('button', { name: 'Follow' }) as HTMLButtonElement).disabled).toBe(true);
+    const follow = screen.getByRole('button', { name: 'Follow' }) as HTMLButtonElement;
+    expect([follow.disabled, follow.getAttribute('aria-pressed')]).toEqual([true, 'false']);
   });
 
   it('a user service is asked of the user journal', async () => {
     const view = renderArea(<LogsPage rest={['user', 'pipewire.service']} />, { topics: { journal: batch([]) } });
     const all = asked(view);
-    expect(await screen.findByPlaceholderText('Text in pipewire.service')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Follow' }));
-    expect(all).toContainEqual(['journal', { user_unit: 'pipewire.service', boot: 0, follow: false }]);
+    expect(await screen.findByText('Only pipewire.service')).toBeTruthy();
+    fireEvent.click(screen.getByRole('tab', { name: 'Errors' }));
+    expect(all).toContainEqual(['journal', { user_unit: 'pipewire.service', priority: 'err', boot: 0, follow: true }]);
   });
 
   it('a line is shown whole with a tap', async () => {
@@ -85,7 +86,8 @@ describe('the containers', () => {
     expect(await screen.findByRole('heading', { name: 'site' })).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'On their own' })).toBeTruthy();
     expect(screen.getByText('2 %, 10 MB')).toBeTruthy();
-    expect(screen.getAllByText('nginx, 0.0.0.0:80->80/tcp')).toHaveLength(2);
+    expect(screen.getAllByRole('button', { name: /^webnginx, 0\.0\.0\.0:80->80\/tcp|^loosenginx, 0\.0\.0\.0:80->80\/tcp/ })).toHaveLength(2);
+    expect(screen.getAllByText('0.0.0.0:80->80/tcp')).toHaveLength(2);                      // in one piece
   });
 
   it('stops with container.op after asking, and offers the logs', async () => {
@@ -97,11 +99,12 @@ describe('the containers', () => {
     await vi.waitFor(() => expect(view.link.ran[0]).toMatchObject({ id: 'container.op', args: { op: 'stop' }, signed: true }));
   });
 
-  it('a protected one says why before anything and runs container.protected', async () => {
+  it('a protected one says what stops only in the question, and runs container.protected', async () => {
     const why = 'CVAT stops; its containers are removed.';
     const view = renderArea(<ContainersPage rest={[]} />, { pc: 'girni', topics: { containers: { rows: [box({ name: 'cvat_server', project: 'cvat', protect: ['danger', why] })] } } });
     fireEvent.click(await screen.findByRole('button', { name: /cvat_server/ }));
-    expect(await screen.findByText(why)).toBeTruthy();
+    expect(await screen.findByRole('dialog', { name: 'cvat_server' })).toBeTruthy();
+    expect(screen.queryByText(why)).toBeNull();
     await press('Stop');
     expect(await askedText()).toBe(`Stop cvat_server on girni? Colleagues work on girni. ${why}`);
     expect(view.link.ran).toHaveLength(0);
@@ -117,14 +120,21 @@ describe('the containers', () => {
     expect(currentPath()).toEqual(['mercy', 'settings', 'containers', 'ab'.repeat(32)]);
   });
 
-  it('follows the output of one, and Follow off reads once', async () => {
+  it('follows the output of one; Follow off holds what is on view and reads nothing again', async () => {
     const view = renderArea(<ContainerLogs id={'ab'.repeat(32)} />, {
       topics: { containers: { rows: [box({})] }, container_logs: batch([{ t: null, stream: 'err', line: 'boom' }]) },
     });
     const all = asked(view);
     expect(await screen.findByRole('heading', { name: 'web' })).toBeTruthy();
     expect((await screen.findByText(/boom/)).closest('button')?.dataset.bad).toBe('true');
-    fireEvent.click(screen.getByRole('button', { name: 'Follow' }));
-    expect(all).toContainEqual(['container_logs', { id: 'ab'.repeat(32), follow: false }]);
+    const follow = screen.getByRole('button', { name: 'Follow' });
+    fireEvent.click(follow);
+    await act(async () => view.link.tell('container_logs', batch([{ t: null, stream: 'out', line: 'later' }])));
+    expect(follow.getAttribute('aria-pressed')).toBe('false');
+    expect(screen.getByText(/boom/)).toBeTruthy();
+    expect(screen.queryByText(/later/)).toBeNull();
+    expect(all.filter(([, args]) => args.follow === false)).toEqual([]);
+    fireEvent.click(follow);
+    expect(await screen.findByText(/later/)).toBeTruthy();
   });
 });

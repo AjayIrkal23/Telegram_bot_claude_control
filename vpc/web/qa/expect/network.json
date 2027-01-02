@@ -1,0 +1,231 @@
+{
+  "src/areas/network/AddressSheets.tsx#IpSheet/Button.onClick[0]": [
+    { "pc": "mercy", "id": "net.ip.set", "args": { "uuid": "u-home", "method": "manual", "address": "192.168.29.12", "prefix": 24, "gateway": "192.168.29.1", "dns": ["192.168.29.1"] } },
+    { "pc": "mercy", "id": "net.ip.set", "args": { "uuid": "u-home", "method": "auto" } },
+    { "pc": "mercy", "id": "net.ip.set", "args": { "uuid": "u-wired", "method": "manual", "address": "192.168.1.17", "prefix": 24, "gateway": "192.168.1.1", "dns": ["8.8.8.8"] } },
+    { "pc": "mercy", "id": "net.ip.set", "args": { "uuid": "u-wired", "method": "auto" } },
+    { "pc": "girni", "id": "net.ip.set", "args": { "uuid": "u-wired", "method": "manual", "address": "192.168.29.133", "prefix": 24, "gateway": "192.168.29.1", "dns": ["8.8.8.8"] } },
+    { "pc": "girni", "id": "net.ip.set", "args": { "uuid": "u-wired", "method": "auto" } }
+  ],
+  "src/areas/network/AddressSheets.tsx#DnsSheet/Form.onSend[0]": [
+    { "pc": "mercy", "id": "net.dns.set", "args": { "uuid": "u-home", "auto": true } },
+    { "pc": "mercy", "id": "net.dns.set", "args": { "uuid": "u-home", "auto": false, "dns": ["192.168.29.1", "2405:201:d011:f07f::c0a8:1d01"] } }
+  ],
+  "src/areas/network/AddressSheets.tsx#MacSheet/Form.onSend[0]": [
+    { "pc": "mercy", "id": "net.mac.set", "args": { "uuid": "u-home", "mac": "permanent" } },
+    { "pc": "mercy", "id": "net.mac.set", "args": { "uuid": "u-home", "mac": "stable" } },
+    { "pc": "mercy", "id": "net.mac.set", "args": { "uuid": "u-home", "mac": "random" } },
+    { "pc": "mercy", "id": "net.mac.set", "args": { "uuid": "u-home", "mac": "AA:BB:CC:00:00:01" } }
+  ],
+  "src/areas/network/AddressesPage.tsx#Connection/Toggle.onChange[0]": [
+    { "pc": "mercy", "id": "net.ipv6.set", "args": { "uuid": "u-home", "method": "disabled" } },
+    { "pc": "girni", "id": "net.ipv6.set", "args": { "uuid": "u-wired", "method": "disabled" } },
+    { "pc": "mercy", "id": "net.ipv6.set", "args": { "uuid": "u-wired", "method": "disabled" } }
+  ],
+  "src/areas/network/CablePage.tsx#Cables/Button.onClick[0]": [
+    { "pc": "girni", "id": "net.device.set", "args": { "iface": "eth0", "up": false } },
+    { "pc": "girni", "id": "net.device.set", "args": { "iface": "enx00e04c680001", "up": true } },
+    { "pc": "mercy", "id": "net.device.set", "args": { "iface": "enp0s0", "up": false } },
+    { "pc": "mercy", "id": "net.device.set", "args": { "iface": "enp12s0", "up": false } },
+    { "pc": "mercy", "id": "net.device.set", "args": { "iface": "enp5s0", "up": true } }
+  ],
+  "src/areas/network/AddressesPage.tsx#Connection/IpSheet.onClose[0]": [
+    null,
+    { "pc": "mercy", "id": "net.ip.set", "args": { "uuid": "u-home", "method": "auto" } },
+    { "pc": "mercy", "id": "net.ip.set", "args": { "uuid": "u-home", "method": "manual", "address": "192.168.29.12", "prefix": 24, "gateway": "192.168.29.1", "dns": ["192.168.29.1"] } }
+  ],
+  "src/areas/network/AddressesPage.tsx#Connection/MacSheet.onClose[0]": [
+    null,
+    { "pc": "mercy", "id": "net.mac.set", "args": { "uuid": "u-home", "mac": "AA:BB:CC:00:00:01" } }
+  ],
+  "src/areas/network/WifiPage.tsx#Networks/JoinSheet.onClose[0]": [
+    null,
+    { "pc": "mercy", "id": "net.wifi.join", "args": { "ssid": "T2ZmaWNl", "hidden": true } }
+  ],
+  "src/areas/network/AddressesPage.tsx#Connection/DnsSheet.onClose[0]": [
+    null,
+    { "pc": "mercy", "id": "net.dns.set", "args": { "uuid": "u-home", "auto": true } },
+    { "pc": "mercy", "id": "net.dns.set", "args": { "uuid": "u-home", "auto": false, "dns": ["192.168.29.1", "2405:201:d011:f07f::c0a8:1d01"] } }
+  ],
+  "src/areas/network/HostsCard.tsx#HostsCard/Button.onClick[0]": [
+    { "pc": "mercy", "id": "net.hosts.set", "args": { "remove": ["192.168.1.9 nas"] } },
+    { "pc": "mercy", "id": "net.hosts.set", "args": { "remove": ["2405:201:d011:f07f:6abd:1f9:b97b:d346 a-very-long-host-name-of-a-printer-in-the-second-room.office.internal"] } }
+  ],
+  "src/areas/network/HotspotPage.tsx#Hotspot/Button.onClick[0]": [
+    { "pc": "mercy", "id": "net.hotspot.stop", "args": {} }
+  ],
+  "src/areas/network/HotspotPage.tsx#Hotspot/Form.onSend[0]": [
+    { "pc": "mercy", "id": "net.hotspot.start", "args": { "ssid": "mercy-hotspot" } }
+  ],
+  "src/areas/network/HostsCard.tsx#HostsCard/Form.onSend[0]": [
+    { "pc": "mercy", "id": "net.hosts.set", "args": { "add": ["192.168.1.20 printer"] } }
+  ],
+  "src/areas/network/JoinSheet.tsx#JoinSheet/Form.onSend[0]": [
+    { "pc": "mercy", "id": "net.wifi.join", "args": { "ssid": "T2ZmaWNl", "hidden": true } }
+  ],
+  "src/areas/network/FirewallPage.tsx#Add/Form.onSend[0]": [
+    { "pc": "mercy", "id": "net.firewall.rule", "args": { "op": "allow", "port": 8080, "proto": "tcp", "from": "192.168.1.0/24" } },
+    { "pc": "mercy", "id": "net.firewall.status", "args": {} }
+  ],
+  "src/areas/network/ProxyPage.tsx#Settings/TextRow.onSave[0]": [
+    { "pc": "mercy", "id": "net.proxy.set", "args": { "mode": "manual", "https": "proxy.example.internal:3128" } }
+  ],
+  "src/areas/network/ProxyPage.tsx#Settings/TextRow.onSave[1]": [
+    { "pc": "mercy", "id": "net.proxy.set", "args": { "mode": "auto", "url": "http://proxy.example.internal/proxy.pac" } }
+  ],
+  "src/areas/network/SavedNetworks.tsx#SavedNetworks/SavedSheet.onClose[0]": [
+    null,
+    { "pc": "mercy", "id": "net.wifi.forget", "args": { "uuid": "u-home" } },
+    { "pc": "mercy", "id": "net.wifi.forget", "args": { "uuid": "u-cafe" } }
+  ],
+  "src/core/kit/Sheet.tsx#Open/dialog.onClick[0]": [
+    null,
+    { "pc": "mercy", "id": "net.firewall.rule", "args": { "op": "allow", "port": 3000, "proto": "tcp" } },
+    { "pc": "mercy", "id": "net.firewall.rule", "args": { "op": "delete", "port": 22, "proto": "tcp", "from": "2405:201:d011:f07f::/64" } },
+    { "pc": "mercy", "id": "net.firewall.status", "args": {} },
+    { "pc": "mercy", "id": "net.autoconnect", "args": { "uuid": "u-home", "on": false, "priority": 0 } }
+  ],
+  "src/areas/network/PortsPage.tsx#PingCard/Form.onSend[0]": [
+    { "pc": "girni", "id": "net.ping", "args": { "host": "a-very-long-host-name-of-a-printer-in-the-second-room.office.internal" } }
+  ],
+  "src/core/act/ask.tsx#Hold/HoldButton.onHold[0]": [
+    null,
+    { "pc": "mercy", "id": "net.firewall.enable", "args": { "on": true } },
+    { "pc": "mercy", "id": "net.wifi.off_for", "args": { "minutes": 1 } },
+    { "pc": "mercy", "id": "net.airplane_for", "args": { "minutes": 15 } },
+    { "pc": "mercy", "id": "net.firewall.enable", "args": { "on": false } },
+    { "pc": "mercy", "id": "net.firewall.status", "args": {} }
+  ],
+  "src/core/kit/Button.tsx#HoldButton/button.onPointerLeave[0]": [
+    null,
+    { "pc": "mercy", "id": "net.wifi.share", "args": { "uuid": "u-cafe" } },
+    { "pc": "mercy", "id": "net.mac.set", "args": { "uuid": "u-home", "mac": "AA:BB:CC:00:00:01" } },
+    { "pc": "mercy", "id": "net.vpn.import", "args": { "kind": "wireguard", "name": "the-wireguard-f" } },
+    { "pc": "girni", "id": "net.ipv6.set", "args": { "uuid": "u-wired", "method": "disabled" } },
+    { "pc": "girni", "id": "net.hotspot.stop", "args": {} }
+  ],
+  "src/areas/overview/Unread.tsx#Unread/ErrorState.onRetry[0]": [
+    { "pc": "mercy", "id": "net.firewall.status", "args": {} },
+    { "pc": "girni", "id": "net.ports", "args": {} },
+    { "pc": "mercy", "id": "net.ports", "args": {} },
+    { "pc": "mercy", "id": "net.history", "args": { "iface": "wlp13s0", "period": "day" } }
+  ],
+  "src/areas/network/FirewallPage.tsx#State/Toggle.onChange[0]": [
+    { "pc": "girni", "id": "net.firewall.enable", "args": { "on": true } },
+    { "pc": "mercy", "id": "net.firewall.enable", "args": { "on": false } },
+    { "pc": "girni", "id": "net.firewall.status", "args": {} },
+    { "pc": "mercy", "id": "net.firewall.status", "args": {} }
+  ],
+  "src/areas/network/FirewallPage.tsx#State/Button.onClick[0]": [
+    { "pc": "girni", "id": "net.firewall.rule", "args": { "op": "allow", "port": 3000, "proto": "tcp" } },
+    { "pc": "mercy", "id": "net.firewall.rule", "args": { "op": "allow", "port": 3000, "proto": "tcp" } },
+    { "pc": "girni", "id": "net.firewall.rule", "args": { "op": "allow", "port": 1024, "proto": "udp" } },
+    { "pc": "girni", "id": "net.firewall.status", "args": {} },
+    { "pc": "mercy", "id": "net.firewall.status", "args": {} }
+  ],
+  "src/areas/network/FirewallPage.tsx#RuleRow/Button.onClick[0]": [
+    { "pc": "girni", "id": "net.firewall.rule", "args": { "op": "delete", "port": 22, "proto": "tcp", "from": "2405:201:d011:f07f::/64" } },
+    { "pc": "mercy", "id": "net.firewall.rule", "args": { "op": "delete", "port": 22, "proto": "tcp", "from": "2405:201:d011:f07f::/64" } },
+    { "pc": "mercy", "id": "net.firewall.rule", "args": { "op": "delete", "port": 22, "proto": "tcp" } },
+    { "pc": "girni", "id": "net.firewall.status", "args": {} },
+    { "pc": "mercy", "id": "net.firewall.status", "args": {} }
+  ],
+  "src/areas/network/PortsPage.tsx#PortsPage/Button.onClick[0]": [
+    { "pc": "girni", "id": "net.ports", "args": {} },
+    { "pc": "mercy", "id": "net.ports", "args": {} }
+  ],
+  "src/areas/network/ProxyPage.tsx#Settings/Segmented.onChange[0]": [
+    null,
+    { "pc": "mercy", "id": "net.proxy.set", "args": { "mode": "none" } },
+    { "pc": "mercy", "id": "net.proxy.set", "args": { "mode": "auto" } },
+    { "pc": "mercy", "id": "net.proxy.set", "args": { "mode": "manual" } }
+  ],
+  "src/areas/network/SavedNetworks.tsx#SavedSheet/Toggle.onChange[0]": [
+    { "pc": "mercy", "id": "net.autoconnect", "args": { "uuid": "u-home", "on": false, "priority": 0 } },
+    { "pc": "mercy", "id": "net.autoconnect", "args": { "uuid": "u-cafe", "on": false, "priority": 0 } }
+  ],
+  "src/areas/network/SavedNetworks.tsx#SavedSheet/Choice.onChange[0]": [
+    null,
+    { "pc": "mercy", "id": "net.autoconnect", "args": { "uuid": "u-home", "on": true, "priority": -10 } },
+    { "pc": "mercy", "id": "net.autoconnect", "args": { "uuid": "u-home", "on": true, "priority": 10 } },
+    { "pc": "mercy", "id": "net.autoconnect", "args": { "uuid": "u-home", "on": true, "priority": 100 } },
+    { "pc": "mercy", "id": "net.autoconnect", "args": { "uuid": "u-cafe", "on": true, "priority": -10 } },
+    { "pc": "mercy", "id": "net.autoconnect", "args": { "uuid": "u-cafe", "on": true, "priority": 10 } },
+    { "pc": "mercy", "id": "net.autoconnect", "args": { "uuid": "u-cafe", "on": true, "priority": 100 } }
+  ],
+  "src/areas/network/SavedNetworks.tsx#SavedSheet/Choice.onChange[1]": [
+    null,
+    { "pc": "mercy", "id": "net.metered", "args": { "uuid": "u-home", "value": "yes" } },
+    { "pc": "mercy", "id": "net.metered", "args": { "uuid": "u-home", "value": "no" } },
+    { "pc": "mercy", "id": "net.metered", "args": { "uuid": "u-cafe", "value": "yes" } },
+    { "pc": "mercy", "id": "net.metered", "args": { "uuid": "u-cafe", "value": "no" } }
+  ],
+  "src/areas/network/SavedNetworks.tsx#SavedSheet/Button.onClick[0]": [
+    null,
+    { "pc": "mercy", "id": "net.wifi.share", "args": { "uuid": "u-home" } },
+    { "pc": "mercy", "id": "net.wifi.share", "args": { "uuid": "u-cafe" } }
+  ],
+  "src/areas/network/SavedNetworks.tsx#SavedSheet/Button.onClick[1]": [
+    { "pc": "mercy", "id": "net.wifi.forget", "args": { "uuid": "u-home" } },
+    { "pc": "mercy", "id": "net.wifi.forget", "args": { "uuid": "u-cafe" } }
+  ],
+  "src/areas/network/SpeedPage.tsx#SpeedPage/Button.onClick[0]": [
+    { "pc": "mercy", "id": "speed.run", "args": {} },
+    { "pc": "girni", "id": "speed.run", "args": {} }
+  ],
+  "src/areas/network/UsagePage.tsx#Past/Segmented.onChange[0]": [
+    null,
+    { "pc": "mercy", "id": "net.history", "args": { "iface": "wlp13s0", "period": "hour" } },
+    { "pc": "mercy", "id": "net.history", "args": { "iface": "wlp13s0", "period": "month" } },
+    { "pc": "mercy", "id": "net.history", "args": { "iface": "wlp13s0", "period": "day" } },
+    { "pc": "girni", "id": "net.history", "args": { "iface": "eth0", "period": "hour" } },
+    { "pc": "girni", "id": "net.history", "args": { "iface": "eth0", "period": "month" } },
+    { "pc": "girni", "id": "net.history", "args": { "iface": "eth0", "period": "day" } }
+  ],
+  "src/areas/network/UsagePage.tsx#Past/Choice.onChange[0]": [
+    null,
+    { "pc": "mercy", "id": "net.history", "args": { "iface": "enp12s0", "period": "day" } },
+    { "pc": "girni", "id": "net.history", "args": { "iface": "enx00e04c680001", "period": "day" } }
+  ],
+  "src/areas/network/VpnPage.tsx#Vpn/Toggle.onChange[0]": [
+    { "pc": "mercy", "id": "net.warp", "args": { "on": true } }
+  ],
+  "src/areas/network/VpnPage.tsx#Vpn/Button.onClick[0]": [
+    { "pc": "mercy", "id": "net.vpn.delete", "args": { "uuid": "u-vpn" } }
+  ],
+  "src/areas/network/VpnPage.tsx#Vpn/Toggle.onChange[1]": [
+    { "pc": "mercy", "id": "net.vpn.up", "args": { "uuid": "u-vpn" } },
+    { "pc": "mercy", "id": "net.vpn.down", "args": { "uuid": "u-vpn2" } }
+  ],
+  "src/areas/network/VpnImport.tsx#VpnImport/Form.onSend[0]": [
+    { "pc": "mercy", "id": "net.vpn.import", "args": { "kind": "wireguard", "name": "the-wireguard-f" } }
+  ],
+  "src/areas/network/WifiPage.tsx#Wifi/Toggle.onChange[0]": [
+    { "pc": "mercy", "id": "net.wifi.radio", "args": { "on": false } },
+    { "pc": "mercy", "id": "net.wifi.radio", "args": { "on": true } }
+  ],
+  "src/areas/network/WifiPage.tsx#ForAWhile/Button.onClick[0]": [
+    { "pc": "mercy", "id": "net.wifi.off_for", "args": { "minutes": 1 } },
+    { "pc": "mercy", "id": "net.wifi.off_for", "args": { "minutes": 5 } },
+    { "pc": "mercy", "id": "net.wifi.off_for", "args": { "minutes": 15 } },
+    { "pc": "mercy", "id": "net.airplane_for", "args": { "minutes": 1 } },
+    { "pc": "mercy", "id": "net.airplane_for", "args": { "minutes": 5 } },
+    { "pc": "mercy", "id": "net.airplane_for", "args": { "minutes": 15 } }
+  ],
+  "src/areas/network/WifiPage.tsx#Networks/Button.onClick[0]": [
+    { "pc": "mercy", "id": "net.wifi.scan", "args": {} }
+  ],
+  "src/areas/network/WifiPage.tsx#Networks/Row.onClick[0]": [
+    null,
+    { "pc": "mercy", "id": "net.wifi.connect", "args": { "uuid": "u-cafe" } },
+    { "pc": "mercy", "id": "net.wifi.join", "args": { "ssid": "ZA", "hidden": false } },
+    { "pc": "mercy", "id": "net.wifi.join", "args": { "ssid": "Zg", "hidden": false } }
+  ],
+  "src/areas/network/common.tsx#Status/Button.onClick[0]": [
+    { "pc": "mercy", "id": "net.public_ip", "args": {} },
+    { "pc": "girni", "id": "net.public_ip", "args": {} }
+  ],
+  "src/areas/network/quick.tsx#Wifi/QuickSwitch.onToggle[0]": [
+    { "pc": "mercy", "id": "net.wifi.radio", "args": { "on": false } }
+  ]
+}

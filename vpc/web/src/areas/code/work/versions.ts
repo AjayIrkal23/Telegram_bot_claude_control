@@ -22,7 +22,8 @@ function become(desk: Desk, file: OpenFile, version: Version, his: boolean): voi
   // What he reads stays where it is. The editor's own anchor is lost when another change comes in the same frame, as the marks since the last commit do.
   const place = file.view?.scrollSnapshot().map(changes);
   file.apply({
-    changes, effects: [flash.of(changes), merging.reconfigure([]), writable(version.canWrite), ...(place ? [place] : [])],
+    // Tinted is what came from elsewhere without him; what he took himself is not.
+    changes, effects: [...(his ? [] : [flash.of(changes)]), merging.reconfigure([]), writable(version.canWrite), ...(place ? [place] : [])],
     annotations: his ? isolateHistory.of('full') : [Transaction.addToHistory.of(false), Transaction.remote.of(true)],
   });
   desk.keepDraft(file);
@@ -166,7 +167,7 @@ export async function save(desk: Desk, file: OpenFile): Promise<boolean> {
       else if (file.base === base && nothingNew && (file.dirty || file.comparing)) file.wrong ||= `Not saved: it was just being changed on ${desk.pc}. Save again.`;
     } else {
       if (error.code === 'refused' || error.code === 'bad_args') forget();
-      file.wrong = error.code === 'offline' ? `Not saved: ${desk.pc} does not answer.` : `Not saved: ${error.msg || `${desk.pc} could not do it.`}`;
+      file.wrong = error.code === 'offline' ? silent(desk) : `Not saved: ${error.msg || `${desk.pc} could not do it.`}`;
     }
     return false;
   } finally {
@@ -174,6 +175,16 @@ export async function save(desk: Desk, file: OpenFile): Promise<boolean> {
     desk.changed();
     if (file.saveAgain) { file.saveAgain = false; void save(desk, file); }
   }
+}
+
+const silent = ({ pc }: Desk): string => `Not saved: ${pc} does not answer.`;
+/** The PC answers again: no line says any more that it does not, and what only its silence kept from him can be read. */
+export function answers(desk: Desk): void {
+  for (const file of desk.files) {
+    if (file.wrong === silent(desk)) file.wrong = '';
+    if (file.phase === 'failed' && file.error?.code === 'offline') file.phase = 'waiting';
+  }
+  desk.changed();
 }
 
 /** What the topic `code_files` says. A file that is being saved is left alone: its next row counts. */

@@ -16,7 +16,12 @@ export function summarize(goes: Go[], rate: (sent: number) => number): Summary |
   const first = open.find((go) => go.state === state)!;
   const targets = new Set(shown.map(({ to }) => to));
   const part = size ? Math.min(1, sent / size) : 0;
-  if (state === 'failed') { const failed = sum(open.map((go) => go.failed)) || 1; return { title: `${files(failed)} did not come through`, note: first.note, left: '', part: 0, state }; }
+  if (state === 'failed') {
+    const failed = sum(open.map((go) => go.failed));
+    // Of a single one the reason stands before its name, when it is one sentence.
+    const reason = failed === 1 && first.name ? first.note.match(/^([^.]+)\.?$/)?.[1] : undefined;
+    return { title: failed ? `${files(failed)} did not come through` : 'Folders were not made', note: reason ? `${reason}: ${first.name}` : first.note, left: '', part: 0, state };
+  }
   if (state === 'asks') return { title: 'A name is taken', note: `${first.name}${first.to ? ` on ${first.to}` : ''}. What should happen?`, left: '', part, state };
   if (state === 'full') { const [title, ...rest] = first.note.split(': '); return { title, note: rest.join(': '), left: '', part, state }; }
   const title = of > 1 ? `${over} of ${files(of)}${targets.size === 1 && first.to ? ` on ${first.to}` : ''}` : first.name || 'Getting ready';

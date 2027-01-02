@@ -20,7 +20,7 @@ GATHER = 0.01
 HOLD = 0.2                      # so long half a sequence waits for its rest
 INPUT_MAX = 4 * 1024 * 1024
 QUERY = re.compile(rb"\x1b\[(?:0?c|>0?c|>0?q|\?996n|1[48]t)|\x1b\]1[01];\?(?:\x1b\\|\x07)")
-PARTIAL = re.compile(rb"\x1b(?:\[[>?]?[0-9]*|\](?:1[01]?;?\??\x1b?)?)?$")
+PARTIAL = re.compile(rb"\x1b(?:\[[>?]?[0-9]{0,3}|\](?:1[01]?;?\??\x1b?)?)?\Z")     # no longer than a question
 REPLIES = {b"\x1b[c": b"\x1b[?1;2c", b"\x1b[>c": b"\x1b[>0;276;0c", b"\x1b[>q": b"\x1bP>|xterm.js\x1b\\",
            b"\x1b]10;?": b"\x1b]10;rgb:d0d0/d0d0/d0d0\x1b\\", b"\x1b]11;?": b"\x1b]11;rgb:0000/0000/0000\x1b\\"}
 

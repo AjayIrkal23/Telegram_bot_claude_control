@@ -2,6 +2,8 @@
 
 import json
 
+import pytest
+
 from vpc.tests.fixtures.rootdevices import PIN  # noqa: F401
 from vpc.tests.fixtures.rootlab import browser, lab, refused, scenario, telegram  # noqa: F401
 from vpc.tests.fixtures.rootparts import phone_seal  # noqa: F401
@@ -53,6 +55,26 @@ async def test_only_the_first_pcs_page_gets_a_fingerprint(lab):
         await refused(it.op("bio_enroll", sid=web.sid, seal=web.seal(pin=PIN)), "refused")
         await refused(it.op("bio_enroll", sid=good.sid, seal=good.seal()), "need_pin")
         await refused(it.op("bio_enroll", sid=good.sid, seal=good.seal(pin="999111")), "wrong_pin")
+
+
+@pytest.mark.parametrize("lock", ["idle", "auth.lock", "lock_all"])
+@scenario
+async def test_a_pin_that_was_sealed_before_a_lock_makes_no_fingerprint_after_it(lab, lock):
+    """The question "next time?" may still stand open on the phone, with the PIN of the unlock sealed a second time."""
+    async with lab() as it:
+        phone = await it.ready()
+        waiting = phone.seal(pin=PIN)
+        if lock == "idle":
+            it.pass_time(3 * 3600)
+        elif lock == "auth.lock":
+            await phone.act("auth.lock")
+        else:
+            await it.admin("lock_all", root=False)
+        await refused(it.op("bio_enroll", sid=phone.sid, seal=waiting), "locked")
+        assert it.core.devices.all[phone.device]["bio"] is None
+        await phone.unlock()
+        await it.op("bio_enroll", sid=phone.sid, seal=phone.seal(pin=PIN))
+        assert (await phone.auth())["methods"] == ["pin", "bio"]
 
 
 @scenario

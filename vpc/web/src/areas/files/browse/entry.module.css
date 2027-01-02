@@ -1,12 +1,34 @@
 /* Rows of two lines: what was found, and the trash. The folder itself has rows of one line (list.module.css) */
 .entry {
+  --inside: calc(var(--edge) - var(--space-4));      /* from the side of the row to where the words of the page begin and end */
+
   display: flex;
   align-items: stretch;
   height: 100%;
+  margin: 0 var(--space-4);
+  border-radius: var(--corner);
 }
 
+/* Selected rows that lie together are one patch, as in a folder */
 .entry[data-chosen] {
+  border-radius: 0;
   background: var(--soft);
+}
+
+.entry[data-chosen][data-first] {
+  border-top-left-radius: var(--corner);
+  border-top-right-radius: var(--corner);
+}
+
+.entry[data-chosen][data-last] {
+  border-bottom-right-radius: var(--corner);
+  border-bottom-left-radius: var(--corner);
+}
+
+/* What can be done with one row */
+.entry > .open + button {
+  align-self: center;
+  margin-right: calc(var(--inside) - (var(--target) - 20px) / 2);
 }
 
 .mark {
@@ -14,7 +36,7 @@
   flex: none;
   place-items: center;
   width: var(--target);
-  margin-left: var(--space-4);
+  margin-left: calc(var(--inside) - (var(--target) - 22px) / 2);
   color: var(--hint);
 }
 
@@ -28,7 +50,7 @@
   grid-template-columns: minmax(0, 1fr);
   align-content: center;
   min-width: 0;
-  padding: 0 var(--space-16) 0 var(--space-4);
+  padding: 0 var(--inside) 0 var(--space-4);
   text-align: left;
   user-select: none;
   -webkit-touch-callout: none;
@@ -41,7 +63,8 @@
 }
 
 .name,
-.note {
+.note,
+.hit small {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -64,7 +87,7 @@
   }
 }
 
-/* What was found in it, in one line */
+/* Two things in one line: a name and where it lies, a line and what was found in it */
 .hit {
   display: flex;
   gap: var(--space-8);
@@ -72,6 +95,30 @@
   font-size: var(--size-note);
 }
 
+/* Takes what the name leaves over, and goes on being seen beside a long one */
+.hit small {
+  flex: 1 0 5rem;
+  min-width: 0;
+  color: var(--hint);
+  font-size: inherit;
+}
+
 .hit .note {
   font-family: var(--mono);
+}
+
+/* Where it lies gives way: how large and how old stay whole, also on a phone. */
+.lies {
+  display: flex;
+  gap: 0.3em;
+}
+
+.lies > [data-cut] {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lies > :last-child {
+  flex: none;
 }

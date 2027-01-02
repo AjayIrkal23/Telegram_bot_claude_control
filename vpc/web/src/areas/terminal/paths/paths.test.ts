@@ -25,6 +25,11 @@ describe('paths in the output', () => {
     }
   });
 
+  it('knows names of other scripts, and blanks and brackets between quotes', () => {
+    expect(seen('ಕನ್ನಡ.py:12 and docs/отчёт.md, src/日本.ts')).toEqual(['ಕನ್ನಡ.py|12', 'docs/отчёт.md', 'src/日本.ts']);
+    expect(seen('ls "/tmp/a (1) [b].txt" ./données/é.txt')).toEqual(['/tmp/a (1) [b].txt', './données/é.txt']);
+  });
+
   it('leaves alone what is none', () => {
     for (const text of ['https://claude.ai/code/x', 'and/or', '12/24', 'a / b', '//', 'Dec 23 10:42:07', 'v1.2.3', 'npm test', 'main.ts', '100%', 'ratio 3:4']) {
       expect(seen(text), text).toEqual([]);

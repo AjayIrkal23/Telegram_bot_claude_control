@@ -1,16 +1,25 @@
 import { IconDots, IconX } from '@tabler/icons-react';
-import { Button, useAct, useSession, useSize } from '../../../core/index.ts';
+import { Button, useAct, usePc, useSession, useSize } from '../../../core/index.ts';
 import { usePane } from '../lib/pane.ts';
 import { countOf, many } from '../lib/refs.ts';
 import { useOut } from '../transfers/hooks/useOut.ts';
 import type { Ask, Item } from '../types/files.ts';
 import css from './chosen.module.css';
 
+/** In a narrow list the buttons take more lines, and he moves the edge of the lists: so the list is told how much of its end lies under the bar (`.above`). */
+const tell = (bar: HTMLDivElement) => {
+  const list = bar.parentElement!;
+  const watch = new ResizeObserver(() => list.style.setProperty('--bar', `${bar.offsetHeight}px`));
+  watch.observe(bar);
+  return () => watch.disconnect();
+};
+
 /** What is done most with everything that he has selected, in words. All of it stands under "More". */
 export function ChosenBar({ items, root, onAsk, onAll, onNone, onDone, onFail }: {
   items: Item[]; root: boolean; onAsk: (ask: Ask) => void; onAll: () => unknown; onNone: () => void; onDone: () => void; onFail: (error: unknown) => void;
 }) {
   const act = useAct();
+  const { name } = usePc();
   const wide = useSize() !== 'phone';
   const { actions } = useSession();
   const { peer } = usePane();
@@ -21,7 +30,7 @@ export function ChosenBar({ items, root, onAsk, onAll, onNone, onDone, onFail }:
   const over = out.over.map(({ pc, go }) => <Button key={pc} kind={wide ? 'primary' : 'soft'} onClick={go}>{`Copy to ${pc}`}</Button>);
   const share = out.share && <Button onClick={out.share}>Share…</Button>;
   return (
-    <div className={css.float} role="toolbar" aria-label="Selected files" data-wide={wide || undefined}>
+    <div ref={tell} className={css.float} role="toolbar" aria-label="Selected files" data-wide={wide || undefined}>
       <output>{`${items.length} selected`}</output>
       <Button kind="plain" onClick={onAll}>All</Button>
       <Button kind="plain" icon={IconX} label="Select nothing" onClick={onNone} />
@@ -32,7 +41,7 @@ export function ChosenBar({ items, root, onAsk, onAll, onNone, onDone, onFail }:
         {share}
         {!wide && !share && over}
         {wide && !peer && actions.has(root ? 'rfiles.move' : 'files.move') && <Button onClick={() => onAsk({ kind: 'move', items })}>Move to…</Button>}
-        {root ? actions.has('rfiles.delete') && <Button kind="danger" onClick={() => onAsk({ kind: 'delete', items })}>Delete</Button> : actions.has('files.trash') && <Button onClick={trash}>Trash</Button>}
+        {root ? actions.has('rfiles.delete') && <Button kind="danger" onClick={() => onAsk({ kind: 'delete', items })}>{`Delete on ${name}`}</Button> :actions.has('files.trash') && <Button onClick={trash}>Trash</Button>}
         <Button icon={IconDots} label="More" onClick={() => onAsk({ kind: 'item', items })} />
       </div>
     </div>

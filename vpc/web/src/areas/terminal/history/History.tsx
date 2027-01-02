@@ -1,4 +1,4 @@
-import { IconArrowBarToDown, IconChevronDown, IconChevronUp, IconCopy, IconLetterCase, IconSearch, IconX } from '@tabler/icons-react';
+import { IconArrowBarToDown, IconChevronDown, IconChevronUp, IconLetterCase, IconSearch, IconX } from '@tabler/icons-react';
 import { useDeferredValue, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { Button, ErrorState, Loading, useAct, useBackButton, useSession, VpcError } from '../../../core/index.ts';
 import { copyText } from '../lib/copy.ts';
@@ -35,6 +35,7 @@ export function History({ id, root, title, state, finding, onClose }: HistoryPro
 
   useEffect(() => {
     let over = false;
+    if (!unlocked) setText(null);        // it does not wait behind the message for [Copy all]
     const lines = whole ? ALL : SOME;
     act(root ? 'term.root.history' : 'term.history', { id, lines }, { quiet: true })
       .then(({ text: found }) => { if (!over) { setText(found); setError(null); } }, (failed) => { if (!over) setError(failed as VpcError); });
@@ -48,28 +49,42 @@ export function History({ id, root, title, state, finding, onClose }: HistoryPro
   const marks = useMemo(() => new Set(commands), [commands]);
 
   // He opens it at its end. When the rest arrives he stays at the line that he sees.
-  const seen = useRef<number | null>(null);
+  const shown = useRef(0);
   useEffect(() => {
-    if (text === null) return;
-    if (seen.current !== null) { list.current?.show(Math.max(0, lines.length - seen.current)); return; }
-    list.current?.end();
-    if (!finding) list.current?.focus();
-  }, [text]);
-  useEffect(() => { if (place === 'start' && !whole && lines.length >= SOME) { seen.current = lines.length - (list.current?.top() ?? 0); setWhole(true); } }, [place, whole, lines]);
+    if (text === null || error) { shown.current = 0; return; }
+    if (shown.current) {
+      list.current?.shift(lines.length - shown.current);
+      if (wanting.current) { wanting.current = false; command(-1); }
+    } else {
+      list.current?.end();
+      if (!finding) list.current?.focus();
+    }
+    shown.current = lines.length;
+  }, [text, error]);
+  // The rest comes when he looks for it: at the top, and when the part that opened has no prompt to jump to.
+  const waits = Boolean(state && SHELLS.has(state.command));
+  useEffect(() => { if ((place === 'start' || (waits && !commands.length)) && !whole && lines.length >= SOME) setWhole(true); }, [place, whole, lines, waits, commands]);
 
   const go = (index: number) => {
     if (!found.length) return;
     const next = (index + found.length) % found.length;
     setAt(next);
-    list.current?.show(found[next].line, found[next].from);
+    list.current?.show(found[next].line, found[next].from, found[next].to);
   };
   // The last place is the nearest: what he looks for has mostly just been printed.
   useEffect(() => { if (found.length) go(found.length - 1); else setAt(-1); }, [found]);
 
+  // The prompt he jumped to stands in the middle, not at the top: until he scrolls, the next step counts from it.
+  const jumped = useRef<{ line: number; top: number } | null>(null);
+  const wanting = useRef(false);        // "Command before" found none in the part that opened: it jumps when the rest is here
   const command = (step: -1 | 1) => {
-    const here = (list.current?.top() ?? 0) + 1;
-    const next = step < 0 ? commands.findLast((line) => line < here - 1) : commands.find((line) => line > here);
-    if (next !== undefined) list.current?.show(next); else if (step > 0) list.current?.end();
+    const top = list.current?.top() ?? 0;
+    const from = jumped.current?.top === top ? jumped.current.line : null;
+    const next = step < 0 ? commands.findLast((line) => line < (from ?? top)) : commands.find((line) => line > (from ?? top + 1));
+    // "Command after" leaves the text where it is while that command is in view.
+    if (next !== undefined) { if (step < 0 || !list.current?.sees(next)) list.current?.show(next); jumped.current = { line: next, top: list.current?.top() ?? 0 }; }
+    else if (step > 0) list.current?.end();
+    else if (!whole && lines.length >= SOME) { wanting.current = true; setWhole(true); }
   };
   const press = (event: KeyboardEvent) => {
     if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); onClose(); }
@@ -86,7 +101,7 @@ export function History({ id, root, title, state, finding, onClose }: HistoryPro
         <label className={css.field}>
           <IconSearch size={18} stroke={1.8} aria-hidden="true" />
           <input ref={field} type="search" enterKeyHint="search" value={query} placeholder="Find" aria-label={`Find in ${title}`} autoFocus={finding} autoComplete="off"
-            autoCapitalize="off" autoCorrect="off" spellCheck={false} onChange={(event) => { setQuery(event.target.value); if (event.target.value) setWhole(true); }}
+            autoCapitalize="off" autoCorrect="off" spellCheck={false} onChange={(event) => { setQuery(event.target.value); if (event.target.value) setWhole(true); else list.current?.left(); }}
             onKeyDown={(event) => { if (event.key === 'Enter' && event.shiftKey) { event.preventDefault(); go(at + 1); } }} />
           <output className={css.count}>{query && (found.length ? `${at + 1} of ${found.length}` : 'Nothing')}</output>
         </label>
@@ -100,12 +115,13 @@ export function History({ id, root, title, state, finding, onClose }: HistoryPro
         {text === null && !error && <Loading count={8} />}
         {text !== null && !error && <Lines ref={list} lines={lines} found={found} now={found[at] ?? null} prompts={marks} label={`History of ${title}`} onPlace={setPlace} />}
       </div>
-      <div className={css.foot}>
+      <div className={css.foot} data-foot>
         <Button icon={IconChevronUp} label="Command before" disabled={Boolean(none)} onClick={() => command(-1)} />
         <Button icon={IconChevronDown} label="Command after" disabled={Boolean(none)} onClick={() => command(1)} />
         <span className={css.note}>{none ?? 'Command'}</span>
-        <Button icon={IconCopy} disabled={!text} onClick={() => copyText(text ?? '', 'Copied all of it.')}>Copy all</Button>
+        {/* It comes and goes while he scrolls: before [Copy all], so that no button moves. */}
         {place !== 'end' && <Button kind="plain" icon={IconArrowBarToDown} label="To the end" onClick={() => list.current?.end()} />}
+        <Button disabled={!text} onClick={() => copyText(text ?? '', 'Copied all of it.')}>Copy all</Button>
       </div>
     </div>
   );

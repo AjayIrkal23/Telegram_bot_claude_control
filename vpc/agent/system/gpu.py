@@ -2,16 +2,19 @@
 NVIDIA library does not load or answer, its cards are missing and the rest of the figures stand."""
 import ctypes
 import logging
+import re
+import subprocess
 import threading
 import time
 from ctypes import byref, c_uint, c_ulonglong, c_void_p
+from functools import lru_cache
 
 from . import sysfs
 
 log = logging.getLogger("vpc.agent")
 _RETRY = 60                             # seconds before a driver that did not load is tried again
-_STEADY = 4                             # temperature, power and fan change slowly and cost milliseconds on big cards
-_PROCS = 64
+_STEADY = 4                             # temperature, power, fan and the programs: they cost milliseconds on big cards
+_PROCS = 512                            # programs on one card: NVML gives none of them when they do not all fit
 _GONE = 2**64 - 1                       # NVML_VALUE_NOT_AVAILABLE
 
 
@@ -82,9 +85,12 @@ class Nvml:
     def _procs(self, handle) -> list[dict]:
         """Every program on the card, one row a pid: a game may stand in both lists."""
         found: dict[int, int | None] = {}
-        for call in ("nvmlDeviceGetComputeRunningProcesses_v3", "nvmlDeviceGetGraphicsRunningProcesses_v3"):
+        for kind in ("Compute", "Graphics"):
+            call = f"nvmlDeviceGet{kind}RunningProcesses"
+            # `_v3` since driver 510; the `_v2` of older ones fills the same rows
+            ask = getattr(self._lib, f"{call}_v3", None) or getattr(self._lib, f"{call}_v2", None)
             count, rows = c_uint(_PROCS), (_Proc * _PROCS)()
-            if getattr(self._lib, call)(handle, byref(count), rows):
+            if not ask or ask(handle, byref(count), rows):
                 continue
             for row in rows[:count.value]:
                 used = None if row.used == _GONE else row.used
@@ -105,10 +111,10 @@ class Nvml:
                     slow = self._steady[i] = (self.clock(), {
                         "temp_c": self._one("nvmlDeviceGetTemperature", handle, 0),
                         "watts": None if mw is None else round(mw / 1000, 1),
-                        "fan_pct": self._one("nvmlDeviceGetFanSpeed", handle)})
+                        "fan_pct": self._one("nvmlDeviceGetFanSpeed", handle), "procs": self._procs(handle)})
                 busy = None if self._lib.nvmlDeviceGetUtilizationRates(handle, byref(util)) else util.gpu
                 rows.append({"name": self._name(handle), "util": busy, "mem_used": used, "mem_total": total,
-                             **slow[1], "procs": self._procs(handle)})
+                             **slow[1]})
             return rows
 
     def names(self) -> list[str]:
@@ -149,5 +155,18 @@ def amd() -> list[dict]:
     return rows
 
 
+@lru_cache(1)
+def _pci() -> list[str]:
+    """What neither libnvidia-ml nor sysfs names: an Intel unit, a virtual card. Kept, because `identity` is read every
+    20 s; a call that fails is not."""
+    out = subprocess.run(["lspci"], capture_output=True, text=True, errors="replace", timeout=10, check=True).stdout
+    return re.findall(r"(?:VGA compatible|3D|Display) controller: (.+?)(?: \(rev \w+\))?$", out, re.M)
+
+
 def names() -> list[str]:
-    return NVML.names() + [row["name"] for row in amd()]
+    if found := NVML.names() + [row["name"] for row in amd()]:
+        return found
+    try:
+        return _pci()
+    except (OSError, subprocess.SubprocessError):
+        return []

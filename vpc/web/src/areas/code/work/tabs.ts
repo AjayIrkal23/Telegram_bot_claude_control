@@ -50,14 +50,22 @@ export function endBeside(desk: Desk): void {
   desk.changed();
 }
 
+/** What is open of a file or of a folder, each with what stands behind that in its path. */
+const under = (desk: Desk, from: string) => desk.files.flatMap((file) => {
+  const rest = file.path.slice(from.length);
+  return !file.root && file.path.startsWith(from) && /^([/\\]|$)/.test(rest) ? [{ file, rest }] : [];
+});
+
+/** His unsaved text under a name that another open file would get: two tabs of one name, and one draft for both. The PC is not asked then. */
+export const inTheWay = (desk: Desk, from: string, to: string): OpenFile | undefined =>
+  under(desk, from).map(({ rest }) => desk.find(to + rest)).find((there) => there?.dirty);
+
 /** He gave a file or a folder another name: what is open of it goes along, with everything that is not saved. */
 export function renamed(desk: Desk, from: string, to: string): void {
-  for (const file of desk.files) {
-    const rest = file.path.slice(from.length);
-    if (file.root || !file.path.startsWith(from) || !/^([/\\]|$)/.test(rest)) continue;
-    desk.drafts.drop(file);
-    file.moveTo(to + rest);
-    desk.drafts.note(file);
+  for (const { file, rest } of under(desk, from)) {
+    const there = desk.find(to + rest);
+    if (there && !there.dirty) remove(desk, there);                 // the PC gives away no name that is taken, so that tab was of a file that is gone
+    desk.drafts.move(file, to + rest);
   }
   desk.write();
   desk.changed();

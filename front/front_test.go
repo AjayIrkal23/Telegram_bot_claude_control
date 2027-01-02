@@ -3,10 +3,12 @@ package main
 import (
 	"bytes"
 	"crypto/tls"
+	"errors"
 	"io"
 	"net"
 	"slices"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -162,6 +164,41 @@ func TestLastWordsOverTCP(t *testing.T) {
 	}
 	if got, err := io.ReadAll(v); string(got) != answer || err != nil {
 		t.Fatalf("%d of %d bytes, %v", len(got), len(answer), err)
+	}
+}
+
+// Whoever has to go because he does not read goes with a reset. After a normal end the kernel would go on holding what waits for him.
+func TestWhoNeverReadsIsReset(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	reader, err := net.Dial("tcp", ln.Addr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer reader.Close()
+	stuck, err := ln.Accept()
+	if err != nil {
+		t.Fatal(err)
+	}
+	count := func(more ...net.Conn) int {
+		writes.Lock()
+		defer writes.Unlock()
+		for _, c := range more {
+			writes.PushBack(c)
+		}
+		return writes.Len()
+	}
+	go patient{stuck}.Write(make([]byte, 64<<20))
+	eventually(t, func() bool { return count() == 1 })
+	other, _ := memPipe()
+	count(slices.Repeat([]net.Conn{other}, maxWrites-1)...)
+	defer func() { writes.Lock(); writes.Init(); writes.Unlock() }()
+	patient{other}.Write([]byte("one more than there may be"))
+	if n, err := io.Copy(io.Discard, reader); !errors.Is(err, syscall.ECONNRESET) {
+		t.Errorf("after %d bytes: %v", n, err)
 	}
 }
 

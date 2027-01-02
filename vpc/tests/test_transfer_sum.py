@@ -49,7 +49,8 @@ async def test_the_right_sum_saves_and_a_wrong_one_leaves_nothing(w):
         file.write(b"his old file")
     before = set(os.listdir(w.dir))
     answer = await upload(w, b, "old.bin", overwrite=True)
-    status, said = await put(w, f"{answer['url']}?sum={total(DATA[:-1] + b'x')}", DATA)
+    other = DATA[:-1] + bytes([DATA[-1] ^ 1])  # never equal by chance to the random DATA
+    status, said = await put(w, f"{answer['url']}?sum={total(other)}", DATA)
     assert status == 422 and said["ok"] is False and said["extra"]["reason"] == "sum"
     with open(f"{w.dir}/old.bin", "rb") as file:
         assert file.read() == b"his old file"  # it was not replaced by the damaged one

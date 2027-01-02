@@ -8,7 +8,7 @@ import { fakeNet, paired, tamper } from '../testing/fakeNet.ts';
 import type { AreaDef } from '../types/area.ts';
 import { FakeBrowser } from './fakePush.ts';
 import { Whole } from './Started.tsx';
-import { followLaunches, openAddress, renewWorkers, startWorker, workerFor } from './worker.ts';
+import { dropWorker, followLaunches, openAddress, renewWorkers, startWorker, workerFor } from './worker.ts';
 
 const HOME = 'https://pc.docketrun.in';
 const areas = ['overview', 'terminal', 'files'].map((id) => ({ id, tab: id, title: id, icon: () => null, order: 1, Page: () => <p>{id}</p> }) as unknown as AreaDef);
@@ -23,6 +23,16 @@ test('one registration for the page, one more for each other PC, and never the o
   expect((await workerFor('girni')).scope).toBe(`${HOME}/push/girni/`);
   expect((await workerFor('mercy')).scope).toBe(`${HOME}/`);
   expect([...browser.subs.keys()]).toEqual(['/', '/push/girni/']);
+});
+
+test('a PC that is taken off leaves no worker, and the one around it stays', async () => {
+  renderApp([], { areas });
+  await startWorker();
+  await workerFor('girni');
+  await dropWorker('studio');                              // it never had one
+  expect([...browser.subs.keys()]).toEqual(['/', '/push/girni/']);
+  await dropWorker('girni');
+  expect([...browser.subs.keys()]).toEqual(['/']);
 });
 
 test('a tap on a notification goes to its page without loading anything', async () => {
@@ -44,6 +54,16 @@ test('a tap on a notification goes to its page without loading anything', async 
   });
   expect(currentPath()).toEqual(['mercy', 'overview']);
   expect([...links.mercy.ran, ...links.girni.ran].filter(({ id }) => id !== 'vpc.audit')).toEqual([]);
+});
+
+test('the page says that it has heard the tap: the worker loads a page anew that does not answer', async () => {
+  renderApp(['mercy', 'files'], { areas });
+  await startWorker();
+  const port = { postMessage: vi.fn() };
+  await act(async () => browser.say({ t: 'open', to: `${HOME}/?pc=girni&view=terminal` }, [port]));
+  expect(port.postMessage).toHaveBeenCalledTimes(1);
+  await act(async () => browser.say({ t: 'other' }, [port]));
+  expect(port.postMessage).toHaveBeenCalledTimes(1);
 });
 
 test('"Lock everything" on a notification asks and locks nothing by itself', async () => {
@@ -68,6 +88,12 @@ test('a shortcut of the installed app goes to its page in the window that is ope
   expect(currentPath()).toEqual([]);
 });
 
+test('every opening fills the offline page anew: the PC may have been updated while the app was closed', async () => {
+  renderApp([], { areas });
+  await startWorker();
+  expect(browser.messages).toEqual([{ t: 'renew' }]);
+});
+
 test('another version of the page renews every worker and the names on the offline page', async () => {
   renderApp([], { areas });
   await workerFor('mercy');
@@ -89,10 +115,10 @@ test.each([['higher', 2, 'app'], ['lower', 0, 'pc']])('a PC with a %s number of 
 
 const card = (name: string) => within(screen.getByText(name, { selector: 'b' }).closest('[data-pc]') as HTMLElement);
 
-test('its column on Home offers the update when there is one, else its own page and who updates both', async () => {
+test('its column on Home offers the update when there is one, else its own page and where the installer is', async () => {
   const { links } = renderApp([], { areas });
   await act(async () => links.girni.set({ state: 'offline', outdated: 'app' }));
-  expect(card('girni').getByText(/^girni and this page do not fit: one of the two is not updated\. A Claude session on mercy updates both: \.\/vpc\/install\.sh, then \.\/vpc\/install\.sh girni\.$/)).toBeTruthy();
+  expect(card('girni').getByText('girni and this page do not fit: one of the two is not updated. Update it: Your PCs › girni › Download the installer.')).toBeTruthy();
   expect(card('girni').getByRole('button', { name: 'Open girni\'s page' })).toBeTruthy();
   await act(async () => newBuild.set({ build: '2099-01-01.1', what: [] }));
   expect(card('girni').getByText('This page is too old for girni.')).toBeTruthy();

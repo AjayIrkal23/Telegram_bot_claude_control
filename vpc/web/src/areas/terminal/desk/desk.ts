@@ -1,6 +1,7 @@
+import { keep } from '../../../core/index.ts';
 import type { Place, TermRow } from '../types/term.ts';
 
-/** How his terminals stand on this computer, kept in the browser for each PC. The terminals themselves are the PC's: a tab for each that is there. */
+/** How his terminals stand on this computer, kept in `keep` for each PC. The terminals themselves are the PC's: a tab for each that is there. */
 export type Desk = {
   active: string | null;
   /** Sessions of Claude that he opened as a terminal: they are in no list of terminals. */
@@ -17,7 +18,7 @@ const isPlace = (one: any): one is Place => typeof one?.pc === 'string' && typeo
 
 export function readDesk(pc: string): Desk {
   try {
-    const { active, extra, split, list } = JSON.parse(localStorage.getItem(place(pc)) ?? '{}');
+    const { active, extra, split, list } = JSON.parse(keep.getItem(place(pc)) ?? '{}');
     const part = Number(split?.part);
     return {
       active: typeof active === 'string' ? active : null,
@@ -28,7 +29,7 @@ export function readDesk(pc: string): Desk {
   } catch { return USUAL; }
 }
 export function keepDesk(pc: string, desk: Desk): void {
-  try { localStorage.setItem(place(pc), JSON.stringify(desk)); } catch { /* it holds until he leaves */ }
+  try { keep.setItem(place(pc), JSON.stringify(desk)); } catch { /* it holds until he leaves */ }
 }
 
 /** The tab that stands `step` further, round and round. */

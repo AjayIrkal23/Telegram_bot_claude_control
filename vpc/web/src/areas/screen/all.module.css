@@ -1,11 +1,29 @@
 .all {
   position: absolute;
   inset: 0;
-  display: grid;
-  align-content: safe center;
-  padding: var(--space-8);
   border: 3px solid var(--line);
+}
+
+.room {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);        /* else long names or a wide picture stretch the desk past the screen */
+  align-content: safe center;
+  height: 100%;
+  padding: var(--space-8);
   overflow: auto;
+}
+
+/* What is said over all of them stays in sight when they are scrolled. While they are on their way a tap still opens one. */
+.said {
+  display: contents;
+}
+
+.said[data-waits] {
+  pointer-events: none;
+}
+
+.said[data-waits] button {
+  pointer-events: auto;
 }
 
 .small {
@@ -36,7 +54,7 @@
   position: absolute;
   max-width: 100%;
   overflow: hidden;
-  padding: 0 var(--space-6);
+  padding: var(--space-2) var(--space-6);
   background: var(--card-solid);
   font-size: var(--size-note);
   text-overflow: ellipsis;

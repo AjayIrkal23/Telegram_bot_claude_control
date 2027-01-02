@@ -1,10 +1,10 @@
 """Who wants to hear what, and where (contracts 19.2, 19.3). It stands in the entry of the device in devices.json, so it
 goes with the entry, whatever removes that."""
 import hashlib
-import json
 import re
+from contextlib import suppress
 
-from vpc.common.protect import PCS
+from vpc.common import pcs
 from vpc.common.protocol import VpcError
 
 from ..auth.keys import public_key, raw
@@ -15,18 +15,16 @@ _TIME = r"(?:[01]\d|2[0-3]):[0-5]\d"
 _QUIET = re.compile(rf"({_TIME})-(?!\1)({_TIME})", re.A)
 
 
-def _pcs() -> int:
-    try:
-        return len(json.loads(PCS.read_text()))
-    except (OSError, ValueError, TypeError):
-        return 0
-
-
 class Subs:
     def __init__(self, core):
         self.core, self.store, self.config = core, core.store, core.config
-        self.offered = {kind: first for kind, first in KINDS.items() if not (
-            (kind == "forward" and self.config.shared) or (kind == "away" and _pcs() < 2))}
+
+    @property
+    def offered(self) -> dict:
+        """The kinds of this PC. "away" only while there is another PC: one may join or leave while we run."""
+        alone = not (pcs.peers() or pcs.others())
+        return {kind: first for kind, first in KINDS.items() if not (
+            (kind == "forward" and self.config.shared) or (kind == "away" and alone))}
 
     # what stands in devices.json, which a hand may have written
 
@@ -94,9 +92,10 @@ class Subs:
 
     # who hears
 
-    def who(self, kind: str) -> list[str]:
+    def who(self, kind: str, lost: bool = False) -> list[str]:
+        """lost: also those who want it and have no subscription just now."""
         found = {device: self.of(device) for device in self.core.devices.all}
-        return [device for device, mine in found.items() if mine and mine["sub"] and kind in mine["kinds"]]
+        return [device for device, mine in found.items() if mine and (lost or mine["sub"]) and kind in mine["kinds"]]
 
     def wanted(self) -> list[str]:
         return [kind for kind in self.offered if self.who(kind)]
@@ -108,8 +107,9 @@ class Subs:
 
     def drop(self, endpoint: str) -> None:
         """The push service does not know it any more. The page brings a new one when it is next opened."""
-        with self.store.edit("devices", closing=True) as new:
-            _drop(new, endpoint)
+        with suppress(VpcError):                        # a full disk: it holds in memory, and the others still hear
+            with self.store.edit("devices", closing=True) as new:
+                _drop(new, endpoint)
 
     def lapse(self) -> None:
         """Lock everything: nobody hears anything, what he has chosen stays."""

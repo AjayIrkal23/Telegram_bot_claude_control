@@ -2,13 +2,15 @@
 a unix socket; pm2 only answers."""
 import asyncio
 import json
+import socket
 import struct
+import threading
 from datetime import datetime, timezone
 
 import pytest
 from aiohttp import web
 
-from vpc.agent.system import containers, pm2, sysfs
+from vpc.agent.system import containers, pm2, sysfs, unixhttp
 from vpc.common.protocol import VpcError
 from vpc.tests.data.system.fakes import FakeCtx, tree
 
@@ -69,6 +71,7 @@ class Docker:
 @pytest.fixture
 def box(tmp_path, monkeypatch):
     monkeypatch.setattr(containers, "SOCKET", str(tmp_path / "d.sock"))
+    monkeypatch.setattr(containers, "DOCKER_PID", str(tmp_path))                # it runs
     monkeypatch.setattr(sysfs, "SYS", str(tree(tmp_path / "sys", {
         f"fs/cgroup/system.slice/docker-{WEB}.scope/cpu.stat": "usage_usec 1000000\nuser_usec 1\n",
         f"fs/cgroup/system.slice/docker-{WEB}.scope/memory.current": "62914560\n",
@@ -107,6 +110,24 @@ def test_docker_that_does_not_answer_is_said(box):
     with pytest.raises(VpcError) as error:
         asyncio.run(containers.read(FakeCtx(), {}))
     assert error.value.code == "failed"
+
+
+@pytest.mark.parametrize("answer", [b"no web server\r\n\r\n", b"HTTP/1.1 200 OK\r\nContent-Length: 90\r\n\r\n[1,"])
+def test_an_answer_that_is_broken_is_an_error_like_any_other(tmp_path, answer):
+    server = socket.socket(socket.AF_UNIX)
+    server.bind(str(tmp_path / "s"))
+    server.listen(1)
+
+    def reply():
+        line, _ = server.accept()
+        with line:
+            line.recv(4096)
+            line.sendall(answer)
+    other = threading.Thread(target=reply, daemon=True)
+    other.start()
+    with server, pytest.raises(OSError):
+        unixhttp.get_json(str(tmp_path / "s"), "/x", 5)
+    other.join(5)
 
 
 LOG = [frame(1, "2026-12-23T03:00:00.123456789Z hello\n2026-12-23T03:00:01Z \x1b[31mred\x1b[0m\n"),
@@ -208,6 +229,12 @@ def test_pm2_op_acts_on_the_program_that_still_has_that_name(monkeypatch):
         with pytest.raises(VpcError) as error:
             asyncio.run(pm2.op(ctx, wrong | {"op": "stop"}))
         assert error.value.code == "not_found" and ctx.ran == [["pm2", "jlist"]]
+
+
+def test_pm2_start_leaves_alone_what_runs_already(monkeypatch):
+    ctx = pm2_ctx(monkeypatch)                                  # `pm2 start 0` would restart it
+    assert asyncio.run(pm2.op(ctx, {"id": 0, "name": "ppl-backend", "op": "start"})) is None
+    assert ctx.ran == [["pm2", "jlist"]]
 
 
 def test_the_daemon_is_the_one_in_the_pid_file_and_it_is_pm2(tmp_path, monkeypatch):

@@ -24,7 +24,8 @@ class Machine:
         self.bus = {"DisabledUntilTomorrow": False, "ActiveProfile": "balanced", "AutomaticLogin": True,
                     "Profiles": profiles,
                     "PrettyHostname": "", "Hostname": pc, "ReportCrashes": True, "AutomaticallyReportCrashes": False,
-                    "ConnectivityCheckAvailable": True, "ConnectivityCheckEnabled": True, "Language": "en_US.UTF-8"}
+                    "ConnectivityCheckAvailable": True, "ConnectivityCheckEnabled": True, "Language": "en_US.UTF-8",
+                    "HostSecurityId": "HSI:1! (v2.1.6)"}
         self.extensions = {"ding@rastersoft.com": True, "ubuntu-dock@ubuntu.com": True,
                            "tiling-assistant@ubuntu.com": False}
         self.units = {"suspend.target": "masked", "ssh.service": "enabled", "rygel.service": "disabled"}
@@ -84,8 +85,6 @@ class Machine:
                 return 0, "C.utf8\nen_US.utf8\nen_IN.utf8\nde_DE.utf8\n", ""
             case ["gnome-shell", "--version"]:
                 return 0, "GNOME Shell 50.1\n", ""
-            case ["fwupdmgr", "security"]:
-                return 0, "Host Security ID: \x1b[1mHSI:1!\x1b[0m (v2.1.6)\n", ""
             case ["ubuntu-insights", "consent"]:
                 return 0, f"linux: {str(self.insights).lower()}\n", ""
             case ["ubuntu-insights", "consent", "-s", value]:

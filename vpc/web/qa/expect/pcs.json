@@ -1,0 +1,91 @@
+{
+  "src/core/kit/Button.tsx#HoldButton/button.onPointerLeave[0]": [
+    null,
+    { "pc": "mercy", "id": "vpc.pc.invite", "args": { "bot": true, "login": false } },
+    { "pc": "mercy", "id": "vpc.pc.forget", "args": { "host": "pc-girni.docketrun.in" } },
+    { "pc": "mercy", "id": "vpc.pc.alone", "args": { "host": "pc-girni.docketrun.in", "yes": true } },
+    { "pc": "mercy", "id": "vpc.pc.alone", "args": { "host": "pc-girni.docketrun.in", "yes": false } },
+    { "pc": "mercy", "id": "vpc.bot.set", "args": {} }
+  ],
+  "src/core/pages/Home.tsx#Home/Button.onClick[0]": [{ "pc": "mercy", "id": "vpc.audit", "args": { "limit": 100 } }],
+  "src/core/pages/Home.tsx#Home/Button.onClick[1]": [
+    null,
+    { "pc": "mercy", "id": "vpc.lock_all", "args": {} },
+    { "pc": "girni", "id": "vpc.lock_all", "args": {} }
+  ],
+  "src/core/pages/HomeLists.tsx#Lately/button.onClick[0]": [
+    { "pc": "mercy", "id": "vpc.audit", "args": { "limit": 100 } },
+    { "pc": "girni", "id": "vpc.audit", "args": { "limit": 100 } }
+  ],
+  "src/core/pages/HomeLists.tsx#Running/button.onClick[0]": [{ "pc": "mercy", "id": "vpc.audit", "args": { "limit": 100 } }],
+  "src/core/pages/HomeLists.tsx#Terminals/button.onClick[0]": [
+    { "pc": "mercy", "id": "term.attach", "args": { "id": "t2", "cols": 61, "rows": 37 } },
+    { "pc": "mercy", "id": "term.root.attach", "args": { "id": "t1", "cols": 61, "rows": 37 } },
+    { "pc": "mercy", "id": "term.attach", "args": { "id": "t2", "cols": 203, "rows": 39 } },
+    { "pc": "mercy", "id": "term.attach", "args": { "id": "t2", "cols": 201, "rows": 39 } },
+    { "pc": "mercy", "id": "term.root.attach", "args": { "id": "t1", "cols": 203, "rows": 39 } },
+    { "pc": "mercy", "id": "term.root.attach", "args": { "id": "t1", "cols": 201, "rows": 39 } }
+  ],
+  "src/core/pages/PcColumn.tsx#PcColumn/button.onClick[1]": [
+    null,
+    { "pc": "mercy", "id": "settings.list", "args": { "panel": "power" } },
+    { "pc": "girni", "id": "settings.list", "args": { "panel": "power" } },
+    { "pc": "a-machine-with-20ch", "id": "settings.list", "args": { "panel": "power" } },
+    { "pc": "attic", "id": "settings.list", "args": { "panel": "power" } },
+    { "pc": "shed", "id": "settings.list", "args": { "panel": "power" } },
+    { "pc": "studio", "id": "settings.list", "args": { "panel": "power" } },
+    { "pc": "garage", "id": "settings.list", "args": { "panel": "power" } },
+    { "pc": "cellar", "id": "settings.list", "args": { "panel": "power" } }
+  ],
+  "src/core/pages/Away.tsx#Away/Button.onClick[0]": [{ "pc": "mercy", "id": "power.wake", "args": { "name": "girni" } }],
+  "src/core/pages/Away.tsx#Outdated/Button.onClick[0]": [null, { "pc": "mercy", "id": "vpc.audit", "args": { "limit": 8 } }],
+  "src/core/pages/PcColumn.tsx#More/Row.onClick[0]": [
+    { "pc": "mercy", "id": "claude.account", "args": {} },
+    { "pc": "mercy", "id": "claude.projects", "args": {} },
+    { "pc": "girni", "id": "claude.account", "args": {} },
+    { "pc": "girni", "id": "claude.projects", "args": {} }
+  ],
+  "src/core/pages/PcColumn.tsx#More/Row.onClick[1]": [
+    { "pc": "mercy", "id": "auth.lock", "args": {} },
+    { "pc": "girni", "id": "auth.lock", "args": {} },
+    { "pc": "a-machine-with-20ch", "id": "auth.lock", "args": {} },
+    { "pc": "attic", "id": "auth.lock", "args": {} },
+    { "pc": "shed", "id": "auth.lock", "args": {} },
+    { "pc": "studio", "id": "auth.lock", "args": {} },
+    { "pc": "garage", "id": "auth.lock", "args": {} },
+    { "pc": "cellar", "id": "auth.lock", "args": {} }
+  ],
+  "src/core/pages/PcColumn.tsx#Ways/Button.onClick[1]": [
+    null,
+    { "pc": "mercy", "id": "term.folders", "args": {} },
+    { "pc": "mercy", "id": "files.places", "args": {} },
+    { "pc": "girni", "id": "term.folders", "args": {} },
+    { "pc": "girni", "id": "files.places", "args": {} },
+    { "pc": "a-machine-with-20ch", "id": "term.folders", "args": {} },
+    { "pc": "a-machine-with-20ch", "id": "files.places", "args": {} },
+    { "pc": "attic", "id": "term.folders", "args": {} },
+    { "pc": "attic", "id": "files.places", "args": {} },
+    { "pc": "shed", "id": "term.folders", "args": {} },
+    { "pc": "shed", "id": "files.places", "args": {} },
+    { "pc": "studio", "id": "term.folders", "args": {} },
+    { "pc": "studio", "id": "files.places", "args": {} },
+    { "pc": "garage", "id": "term.folders", "args": {} },
+    { "pc": "garage", "id": "files.places", "args": {} },
+    { "pc": "cellar", "id": "term.folders", "args": {} },
+    { "pc": "cellar", "id": "files.places", "args": {} }
+  ],
+  "src/core/kit/Sheet.tsx#Open/dialog.onClick[0]": [null, { "pc": "mercy", "id": "auth.signout", "args": {} }],
+  "src/core/pages/pcs/AddPc.tsx#Invitation/Button.onClick[2]": [{ "pc": "mercy", "id": "vpc.pc.uninvite", "args": {} }],
+  "src/core/pages/PcColumn.tsx#More/Row.onClick[2]": [
+    { "pc": "mercy", "id": "power.impact", "args": {} },
+    { "pc": "girni", "id": "power.impact", "args": {} }
+  ],
+  "src/core/pages/PcColumn.tsx#More/Row.onClick[3]": [
+    { "pc": "mercy", "id": "power.impact", "args": {} },
+    { "pc": "girni", "id": "power.impact", "args": {} }
+  ],
+  "src/core/pages/pcs/Installer.tsx#Installer/Button.onClick[0]": [
+    { "pc": "mercy", "id": "files.download", "args": { "items": ["/var/lib/vpc/installer/vpc_2026.12.24_amd64.deb"] } }
+  ],
+  "src/core/pages/pcs/NewToken.tsx#NewToken/form.onSubmit[0]": [null, { "pc": "mercy", "id": "vpc.bot.check", "args": {} }]
+}

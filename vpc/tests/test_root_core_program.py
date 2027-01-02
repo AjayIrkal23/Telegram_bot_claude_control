@@ -91,7 +91,7 @@ def test_a_real_vpc_root_counts_on_after_it_was_killed(lab):
 
 
 def test_without_its_settings_it_does_not_start(tmp_path):
-    for text in (None, "{", "{}", '{"pc": "mercy"}'):
+    for text in (None, "{", "{}", '{"pc": "mercy"}', "[]", '"mercy"'):
         if text is not None:
             (tmp_path / "root.json").write_text(text)
         done = subprocess.run(

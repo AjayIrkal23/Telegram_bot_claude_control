@@ -2,6 +2,7 @@
 the compose project are taken out of its answers: never `inspect`, which holds passwords. CPU and memory come from the
 container's cgroup, because Docker's own figures take two seconds."""
 import asyncio
+import os
 import re
 from datetime import datetime, timezone
 
@@ -13,6 +14,7 @@ from . import batch, journal, sysfs, unixhttp
 from .sampler import Sampler
 
 SOCKET = "/var/run/docker.sock"
+DOCKER_PID = "/var/run/docker.pid"          # asked first: a look at the socket would start a stopped Docker
 _LONGEST = 2000
 _ID = re.compile(r"[0-9a-f]{12,64}")
 _STAMP = re.compile(r"(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)(\.\d+)?Z ?")
@@ -54,9 +56,18 @@ def _memory(ident: str) -> int | None:
     return None if used is None else max(used - (int(idle[1]) if idle else 0), 0)
 
 
-def _listed() -> list[dict]:
+def running() -> bool:
+    return os.path.exists(DOCKER_PID)
+
+
+def _listed(pc: str) -> list[dict]:
+    if not running():                       # stopped since the page was opened
+        raise VpcError("not_supported", f"Docker does not run on {pc}.")
     try:
         return unixhttp.get_json(SOCKET, "/containers/json?all=1")
+    except PermissionError as error:
+        raise VpcError("not_supported",
+                       f"The app may not talk to Docker on {pc}: its user is not in the group docker.") from error
     except (OSError, ValueError) as error:
         raise VpcError("failed", "Docker does not answer.") from error
 
@@ -82,7 +93,7 @@ def _ports(ports: list[dict]) -> list[str]:
 
 
 def _rows(pc: str) -> list[dict]:
-    listed, cpu = _listed(), SAMPLER.read()
+    listed, cpu = _listed(pc), SAMPLER.read()
     rows = []
     for one in listed:
         ident = one["Id"]
@@ -158,7 +169,7 @@ async def logs(ctx, args: dict, emit) -> None:
     ident, follow = args.get("id"), args.get("follow", False)
     if not isinstance(ident, str) or not _ID.fullmatch(ident) or not isinstance(follow, bool):
         raise VpcError("bad_args", "The id of a container, and follow true or false.")
-    found = [c["Id"] for c in await asyncio.to_thread(_listed) if c["Id"].startswith(ident)]
+    found = [c["Id"] for c in await asyncio.to_thread(_listed, ctx.pc) if c["Id"].startswith(ident)]
     if len(found) != 1:
         raise VpcError("not_found", "That container is not there any more.")
     params = {"stdout": "1", "stderr": "1", "timestamps": "1", "tail": "200", "follow": "1" if follow else "0"}

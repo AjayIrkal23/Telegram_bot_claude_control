@@ -1,0 +1,7 @@
+{
+  "src/areas/network/values.tsx#AddressesValue": "Returns plain words or null, so the check build records no element of it. The scene settings-values draws it on the settings list; src/areas/network/values.test.tsx reads the words.",
+  "src/areas/network/values.tsx#VpnValue": "Returns plain words or null, so the check build records no element of it. The scene settings-values draws it on the settings list; src/areas/network/values.test.tsx reads the words.",
+  "src/areas/network/values.tsx#SpeedValue": "Returns plain words or null, so the check build records no element of it. The scene settings-values draws it on the settings list; src/areas/network/values.test.tsx reads the words.",
+  "src/areas/network/SpeedPage.tsx#Other": "Draws nothing (returns null): it only listens to the speed test of the other PC. The scene speed-other draws the page with it.",
+  "src/areas/network/SpeedPage.tsx#SpeedPage/Other.onBusy[0]": "Not a control: an effect calls it when the other PC starts or ends a test, no finger does. The scene speed-other runs it."
+}

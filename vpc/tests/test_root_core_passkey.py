@@ -2,17 +2,17 @@
 
 import pytest
 
-from vpc.common.protocol import VpcError
+from vpc.common.protocol import VpcError, unb64u
 from vpc.tests.fixtures.rootdevices import PIN  # noqa: F401
 from vpc.tests.fixtures.rootlab import browser, lab, refused, scenario, telegram  # noqa: F401
 
 
 async def make(phone, name: str = "", **more) -> dict:
-    """navigator.credentials.create() and passkey_register."""
+    """navigator.credentials.create() and the signed act passkey_register, with the PIN in its seal."""
     asked = await phone.lab.op("passkey_options", sid=phone.sid)
     given = {"challenge": asked["challenge"], "origin": phone.origin, "rp": asked["rp_id"], **more}
     made = phone.lab.browser("passkey_create", name=name or phone.name, **given)
-    assert await phone.lab.op("passkey_register", sid=phone.sid, **made) is True
+    assert await phone.act("passkey_register", made, seal=phone.seal(pin=PIN)) == {"result": True}
     return made
 
 
@@ -31,7 +31,7 @@ async def test_a_computer_unlocks_with_its_passkey_and_once_a_day_the_pin(lab, r
         await make(pc, rsa=rsa)
         assert (await pc.auth())["methods"] == ["passkey"]
         await pc.act("auth.lock")
-        assert set(await show(pc)) == {"unlocked_until"}  # the PIN of today was typed at the pairing
+        assert set(await show(pc)) == {"unlocked_until", "epoch"}  # the PIN of today was typed at the pairing
         until = (await it.op("check", sid=pc.sid))["unlocked_until"]
         assert abs(until - it.core.clock.wall() - 900) < 3  # a computer: fifteen minutes without use
         it.pass_time(86400)
@@ -61,6 +61,18 @@ async def test_a_phone_in_the_browser_stays_open_four_hours(lab):
 
 
 @scenario
+async def test_a_passkey_is_added_by_a_signed_act_only(lab):
+    """The agent runs as him: an operation of its own would let any of his programs add a passkey to an unlocked browser."""
+    async with lab() as it:
+        pc = await it.ready("pc", tg=False, platform="browser")
+        asked = await it.op("passkey_options", sid=pc.sid)
+        given = {"challenge": asked["challenge"], "origin": pc.origin, "rp": asked["rp_id"]}
+        made = it.browser("passkey_create", name="pc", **given)
+        await refused(it.op("passkey_register", sid=pc.sid, **made), "unknown_action")
+        assert it.core.store.devices["passkeys"] == {}
+
+
+@scenario
 async def test_the_pin_alone_never_opens_a_browser_that_has_a_passkey(lab):
     async with lab() as it:
         pc = await it.ready("pc", tg=False, platform="browser")
@@ -79,6 +91,19 @@ async def test_the_pin_alone_never_opens_a_browser_that_has_a_passkey(lab):
         await show(pc)
         await pc.unlock()
         await refused(pc.act("vpc.pair.code", seal=pc.seal(pin=PIN)), "refused")
+
+
+@scenario
+async def test_a_mistyped_daily_pin_does_not_cost_the_passkey_that_was_just_shown(lab):
+    async with lab() as it:
+        pc = await it.ready("pc", tg=False, platform="browser")
+        await make(pc)
+        await pc.act("auth.lock")
+        it.pass_time(86400)
+        await pc.auth()
+        assert (await show(pc))["need"] == "pin"
+        assert (await refused(pc.unlock(pin="999111"), "wrong_pin")).extra == {"tries_left": 4}
+        assert (await pc.unlock())["unlocked_until"]  # the app is still asking for the PIN, so it must take it
 
 
 @pytest.mark.parametrize(
@@ -168,6 +193,9 @@ async def test_the_page_decides_the_host_and_lists_only_its_own_keys(lab):
         assert (first["rp_id"], second["rp_id"]) == ("pc.docketrun.in", "pc-girni.docketrun.in")
         assert first["exclude"] == first["allow"] == [made["cred_id"]] and second["allow"] == []
         assert first["user_id"] == second["user_id"] and first["user_name"] == "girni"
+        assert len(unb64u(first["user_id"])) == 32  # his, and the same for good: a browser keeps one passkey for each
+        await it.again()
+        assert it.core.store.devices["user_id"] == first["user_id"]
 
 
 @scenario
@@ -195,13 +223,14 @@ async def test_who_may_not_have_a_passkey(lab):
         await refused(make(pc), "locked")
 
 
+@pytest.mark.parametrize("rsa", [False, True])
 @scenario
-async def test_a_signature_of_another_key_or_over_other_bytes_is_refused(lab):
+async def test_a_signature_of_another_key_or_over_other_bytes_is_refused(lab, rsa):
     async with lab() as it:
         pc = await it.ready("pc", tg=False, platform="browser")
-        await make(pc)
+        await make(pc, rsa=rsa)
         await pc.act("auth.lock")
-        it.browser("passkey_create", name="stranger", challenge="A", origin=pc.origin, rp="pc.docketrun.in")
+        it.browser("passkey_create", name="stranger", challenge="A", origin=pc.origin, rp="pc.docketrun.in", rsa=rsa)
         for what in ("stranger", "client_data", "auth_data", "signature", "id"):
             asked = await it.op("passkey_options", sid=pc.sid)
             given = {"challenge": asked["challenge"], "origin": pc.origin, "rp": asked["rp_id"]}

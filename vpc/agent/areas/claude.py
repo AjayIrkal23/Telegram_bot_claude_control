@@ -21,7 +21,7 @@ async def _installed() -> bool:
     try:
         line = sessions.in_login_shell(["sh", "-c", "command -v claude"])
         return (await run(line, timeout=20, env={"PATH": "/usr/bin:/bin"}))[0] == 0
-    except VpcError:
+    except (VpcError, OSError):                                    # no answer is no "yes", and the next look asks again
         return False
 
 

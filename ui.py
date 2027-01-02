@@ -6,12 +6,28 @@ import os
 
 from telegram import Update
 
-from pcs import PCS, Pc
-from views import tag
+from pcs import PCS, Entry
+from views import tag  # noqa: F401 - the pages take it from here
 
 log = logging.getLogger("claude-rc-bot")
-ALLOWED = {int(x) for x in os.environ.get("ALLOWED_USER_IDS", "").replace(" ", "").split(",") if x}
-DENY_TEXT = os.environ.get("DENY_TEXT", "Not allowed.")
+ALLOWED: set[int] = set()
+DENY_TEXT = "Not allowed."
+
+
+def read() -> None:
+    """The settings of the chat from the environment: at the start, and again after a reload."""
+    global DENY_TEXT
+    ALLOWED.clear()
+    ALLOWED.update(int(x) for x in os.environ.get("ALLOWED_USER_IDS", "").replace(" ", "").split(",") if x)
+    DENY_TEXT = os.environ.get("DENY_TEXT", "Not allowed.")
+
+
+read()
+
+
+def owner() -> int:
+    """The first of ALLOWED_USER_IDS, in whose chat the list of PCs is kept. Asked each time, because a reload may change it."""
+    return min(ALLOWED, default=0)
 
 
 async def allowed(update: Update) -> bool:
@@ -27,10 +43,10 @@ async def allowed(update: Update) -> bool:
     return False
 
 
-def pc_named(name: str | None) -> Pc | None:
-    return next((pc for pc in PCS if pc.name == name), None)
+def pc_named(name: str | None) -> Entry | None:
+    return PCS.named(name) if name else None
 
 
-def pc_tagged(mark: str) -> Pc | None:
-    """The PC that the data of a button names; None when it names none (a button from an older version of the bot)."""
-    return next((pc for pc in PCS if tag(pc.name) == mark), None)
+def pc_tagged(mark: str) -> Entry | None:
+    """The PC that the data of a button names; None when it names none (a PC that was taken off the list)."""
+    return PCS.tagged(mark)

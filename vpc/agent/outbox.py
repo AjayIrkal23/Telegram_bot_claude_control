@@ -3,7 +3,7 @@ cannot grow. A slow browser gets the newest figures instead of all of them; one 
 import asyncio
 import json
 
-from aiohttp import WebSocketError, WSCloseCode, web
+from aiohttp import WebSocketError, WSCloseCode, WSMsgType, web
 
 from ..common.protocol import CLOSE_TOO_BIG
 
@@ -53,6 +53,8 @@ class Socket(web.WebSocketResponse):
         super().__init__(heartbeat=PING, compress=False, max_msg_size=AFTER, timeout=3)
         self._meter: _Meter | None = None
         self.on_input = None            # called with each message; the sockets of terminal and screen use it
+        self.silent = True              # it has not said anything yet
+        self.proven, self.on_proven = False, None
 
     async def prepare(self, request):
         writer = await super().prepare(request)
@@ -62,11 +64,16 @@ class Socket(web.WebSocketResponse):
         return writer
 
     def trusted(self) -> None:
-        self._meter.limit = None
+        """It has proven who it is: it may say more, and holds no place of the strangers any more."""
+        self._meter.limit, self.proven = None, True
+        if self.on_proven:
+            self.on_proven()
 
     async def receive(self, timeout=None):
         message = await super().receive(timeout)
         self._meter.count = 0
+        if message.type in (WSMsgType.TEXT, WSMsgType.BINARY):
+            self.silent = False
         if self.on_input:
             self.on_input(message)
         return message

@@ -70,12 +70,16 @@ func (w *route) newPC(name string) (*pc, *agentStandIn, *program) {
 
 // visit comes to the front as Traefik passes a browser on, with a line that names his address.
 func (w *route) visit(name string, protos ...string) *tls.Conn {
+	return w.visitFrom("203.0.113.9", name, protos...)
+}
+
+func (w *route) visitFrom(address, name string, protos ...string) *tls.Conn {
 	conn, err := net.Dial("tcp", w.addr)
 	if err != nil {
 		w.t.Fatal(err)
 	}
 	conn.SetDeadline(time.Now().Add(20 * time.Second))
-	io.WriteString(conn, "PROXY TCP4 203.0.113.9 172.18.0.7 51234 8443\r\n")
+	io.WriteString(conn, "PROXY TCP4 "+address+" 172.18.0.7 51234 8443\r\n")
 	return tls.Client(conn, &tls.Config{ServerName: name, RootCAs: w.roots, NextProtos: protos})
 }
 
@@ -88,8 +92,10 @@ func (w *route) client(name string) *http.Client {
 	return &http.Client{Transport: t}
 }
 
-func (w *route) socket(name string) *tls.Conn {
-	v := w.visit(name, "http/1.1")
+func (w *route) socket(name string) *tls.Conn { return w.socketFrom("203.0.113.9", name) }
+
+func (w *route) socketFrom(address, name string) *tls.Conn {
+	v := w.visitFrom(address, name, "http/1.1")
 	io.WriteString(v, upgrade("/ws/rpc", ours))
 	if res, err := http.ReadResponse(bufio.NewReader(v), nil); err != nil || res.StatusCode != 101 {
 		w.t.Fatal(res, err)

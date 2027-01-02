@@ -1,0 +1,1 @@
+{"ubuntu": "26.04", "cloud": "resolute", "desktop": true, "session": "wayland", "monitors": 3, "memory": 4096, "cpus": 4, "disk": "25G"}

@@ -28,6 +28,12 @@ async def shortcut_rows(ctx, env: dict) -> list[Row]:
     return rows
 
 
+def _label(name: str, words: str) -> str:
+    """At most 80 characters: a long name loses its end, never the words that say which setting this is."""
+    room = 80 - len(words) - 2
+    return f"{name if len(name) <= room else name[:room - 1].rstrip() + '…'}: {words}"
+
+
 def _app_path(child: str) -> str:
     return f"/org/gnome/desktop/notifications/application/{child}/"
 
@@ -43,7 +49,7 @@ async def app_rows(ctx, env: dict) -> list[Row]:
     for child, found in zip(ids, own):
         desktop = str(found.get("value") or "")
         name = names.get(desktop.lower()) or desktop.removesuffix(".desktop") or child
-        rows += [Row(f"app.{child}.{short}", "notifications", f"{name}: {words}"[:80], "toggle",
+        rows += [Row(f"app.{child}.{short}", "notifications", _label(name, words), "toggle",
                      ((APPLICATION, setting, _app_path(child)),), words=f"notifications {name}")
                  for short, setting, words in PARTS]
     return rows
@@ -56,10 +62,10 @@ async def color_rows(ctx, env: dict) -> list[Row]:
         profiles = [{"v": path, "label": title} for path, title in one["profiles"]]
         if profiles:
             carried = {"value": profiles[0]["v"], "options": profiles}
-            rows.append(Row(f"color.{n}", "color", f"{one['name']}: profile"[:80], "choice", via="carried",
+            rows.append(Row(f"color.{n}", "color", _label(one["name"], "profile"), "choice", via="carried",
                             act={"id": "color.set", "arg": "profile", "args": {"device": one["path"]}},
                             arg=carried, words=f"colour profile {one['name']}"))
-        rows.append(Row(f"color.{n}.on", "color", f"{one['name']}: colour management"[:80], "toggle", via="carried",
+        rows.append(Row(f"color.{n}.on", "color", _label(one["name"], "colour management"), "toggle", via="carried",
                         act={"id": "color.set", "arg": "enabled", "args": {"device": one["path"]}},
                         arg={"value": one["enabled"]}, words=f"colour {one['name']}"))
     return rows

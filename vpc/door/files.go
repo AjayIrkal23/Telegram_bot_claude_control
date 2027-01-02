@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"cmp"
 	"fmt"
 	"io/fs"
@@ -55,6 +56,28 @@ func webFile(p string) (file, cache string) {
 		return p[1:], askEachTime
 	}
 	return "", ""
+}
+
+// serveKept sends config.json or the manifest from the file of vpc-root, never packed. It answers false for every other path, and while that file has never
+// been read well: then web_root holds.
+func (d *web) serveKept(w http.ResponseWriter, r *http.Request, asked, cache string) bool {
+	var file *kept
+	switch asked {
+	case "/config.json":
+		file = d.c.page
+	case "/manifest.webmanifest":
+		file = d.c.manifest
+	}
+	data, _, at := file.get()
+	if data == nil {
+		return false
+	}
+	h := w.Header()
+	h.Set("Cache-Control", cache)
+	h.Set("Content-Type", types[path.Ext(asked)])
+	h.Set("Etag", fmt.Sprintf(`"%x-%x"`, at.UnixNano(), len(data)))
+	http.ServeContent(w, r, "", time.Time{}, bytes.NewReader(data))
+	return true
 }
 
 // serveFile sends a file of the page, or a copy of it that the build has packed, when the browser takes that.

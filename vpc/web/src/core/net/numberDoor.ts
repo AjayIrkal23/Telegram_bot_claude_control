@@ -1,7 +1,7 @@
 import { makeDeviceKey } from '../lib/crypto.ts';
 import type { Pc } from '../types/pc.ts';
-import type { DeviceKey, NumberAsk, Pairing } from '../types/wire.ts';
-import { asVpcError } from './error.ts';
+import type { DeviceKey, NumberAsk, NumberWho, Pairing } from '../types/wire.ts';
+import { asVpcError, isRefusal } from './error.ts';
 import { askByNumber, greet, numberAnswer, resumeNumber, type Asked, type Greeted } from './handshake.ts';
 import type { Keyring } from './keyring.ts';
 import type { Wire } from './wire.ts';
@@ -28,21 +28,28 @@ export class NumberDoor {
     this.#hooks = hooks;
   }
 
-  async ask(who: { browser: string; os: string; own: boolean }): Promise<void> {
+  async ask(who: NumberWho): Promise<void> {
     this.cancel();
     const run = this.#run;
-    const greeted = await greet(this.#pc);
-    this.#wire = greeted.wire;
+    let wire: Wire | null = null;
     try {
-      const key = who.own ? await this.#keyring.deviceKey() : await makeDeviceKey();
-      const asked = await askByNumber(greeted, key, who);
+      const greeted = await greet(this.#pc);
+      wire = greeted.wire;
+      if (run !== this.#run) { wire.close(); return; }          // given up, or asked anew: nobody may be asked for this one
+      this.#wire = wire;
+      // A browser that is known here already (it signed in with the password) keeps its key, so that it keeps its place,
+      // and its `own`: what is only for today stays so, whatever the sheet of the number says (25.4).
+      const known = await this.#keyring.pairing(this.#pc.host);
+      const own = known?.own ?? who.own;
+      const key = known?.key ?? (own ? await this.#keyring.deviceKey() : await makeDeviceKey());
+      const asked = await askByNumber(greeted, key, { ...who, own });
       if (run !== this.#run) return;
-      if (who.own) this.#save(asked);
-      this.#hooks.show({ number: asked.number, until: asked.until, own: who.own, state: 'waiting' });
-      void this.#wait(run, greeted, key, asked, who.own);
+      if (own) this.#save(asked);
+      this.#hooks.show({ number: asked.number, until: asked.until, own, state: 'waiting' });
+      void this.#wait(run, greeted, key, asked, own);
     } catch (error) {
-      greeted.wire.close();
-      throw error;
+      wire?.close();
+      if (run === this.#run) throw error;
     }
   }
 
@@ -52,7 +59,7 @@ export class NumberDoor {
     if (!asked || this.#wire) return;
     const run = ++this.#run;
     this.#hooks.show({ number: asked.number, until: asked.until, own: true, state: 'waiting' });
-    await this.#again(run, await this.#keyring.deviceKey(), asked);
+    await this.#again(run, await this.#keyring.deviceKey(), asked, true);
   }
 
   cancel(): void {
@@ -73,31 +80,35 @@ export class NumberDoor {
       this.#wire = null;
       this.#hooks.show(null);
     } catch (error) {
-      if (run !== this.#run) return;
-      const { code, extra } = asVpcError(error);
-      if (code === 'offline' && own && Date.now() < asked.until) {
-        window.setTimeout(() => void this.#again(run, key, asked), RETRY_MS);
-        return;
-      }
       greeted.wire.close();
-      this.#wire = null;
-      this.#save(null);
-      this.#hooks.show({ number: asked.number, until: asked.until, own, state: extra.refused ? 'refused' : 'expired' });
+      if (run !== this.#run) return;
+      const trouble = asVpcError(error);
+      const { code, extra } = trouble;
+      const lost = code === 'offline' || (Boolean(extra.refused) && !isRefusal(trouble));
+      if (lost && Date.now() < asked.until) window.setTimeout(() => void this.#again(run, key, asked, own), RETRY_MS);
+      else this.#over(asked, own, code === 'refused' && extra.refused ? 'refused' : 'expired');
     }
   }
 
-  async #again(run: number, key: DeviceKey, asked: Asked): Promise<void> {
+  async #again(run: number, key: DeviceKey, asked: Asked, own: boolean): Promise<void> {
     if (run !== this.#run) return;
     try {
       const greeted = await greet(this.#pc);
       if (run !== this.#run) { greeted.wire.close(); return; }
       this.#wire = greeted.wire;
       await resumeNumber(greeted, key, asked);
-      await this.#wait(run, greeted, key, asked, true);
+      await this.#wait(run, greeted, key, asked, own);
     } catch {
-      if (Date.now() < asked.until) window.setTimeout(() => void this.#again(run, key, asked), RETRY_MS);
-      else if (run === this.#run) this.#hooks.show({ number: asked.number, until: asked.until, own: true, state: 'expired' });
+      if (run !== this.#run) return;
+      if (Date.now() < asked.until) window.setTimeout(() => void this.#again(run, key, asked, own), RETRY_MS);
+      else this.#over(asked, own, 'expired');
     }
+  }
+
+  #over(asked: Asked, own: boolean, state: 'refused' | 'expired'): void {
+    this.#wire = null;
+    this.#save(null);
+    this.#hooks.show({ number: asked.number, until: asked.until, own, state });
   }
 
   #name = () => `vpc.number.${this.#pc.host}`;

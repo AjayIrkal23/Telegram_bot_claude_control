@@ -2,6 +2,7 @@
 from vpc.common import files
 
 from ..verbs import rootfiles as work
+from ..verbs import uploadnotes
 
 VERBS = {"rfiles.list": work.plain(files.list), "rfiles.stat": work.plain(files.stat),
          "rfiles.read": work.plain(files.read), "rfiles.write": work.plain(files.write),
@@ -12,3 +13,4 @@ VERBS = {"rfiles.list": work.plain(files.list), "rfiles.stat": work.plain(files.
          "rfiles.download": work.download}
 
 STREAMS = {"rfiles.download": work.send, "rfiles.upload": work.receive}
+setup = uploadnotes.setup

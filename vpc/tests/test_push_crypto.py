@@ -204,6 +204,7 @@ def test_a_certificate_that_nobody_vouches_for_ends_it(tmp_path):
 
 def test_nobody_there_and_an_answer_that_is_none():
     assert post("http://127.0.0.1:1/x", {}, b"", 1) == Answer()
+    assert post("http://127.0.0.1:1/x", {}, b"", 1, lambda: False) == Answer(404)  # locked: not even a connection
 
     class Handler(BaseHTTPRequestHandler):
         def do_POST(self):

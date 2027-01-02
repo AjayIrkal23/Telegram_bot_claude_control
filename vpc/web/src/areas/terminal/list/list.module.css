@@ -1,5 +1,8 @@
-.list[data-stale] {
-  opacity: 0.6;
+/* Old rows are grey and still readable: faded as a whole they fell below 4.5:1. The buttons are not old. */
+.list[data-stale] section {
+  --text: var(--hint);
+
+  color: var(--text);
 }
 
 .title {
@@ -14,14 +17,6 @@
 .says {
   width: 0;
   min-width: 100%;
-}
-
-.name,
-.says {
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .name {
@@ -56,6 +51,19 @@
   flex: 1 1 auto;
 }
 
+.unread {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-8);
+  margin-bottom: var(--space-16);
+  overflow-wrap: anywhere;
+}
+
+.unread p {
+  color: var(--hint);
+  font-size: var(--size-label);
+}
+
 .form {
   display: grid;
   gap: var(--space-12);
@@ -78,4 +86,9 @@
   background: var(--field-ground);
   font-size: max(16px, var(--size-row));
   font-weight: 400;
+}
+
+.form input::placeholder {
+  color: var(--hint);
+  opacity: 1;
 }

@@ -5,7 +5,7 @@ import tempfile
 from pathlib import Path
 
 from ..context import VpcError
-from . import custom, gs, themes
+from . import custom, gs, probe, themes
 from .read import ok
 from .read_system import ACCOUNTS, COLOR, user_path
 from .row import Row
@@ -55,7 +55,7 @@ def _themes(job: Job, variant: str | None, dark: bool, keys: list) -> list:
         if not found["ok"]:
             continue
         mine = themes.variant_of(found["value"])
-        if mine is None and found["value"].removesuffix("-dark") == "Adwaita":
+        if key_[1] == "gtk-theme" and found["value"].removesuffix("-dark") == "Adwaita":     # its icons have no -dark
             ops.append(gs.op("write", key_, value="Adwaita-dark" if dark else "Adwaita"))
         elif mine is not None:
             wanted = variant if variant is not None else mine
@@ -80,13 +80,18 @@ async def accent(job: Job) -> list:
 
 async def accent_g(job: Job) -> list:
     theme, icons, _ = job.row.keys
-    dark = str(job.got[0].get("value", "")).endswith("-dark")
-    return [gs.op("write", one, value=themes.theme_name(job.value, dark)) for one, found in
-            ((theme, job.got[0]), (icons, job.got[1])) if found["ok"]]
+    if job.value not in themes.variants():
+        return []                               # the theme of another maker that is set already: nothing to do
+    now = str(job.got[0].get("value", ""))
+    ops = [gs.op("write", one, value=themes.theme_name(job.value, now.endswith("-dark"))) for one in (theme, icons)]
+    # Beside Ubuntu's theme, icons of another maker are his own choice and stay.
+    own = themes.variant_of(now) is not None and themes.variant_of(str(job.got[1].get("value", ""))) is None
+    return ops[:1] if own else ops
 
 
 async def wallpaper(job: Job) -> list:
-    return job.writes(Path(job.value).as_uri())
+    # A picture's path; what he had before may be no file ("" or an address of GNOME's own) and stays as it is.
+    return job.writes(Path(job.value).as_uri() if job.value.startswith("/") else job.value)
 
 
 async def screens(job: Job) -> list:
@@ -149,13 +154,20 @@ def _empty_history(env: dict) -> None:
     if not path.exists():
         return
     fd, beside = tempfile.mkstemp(dir=folder, prefix=".recently-")
-    with os.fdopen(fd, "w", encoding="utf-8") as file:
-        file.write(EMPTY_HISTORY)
-    os.replace(beside, path)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as file:
+            file.write(EMPTY_HISTORY)
+        os.replace(beside, path)
+    except BaseException:
+        os.unlink(beside)
+        raise
 
 
 async def history(job: Job) -> list:
-    _empty_history(job.env)
+    try:
+        _empty_history(job.env)
+    except OSError:
+        raise VpcError("failed", "The history cannot be written. Is the disk full?") from None
     return []
 
 
@@ -163,6 +175,24 @@ WRITERS = {"xwayland": xwayland, "frac": frac, "style": style, "accent": accent,
            "wallpaper": wallpaper, "screens": screens, "sources": sources, "clock24": clock24, "custom": custom_,
            "formats": formats, "language": language, "night_pause": night_pause, "extension": extension,
            "insights": insights, "housekeeping": housekeeping, "history": history}
+
+
+async def defaults(ctx, env: dict, row: Row, got: list) -> list:
+    """What puts the row back to its default. The name of a theme holds the style and the colour, so that a plain reset
+    of one would take the other with it; these rows are written as if he had chosen the default."""
+    value = got[0].get("default") if got else None
+    if row.via == "accent_g":
+        value = themes.variant_of(value)
+    if row.via in ("style", "accent", "accent_g") and value is not None:
+        return await WRITERS[row.via](Job(ctx, env, row, value, got))
+    if row.via == "formats" and ok(got)[0]["user"]:     # the account has a copy of his choice for the next sign-in
+        like = await probe.bus(ctx, ACCOUNTS[0], user_path(ctx), ACCOUNTS[1], "Language")
+        if like and "_" not in like:        # Ubuntu keeps `de` or `en`, and the copy takes only a locale
+            like = (await probe.output(ctx, ["/usr/share/language-tools/language2locale", like]) or "").strip()
+        like = like or env.get("LANG")
+        if like:
+            await formats(Job(ctx, env, row, like, got))
+    return [gs.op("reset", one) for one, found in zip(row.keys, got) if found["ok"]]
 
 
 def backup(row: Row, got: list) -> list:
@@ -178,11 +208,10 @@ async def restore(ctx, saved: list) -> None:
 
 async def apply(ctx, env: dict, ops: list) -> None:
     """Writes, and reads back what was written, so that a value that did not take is said and never shown as set."""
-    checks = [op_ | {"op": "read"} for op_ in ops if op_["op"] == "write"]
-    results = await gs.batch(ctx, ops + checks, env)
+    results = await gs.batch(ctx, ops + [op_ | {"op": "read"} for op_ in ops], env)
     refused = next((one for one in results[:len(ops)] if not one["ok"]), None)
     if refused:
         raise VpcError("failed", f"{ctx.pc} did not take the value ({refused['why']}).")
-    written = [op_["value"] for op_ in ops if op_["op"] == "write"]
-    if any(not found["ok"] or found["value"] != value for found, value in zip(results[len(ops):], written)):
+    if not all(found["ok"] and (found["value"] == op_["value"] if op_["op"] == "write" else not found["user"])
+               for found, op_ in zip(results[len(ops):], ops)):
         raise VpcError("failed", f"{ctx.pc} did not keep the value.")

@@ -1,12 +1,17 @@
 """The core's own actions and topics, and the audit lines (contracts 16)."""
 import asyncio
 import json
+import re
+import threading
+from pathlib import Path
 
 import pytest
 from test_agent_core_topics import ev
 from test_agent_core_world import World, eventually, in_world
 
 from vpc.agent.context import VpcError
+from vpc.agent.env import in_thread
+from vpc.agent.session import WHILE_LOCKED
 
 
 @in_world()
@@ -67,8 +72,37 @@ def test_what_he_has_set_comes_after_the_unlock(came_by):
     test()
 
 
+def test_the_page_keeps_the_same_while_locked():
+    """What only one of the two lists has would stay on a locked page, or be missing there."""
+    page = (Path(__file__).parents[1] / "web/src/core/net/state.ts").read_text("utf-8")
+    mine = re.search(r"WHILE_LOCKED = new Set\(\[(.*?)\]\)", page)[1]
+    assert sorted(re.findall(r"'([^']+)'", mine)) == sorted(WHILE_LOCKED) == sorted(FREE)
+
+
 async def _done(ctx, args):
     return None
+
+
+def test_one_browser_does_not_take_every_place():
+    go = asyncio.Event()
+
+    async def waits(ctx, args):
+        await go.wait()
+
+    @in_world(areas={"x": {"HANDLERS": {"net.ping": waits}}})
+    async def test(w):
+        b, other = await w.browser(), await w.browser()
+        for number in range(33):
+            await b.send(t="req", id=number, act="net.ping", args={"host": "x"})
+        assert await b.until(lambda m: m["t"] == "res") == {
+            "t": "res", "id": 32, "ok": False, "code": "busy", "msg": "Too much at once.", "extra": {}}
+        await other.send(t="req", id=1, act="net.ping", args={"host": "x"})
+        await eventually(lambda: len(other.session._running) == 1)
+        go.set()
+        for number in range(32):
+            assert (await b.until(lambda m, n=number: m["t"] == "res" and m["id"] == n))["ok"]
+        assert (await b.req("net.ping", host="x"))["ok"]            # and then there is room again
+    test()
 
 
 @in_world(areas={"x": {"HANDLERS": {act: _done for act in ("settings.set", "svc.user", "files.delete", "files.list",
@@ -100,6 +134,28 @@ async def test_an_audit_line_that_does_not_arrive_costs_nothing(w):
     b = await w.browser(unlocked=True)
     w.root.answers["log"] = VpcError("failed", "no room")
     assert (await b.req("svc.user", unit="x", op="start"))["ok"]
+
+
+def test_a_thread_is_waited_for_however_often_the_caller_is_cut():
+    """What it holds must not be closed under it, also when a lock and then the end of the agent cut the caller."""
+    go, ended = threading.Event(), []
+
+    def work():
+        assert go.wait(10)
+        ended.append(True)
+
+    async def run():
+        waiting = asyncio.ensure_future(in_thread(work))
+        for _ in range(2):
+            await asyncio.sleep(0.05)
+            waiting.cancel()
+        await asyncio.sleep(0.05)
+        assert not waiting.done()
+        go.set()
+        with pytest.raises(asyncio.CancelledError):
+            await waiting
+        assert ended
+    asyncio.run(run())
 
 
 def test_what_only_looks_ends_with_its_browser_and_a_change_is_finished():

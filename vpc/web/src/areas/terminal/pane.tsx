@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { go, isPhone, PcScope, toast, useAct, usePc, usePcs, useSession, useSystem, useTopic, type PcName } from '../../core/index.ts';
 import { CommandSheet } from './commands/CommandSheet.tsx';
-import { remember } from './commands/commands.ts';
+import { asksSecret, remember } from './commands/commands.ts';
 import { History } from './history/History.tsx';
 import { useRoom } from './hooks/useRoom.ts';
 import { useStage } from './hooks/useStage.ts';
@@ -12,6 +12,7 @@ import { ownKey } from './input/own.ts';
 import { clean } from './input/typing.ts';
 import { EditKeys } from './keys/EditKeys.tsx';
 import { KeyBar, sendKey } from './keys/KeyBar.tsx';
+import { isText, type RowKey } from './keys/keys.ts';
 import { copyText } from './lib/copy.ts';
 import { hasEditor, useFont } from './lib/kept.ts';
 import { rootOf } from './lib/made.ts';
@@ -35,6 +36,8 @@ export type TerminalPaneProps = {
   named?: boolean;
   /** Takes the keyboard of a computer when it appears. */
   focused?: boolean;
+  /** Counts up when he chooses this one once more: it takes the keyboard again. */
+  take?: number;
   onFocus?: () => void; onPrinted?: () => void; onBack?: () => void;
   /** It has ended well or was closed. */
   onGone?: () => void;
@@ -49,17 +52,15 @@ export function TerminalPane(props: TerminalPaneProps) {
 }
 
 type Over = { kind: 'history' | 'find' | 'commands' | 'more' | 'keys' } | { kind: 'paste' | 'copied' | 'link'; text: string } | { kind: 'path'; link: PathLink } | null;
-/** The line that asks for a password. What he answers must not stand among the commands that he typed last. */
-const SECRET = /(password|passwort|passphrase|passcode|\bpin\b|token|otp)[^:]*:\s*$/i;
 
-function Pane({ id, onPath, root: given, hidden = false, named = false, focused = false, onFocus, onPrinted, onBack, onGone, onOwnKey }: TerminalPaneProps) {
+function Pane({ id, onPath, root: given, hidden = false, named = false, focused = false, take, onFocus, onPrinted, onBack, onGone, onOwnKey }: TerminalPaneProps) {
   const pc = usePc();
   const act = useAct();
   const words = useSystem();
-  const { actions } = useSession();
+  const { actions, unlocked, state: session } = useSession();
   const claude = id.startsWith('c');
   const { data } = useTopic<{ rows: TermRow[] }>('terms', {}, { pause: hidden || claude });
-  const row = data?.rows.find((one) => one.id === id);
+  const row = unlocked ? data?.rows.find((one) => one.id === id) : undefined;     // its name and folder are not shown behind the lock
   const root = given ?? rootOf(id, data?.rows);
   const host = useRef<HTMLDivElement>(null);
   const lineField = useRef<HTMLTextAreaElement>(null);
@@ -92,72 +93,108 @@ function Pane({ id, onPath, root: given, hidden = false, named = false, focused 
       link: (address) => setOver({ kind: 'link', text: address }), path: (link) => setOver({ kind: 'path', link }), copied: (copy) => setOver({ kind: 'copied', text: copy }),
       tap: () => input()?.focus({ preventScroll: true }),
       pinch: (factor, done) => { setFont(pinched.current * factor); if (done) pinched.current = Math.round(pinched.current * factor); },
-      lost: () => { if (Date.now() - lost.current > 4000) { lost.current = Date.now(); toast(`Not sent: ${pc.name} does not answer.`, 'warn', pc.name); } },
+      lost: () => {
+        if (Date.now() - lost.current <= 4000) return;
+        lost.current = Date.now();
+        toast(`Not sent: ${done ? `${title} has ended` : line.phase === 'locked' ? `${pc.name} is locked` : `${pc.name} does not answer`}.`, 'warn', pc.name);
+      },
       unseen: () => onPrinted?.(),
     },
   });
-  const line = state?.line ?? { phase: 'connecting' as const, title: '', state: null, status: null };
+  // Behind the lock the PC refuses its list, so nobody knows whose this terminal is and there is no stage: the page still says why.
+  const shut = !unlocked && (session === 'ready' || session === 'locked');
+  const line = state?.line ?? { phase: shut ? 'locked' as const : 'connecting' as const, title: '', state: null, status: null };
   const [met, setMet] = useState(false);
   useEffect(() => { if (line.phase === 'open') setMet(true); }, [line.phase]);
-  useEffect(() => { if (focused && !hidden && !over && !touch) stage?.focus(); }, [stage, focused, hidden, over, touch]);
-  const { low } = useRoom(touch, typing, () => (document.activeElement as HTMLElement | null)?.blur());
-  const covers = touch && !hidden && (typing || low);
+  // A control that he moves to in a pane that was behind keeps the keyboard: it is what brought the pane to the front. So does the button of
+  // Commands or More that the browser gives it back to, when the keyboard was on it already as the sheet opened and it was closed with a key.
+  // After the mouse an Escape alone would leave it there, and Space would open the sheet again.
+  const came = useRef<EventTarget | null>(null);
+  const sheet = useRef<string | undefined>(undefined);
+  const byKey = useRef(false);
+  const openSheet = (kind: 'commands' | 'more') => () => { byKey.current = Boolean(document.activeElement?.matches(':focus-visible')); setOver({ kind }); };
+  useEffect(() => {
+    const kept = came.current === document.activeElement || (byKey.current && (sheet.current === 'commands' || sheet.current === 'more') && document.activeElement?.matches('button:focus-visible'));
+    came.current = null;
+    sheet.current = over?.kind;
+    if (focused && !hidden && !over && !touch && !kept) stage?.focus();
+  }, [stage, focused, take, hidden, over, touch]);
+  const done = line.phase === 'ended' || line.phase === 'gone';            // for good: nothing takes a key any more
+  const old = (line.phase !== 'open' && line.phase !== 'ended') || undefined;   // the picture may no longer be so: grey, and no keys
+  // Away, locked or refused. Not while it connects for the first time: that is over before he has read it.
+  const off = (line.phase !== 'open' && (line.phase !== 'connecting' || met || Boolean(line.why))) || undefined;
+  const past = over?.kind === 'history' || over?.kind === 'find';
+  const writes = typing && !done;                                        // a field that is taken away does not say that it lost the cursor
+  const { low } = useRoom(touch, writes, () => (document.activeElement as HTMLElement | null)?.blur());
+  const covers = touch && !hidden && (writes || low);
 
   const title = row?.title || line.title || (claude ? 'Claude' : words.terminal);
   const folder = line.state?.folder || row?.folder || '';
   const close = () => { setOver(null); };
   const pasteInto = (what: string) => act(root ? 'term.root.paste' : 'term.paste', { id, text: what }, { quiet: false });
   const openPath = onPath ?? ((path: string, at?: number) => go([pc.name, 'files', 'code', path, ...(at ? [String(at)] : [])]));
-  const run = (command: string) => { stage?.line(command); remember(pc.name, command); setText(''); };
-  const sent = (what: string) => { if (!SECRET.test(stage?.screen().split('\n').at(-1) ?? '')) remember(pc.name, what); };
+  // What he runs takes the keyboard to the terminal, also from the keyboard.
+  const run = (command: string) => { sheet.current = undefined; if (stage?.line(command)) { remember(pc.name, command); setText(''); } else setText(command); };
+  const sent = (what: string) => { if (!asksSecret(stage?.screen() ?? '')) remember(pc.name, what); };
+  /** While he writes a line a sign of the row belongs into it, where the cursor stands; and Tab and a new line need what he has written at the PC first. */
+  const pressed = (key: RowKey) => {
+    if (!stage) return;
+    const field = mode === 'line' && text ? lineField.current : null;
+    if (field && isText(key) && !state?.ctrl && !state?.alt) {
+      field.setRangeText(key.text!, field.selectionStart, field.selectionEnd, 'end');
+      setText(field.value);
+      return;
+    }
+    if (field && (key.id === 'Tab' || key.id === 'NewLine')) { if (!stage.words(text)) return; setText(''); }
+    sendKey(stage, key);
+  };
   const code = hasEditor() && !root && actions.has('files.stat') ? () => openPath(folder) : undefined;
 
   return (
-    <div className={css.pane} data-covers={covers || undefined} data-low={low || undefined} hidden={hidden} onFocusCapture={onFocus}>
-      <Bar line={line} title={title} root={Boolean(root)} touch={touch} marked={covers || named} onBack={onBack} onCode={touch ? undefined : code}
-        onHistory={() => setOver({ kind: 'history' })} onCommands={() => setOver({ kind: 'commands' })} onMore={() => setOver({ kind: 'more' })} />
+    <div className={css.pane} data-covers={covers || undefined} data-low={low || undefined} hidden={hidden}
+      onFocusCapture={(event) => { if (!focused) came.current = event.target; onFocus?.(); }}>
+      <Bar line={line} title={title} root={Boolean(root)} marked={covers || named} typing={writes} onBack={onBack} onCode={touch ? undefined : code}
+        onHistory={() => setOver({ kind: 'history' })} onCommands={touch || done ? undefined : openSheet('commands')} onMore={openSheet('more')} />
       <div className={css.picture} data-keys="pc">
-        <div className={css.ground} data-sideways data-cut>
-          <div ref={host} className={css.host} data-old={line.phase !== 'open' || undefined} role="application" aria-label={`${title} on ${pc.name}`} />
+        <div className={css.ground} data-under={past || line.phase === 'gone' || undefined} data-sideways data-cut>
+          {/* Grey is what may no longer be so. One that has ended is read and copied from as it stands. */}
+          <div ref={host} className={css.host} data-old={old} aria-disabled={old} role="application" aria-label={`${title} on ${pc.name}`} />
         </div>
-        {touch && <KeysField ref={keysField} stage={stage} name={`Keyboard of ${pc.name}`} onPaste={paste} onFocus={() => setTyping(true)} onBlur={() => setTyping(false)} />}
+        {touch && !done && <KeysField ref={keysField} stage={stage} name={`Keyboard of ${pc.name}`} onPaste={paste} onFocus={() => setTyping(true)} onBlur={() => setTyping(false)} />}
         <Notice line={line} first={!met} onAgain={() => stage?.again()} onGone={() => onGone?.()} />
-        {(over?.kind === 'history' || over?.kind === 'find') && !hidden && (
-          <History id={id} root={Boolean(root)} title={title} state={line.state} finding={over.kind === 'find'} onClose={close} />
+        {past && !hidden && (
+          <History id={id} root={Boolean(root)} title={title} state={line.state} finding={over?.kind === 'find'} onClose={close} />
         )}
       </div>
-      {touch && (
-        <div className={css.typing} hidden={over?.kind === 'history' || over?.kind === 'find'}>
-          {mode === 'line' && (
+      {touch && !done && (
+        <div className={css.typing} role="toolbar" aria-label="Line and keys" aria-disabled={off} hidden={past}>
+          {mode === 'line' ? (
             <LineField ref={lineField} stage={stage} text={text} setText={setText} name={`Command for ${title}`} disabled={line.phase !== 'open'} onSent={sent}
               onKeys={() => { setMode('keys'); keysField.current?.focus({ preventScroll: true }); }} onFocus={() => setTyping(true)} onBlur={() => setTyping(false)} />
+          ) : (
+            <div className={css.modes}>
+              <button type="button" className={css.mode} onPointerDown={(event) => event.preventDefault()} onClick={() => { setMode('line'); setTimeout(() => lineField.current?.focus(), 0); }}>Line</button>
+            </div>
           )}
-          <div className={css.row}>
-            {mode === 'keys' && <button type="button" className={css.mode} onPointerDown={(event) => event.preventDefault()} onClick={() => { setMode('line'); setTimeout(() => lineField.current?.focus(), 0); }}>Line</button>}
-            <KeyBar stage={stage} state={state} onEdit={() => setOver({ kind: 'keys' })}
-              onKey={(key) => {
-                if (key.id === 'Tab' && mode === 'line' && text) { stage?.put(text); setText(''); }         // the shell can only complete what it has
-                if (stage) sendKey(stage, key);
-              }}
-              onDoes={(what) => {
-                if (what === 'paste') setOver({ kind: 'paste', text: '' });
-                else if (what === 'commands') setOver({ kind: 'commands' });
-                else if (what === 'select') setOver({ kind: 'history' });
-                else input()?.blur();
-              }} />
-          </div>
+          <KeyBar stage={stage} state={state} onEdit={() => setOver({ kind: 'keys' })} onKey={pressed}
+            onDoes={(what) => {
+              if (what === 'paste') setOver({ kind: 'paste', text: '' });
+              else if (what === 'commands') setOver({ kind: 'commands' });
+              else if (what === 'select') setOver({ kind: 'history' });
+              else input()?.blur();
+            }} />
         </div>
       )}
       {over?.kind === 'paste' && <PasteSheet given={over.text} title={title} onPaste={pasteInto} onClose={close} />}
-      {over?.kind === 'copied' && <CopiedSheet text={over.text} onClose={close} />}
-      {over?.kind === 'link' && <LinkSheet address={over.text} onClose={close} />}
-      {over?.kind === 'path' && <PathSheet link={over.link} folder={folder} root={Boolean(root)} onOpen={openPath} onClose={close} />}
+      {over?.kind === 'copied' && unlocked && <CopiedSheet text={over.text} onClose={close} />}
+      {over?.kind === 'link' && unlocked && <LinkSheet address={over.text} onClose={close} />}
+      {over?.kind === 'path' && unlocked && <PathSheet link={over.link} folder={folder} root={Boolean(root)} onOpen={openPath} onClose={close} />}
       {over?.kind === 'commands' && <CommandSheet folder={folder} line={text} setLine={setText} onRun={run} onClose={close} />}
       <EditKeys open={over?.kind === 'keys'} onClose={close} />
       {over?.kind === 'more' && (
-        <MoreSheet id={id} root={Boolean(root)} claude={claude} ended={line.phase === 'ended'} title={title} folder={folder} font={font} touch={touch} onFont={setFont}
+        <MoreSheet id={id} root={Boolean(root)} claude={claude} ended={done} title={title} folder={folder} font={font} touch={touch} onFont={setFont}
           onPaste={() => setOver({ kind: 'paste', text: '' })} onFind={() => setOver({ kind: 'find' })} onCommands={() => setOver({ kind: 'commands' })} onKeys={() => setOver({ kind: 'keys' })}
-          onCopyScreen={() => void copyText(stage?.screen() ?? '', 'Copied the screen.')} onCode={() => openPath(folder)} onClosed={() => onGone?.()} onClose={close} />
+          onCopyScreen={line.phase === 'locked' ? undefined : () => void copyText(stage?.screen() ?? '', 'Copied the screen.')} onCode={() => openPath(folder)} onClosed={() => onGone?.()} onClose={close} />
       )}
     </div>
   );

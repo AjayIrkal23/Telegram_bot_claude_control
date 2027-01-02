@@ -23,6 +23,7 @@
 }
 
 .lines span {
+  flex: none;                   /* else a long name squeezed the note into three lines */
   max-width: 60%;
   color: var(--hint);
   font-size: var(--size-note);
@@ -33,6 +34,16 @@
   display: grid;
   gap: var(--space-8);
   margin-top: var(--space-12);
+}
+
+/* Cancel is as large as the button that is held (DESIGN-APP.md, "Question"), also when that has two lines. On a computer the field to type
+   the name stands between them. */
+.answers:not(:has(form)) {
+  grid-auto-rows: 1fr;
+}
+
+.held > button {
+  min-height: max(var(--target), 40px);
 }
 
 .field {

@@ -4,13 +4,16 @@ import errno
 import json
 import stat
 from pathlib import Path
+from types import SimpleNamespace
 
 import aiohttp
 import pytest
+from aiohttp import web
 from test_agent_core_rootchanges import DOOR
 from test_agent_core_world import World, eventually, in_world
 
 from vpc.agent import known
+from vpc.agent.server import KEPT, PEERS, PEERS_EACH, STRANGERS, Server
 
 HOME = "203.0.113.9:5000"               # where w.browser() comes from
 DAY = 86400
@@ -26,6 +29,12 @@ async def crowd(w, sockets: int = 192) -> None:
     """Strangers with many addresses, eight sockets from each."""
     for n in range(sockets):
         await w.socket(addr=f"198.51.{n // 8}.1:{n}")
+
+
+async def held(w, addr: str) -> int:
+    """How many places are taken after one more has come and stays."""
+    await w.socket(addr=addr)
+    return w.app.server.strangers.total()
 
 
 async def let_in(w, addr: str) -> bool:
@@ -51,14 +60,14 @@ async def test_a_quarter_is_kept_for_where_he_has_logged_in(w):
     await (await w.browser(addr="[2001:db8:7:7::1]:443")).close()
     b = await w.browser()
     await crowd(w)
-    assert not await let_in(w, "192.0.2.1:1")
-    assert await let_in(w, HOME)
-    assert await let_in(w, "[2001:db8:7:7:9:9:9:9]:80")         # another address of the same house
-    assert not await let_in(w, "[2001:db8:7:8::1]:443")
-    # the share for one address holds for these too, and so does the whole number
+    # a stranger only takes the place of another stranger; an address of another house of his has places of its own
+    assert await held(w, "192.0.2.1:1") == 192
+    assert await held(w, "[2001:db8:7:8::1]:443") == 192
+    assert await held(w, "[2001:db8:7:7:9:9:9:9]:80") == 193    # another address of the same house
+    # the share for one address holds for these too
     mine = [await w.socket(addr=f"203.0.113.9:{n}") for n in range(8)]
     assert not await let_in(w, HOME)
-    assert w.app.server.strangers.total() == 200
+    assert w.app.server.strangers.total() == 201
     assert (await b.ask("passkey_options"))["ok"] and not mine[0].closed
 
 
@@ -71,7 +80,8 @@ async def test_all_places_together(w):
     for n in range(64):
         await w.socket(addr=f"192.0.2.{n // 8}:{n}")
     assert w.app.server.strangers.total() == 256
-    assert not await let_in(w, "192.0.2.8:1")
+    assert await held(w, "192.0.2.8:1") == 256                  # one makes room, never more than these
+    assert await held(w, "198.51.200.1:1") == 256
 
 
 @in_world()
@@ -84,11 +94,11 @@ async def test_it_is_kept_over_a_restart_and_for_30_days(w):
     await w.restart()
     w.later(29 * DAY)
     await crowd(w)
-    assert await let_in(w, HOME)
+    assert await held(w, HOME) == 193                           # a place of the quarter that is kept for him
     w.later(2 * DAY)
     await eventually(lambda: not w.app.server.strangers and on_disk(w) == {})
     await crowd(w)
-    assert not await let_in(w, HOME)
+    assert await held(w, HOME) == 192                           # now a stranger like any other
 
 
 @in_world()
@@ -97,6 +107,16 @@ async def test_each_login_counts_anew(w):
     w.later(20 * DAY)
     await w.browser()
     assert w.app.clock.now() - on_disk(w)["203.0.113.9"]["phone"] < 5
+
+
+@in_world()
+async def test_a_clock_that_is_behind_does_not_age_an_address(w):
+    await (await w.browser()).close()
+    w.later(-20 * DAY)                          # after a start with a wrong clock
+    await (await w.browser()).close()
+    w.later(35 * DAY)                           # set right again, 15 days after the first login
+    await w.app.known._compare()
+    assert list(on_disk(w)) == ["203.0.113.9"]
 
 
 @in_world()
@@ -204,3 +224,19 @@ def test_a_full_disk_keeps_nobody_out(monkeypatch):
         w.root.event("off")
         assert await b.closed() == 4001
     test()
+
+
+def test_a_refused_pc_cuts_no_silent_socket():
+    class Silent:
+        silent, cuts = True, 0
+
+        def cut(self):
+            Silent.cuts += 1
+    door = Server(SimpleNamespace(known=SimpleNamespace(has=lambda house: False)))
+    for number in range(STRANGERS - KEPT):
+        door._places.take(f"h{number // 8}", STRANGERS - KEPT).ws = Silent()
+    for _ in range(PEERS_EACH):                              # this PC has its two sockets
+        door._peers.take("pc", PEERS)
+    with pytest.raises(web.HTTPServiceUnavailable):
+        door._take("pc", True)
+    assert Silent.cuts == 0

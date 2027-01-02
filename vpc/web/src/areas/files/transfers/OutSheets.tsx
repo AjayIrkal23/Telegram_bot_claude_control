@@ -31,6 +31,6 @@ export function DownloadSheet({ items, root, onClose }: OutProps & { root: boole
 export function OverSheet({ items, to, onClose }: OutProps & { to: string }) {
   const { name } = usePc();
   return (
-    <PickFolder pc={to} title={`Copy ${brief(countOf(items))}`} word="Copy" onClose={onClose} onPick={(dir) => { remember(to, dir); copyTo(items, name, to, dir); onClose(); }} />
+    <PickFolder pc={to} title={`Copy ${brief(countOf(items))}`} does="Copy to" onClose={onClose} onPick={(dir) => { remember(to, dir); copyTo(items, name, to, dir); onClose(); }} />
   );
 }

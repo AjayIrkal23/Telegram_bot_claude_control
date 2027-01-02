@@ -1,7 +1,13 @@
+.both {
+  display: grid;
+  gap: var(--space-4);
+}
+
 .grid {
   display: grid;
+  grid-auto-flow: row dense;           /* what follows a row of full width (Sound) fills the hole before it */
   grid-template-columns: repeat(auto-fill, minmax(min(9.5rem, 100%), 1fr));
-  gap: 0 var(--space-24);
+  gap: var(--space-4) var(--space-24);
 }
 
 .grid:empty {
@@ -16,18 +22,32 @@
   min-height: var(--row);
 }
 
+/* What happens once is a button. Two of them stand one above the other where a line has room for one only. */
+.quick[data-once] {
+  padding: var(--space-2) 0;
+}
+
 .name {
   display: flex;
   flex: 1;
   align-items: center;
   min-width: 0;
   min-height: var(--target);
+  margin: 0 calc(-1 * var(--space-8));   /* what is pressed reaches a little over; its words stay in line */
+  padding: 0 var(--space-8);
   overflow: hidden;
   border-radius: var(--corner);
 }
 
+/* Under the pointer and the finger it gets the grey patch of a row, not the pale words of a switched-off one. */
 button.name:active {
-  color: var(--hint);
+  background: var(--soft);
+}
+
+@media (hover: hover) {
+  button.name:hover {
+    background: var(--softer);
+  }
 }
 
 .name:focus-visible {
@@ -53,6 +73,14 @@ button.name:active {
 
 .badge {
   flex: none;
+}
+
+.unknown {
+  flex: none;
+  width: 36px;
+  height: 12px;
+  border-radius: 4px;
+  background: var(--soft);
 }
 
 .switch {

@@ -67,6 +67,12 @@ def test_stat(tmp_path):
     assert gone.code == "not_found" and gone.extra == {"reason": "gone"}
 
 
+def test_a_webp_picture_is_known_on_every_python(tmp_path):
+    """Python 3.10 and older have no such kind: the app would offer the picture as a file instead of showing it."""
+    (tmp_path / "x.webp").write_bytes(b"RIFF")
+    assert files.stat(str(tmp_path / "x.webp"))["mime"] == "image/webp"
+
+
 @pytest.mark.parametrize("path", ["../x", "x", "", "/a/../etc/passwd", "/a\x00"])
 def test_every_function_refuses_a_path_that_leaves(path):
     for call in (files.list, files.stat, files.read, files.mkdir, files.du_command):

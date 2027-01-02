@@ -95,7 +95,7 @@ async def test_the_size_follows_and_nonsense_does_not_break_it(w, tmp_path):
 
 
 @pytest.mark.parametrize("bad", ['{"t":"resize"}', "[]", "nonsense", '{"t":"ack","n":"x"}', '{"t":"resize","cols":1e999,"rows":5}',
-                                 b"x" * (64 * 1024 + 1)])
+                                 b"x" * (64 * 1024 + 1), pytest.param("[" * 60_000, id="deeply nested")])
 def test_who_talks_nonsense_loses_only_his_view(tmp_path, bad):
     async def run():
         async with desk() as w:
@@ -195,6 +195,9 @@ async def test_it_goes_on_while_the_agent_starts_again(w, tmp_path):
 async def test_two_look_at_the_same(w, tmp_path):
     term = await new(w, tmp_path)
     phone, computer = await view(w, term, cols=44, rows=20), await view(w, term, cols=150, rows=40)
+    await eventually(lambda: clients(w) == 2, 20)       # who attaches after the typing takes the size, and the
+    for who in (phone, computer):                       # other then sees only the part around the cursor
+        await who.sees(b"$ ")
     await phone.key(b"echo from-$((1+1))\r")
     await computer.sees(b"from-2")
     await phone.sees(b"from-2")

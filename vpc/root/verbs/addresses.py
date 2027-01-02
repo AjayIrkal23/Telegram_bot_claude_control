@@ -8,10 +8,9 @@ import re
 from vpc.common.protocol import VpcError
 
 from . import nm, nmcli
-from .common import out
 
 _V4 = ("ipv4.method", "ipv4.addresses", "ipv4.gateway", "ipv4.dns", "ipv4.ignore-auto-dns", "ipv4.dad-timeout")
-_V6 = ("ipv6.method", "ipv6.addresses", "ipv6.gateway", "ipv6.dns", "ipv6.ignore-auto-dns")
+_V6 = ("ipv6.method", "ipv6.addresses", "ipv6.gateway", "ipv6.dns", "ipv6.ignore-auto-dns", "ipv6.dns-search")
 _MAC = {"802-11-wireless": "802-11-wireless.cloned-mac-address", "802-3-ethernet": "802-3-ethernet.cloned-mac-address"}
 
 
@@ -28,10 +27,10 @@ async def _set(rctx, what: str, target, wanted: dict[str, str], old: dict[str, s
 
     async def apply() -> None:
         for argv in [_modify(target.uuid, wanted, True), *use]:
-            await out(rctx, argv, timeout=30)
+            await nm.call(rctx, argv, timeout=30)
 
     async def keep() -> None:
-        await out(rctx, _modify(target.uuid, wanted, False))
+        await nm.call(rctx, _modify(target.uuid, wanted, False))
     before = {name: old[name] for name in wanted}
     return await nm.change(rctx, f"{what} of {target.name}", [target.iface] if target.active else [], apply,
                            [_modify(target.uuid, before, True), *undo], keep=keep)
@@ -79,9 +78,16 @@ async def ip(rctx, args: dict, secret: dict) -> dict:
         raise VpcError("bad_args", "An address that comes by itself cannot be chosen.")
     else:
         wanted = {"ipv4.method": "auto", "ipv4.addresses": "", "ipv4.gateway": "", "ipv4.dad-timeout": "-1"}
-    wanted.update({"ipv4.dns": dns, "ipv4.ignore-auto-dns": "yes" if dns else "no"})
     target = await nm.profile(rctx, args["uuid"])
-    return await _set(rctx, "Address", target, wanted, await nm.values(rctx, target.uuid, _V4))
+    old = await nm.values(rctx, target.uuid, _V4)
+    if args["method"] == "manual":              # the app shows and changes the first address; the others stay
+        own = wanted["ipv4.addresses"]
+        others = [one.strip() for one in old["ipv4.addresses"].split(",")[1:]]
+        wanted["ipv4.addresses"] = ",".join([own, *(one for one in others if one != own)])
+    # from automatic to automatic nobody has said anything about his own DNS servers
+    if "dns" in args or "manual" in (args["method"], old["ipv4.method"]):
+        wanted.update({"ipv4.dns": dns, "ipv4.ignore-auto-dns": "yes" if dns else "no"})
+    return await _set(rctx, "Address", target, wanted, old)
 
 
 async def dns(rctx, args: dict, secret: dict) -> dict:
@@ -94,8 +100,10 @@ async def dns(rctx, args: dict, secret: dict) -> dict:
     if args["auto"] and old["ipv4.method"] == "manual":
         raise VpcError("refused", "This connection has an own address, so nobody tells it a DNS server. Name one.")
     first, second, own = _servers(given, 4), _servers(given, 6), "no" if args["auto"] else "yes"
+    if first and old["ipv4.method"] not in ("auto", "manual"):  # elsewhere NetworkManager refuses these
+        raise VpcError("refused", "IPv4 is off or shared on this connection, so it cannot use that server.")
     wanted = {"ipv4.dns": first, "ipv4.ignore-auto-dns": own}
-    if old["ipv6.method"] in ("auto", "dhcp", "manual"):        # elsewhere NetworkManager refuses these
+    if old["ipv6.method"] in ("auto", "dhcp", "manual"):
         wanted.update({"ipv6.dns": second, "ipv6.ignore-auto-dns": own})
     elif second:
         raise VpcError("refused", "IPv6 is off for this connection, so it cannot reach that server.")
@@ -105,10 +113,11 @@ async def dns(rctx, args: dict, secret: dict) -> dict:
 async def ipv6(rctx, args: dict, secret: dict) -> dict:
     nm.settled(rctx)
     target = await nm.profile(rctx, args["uuid"])
-    wanted = {"ipv6.method": args["method"]}
+    wanted, old = {"ipv6.method": args["method"]}, await nm.values(rctx, target.uuid, _V6)
     if args["method"] == "disabled":                            # it takes none of these when it is off
-        wanted.update({name: "" for name in ("ipv6.addresses", "ipv6.gateway", "ipv6.dns")})
-    return await _set(rctx, "IPv6", target, wanted, await nm.values(rctx, target.uuid, _V6))
+        named = ("ipv6.addresses", "ipv6.gateway", "ipv6.dns", "ipv6.dns-search")
+        wanted.update({name: "" for name in named if old[name]})
+    return await _set(rctx, "IPv6", target, wanted, old)
 
 
 async def mac(rctx, args: dict, secret: dict) -> dict:
@@ -134,13 +143,14 @@ async def autoconnect(rctx, args: dict, secret: dict) -> dict | None:
     waiting = [port.iface for port in (await nm.ports(rctx)).values()
                if port.type == "ethernet" and port.state == "disconnected"]
 
-    async def keep() -> None:
-        await out(rctx, _modify(target.uuid, wanted, False))
     if not (args["on"] and target.type in nmcli.CABLE and not target.active and waiting):
-        return await keep()
+        return await nm.direct(rctx, _modify(target.uuid, wanted, False))
 
     async def apply() -> None:
-        await out(rctx, _modify(target.uuid, wanted, True))
+        await nm.call(rctx, _modify(target.uuid, wanted, True))
+
+    async def keep() -> None:
+        await nm.call(rctx, _modify(target.uuid, wanted, False))
     old = await nm.values(rctx, target.uuid, list(wanted))
     return await nm.change(rctx, f"Joining {target.name} by itself", waiting, apply,
                            [_modify(target.uuid, old, True), *(nm.back("port", iface, "-") for iface in waiting)],
@@ -150,4 +160,4 @@ async def autoconnect(rctx, args: dict, secret: dict) -> dict | None:
 async def metered(rctx, args: dict, secret: dict) -> None:
     nm.settled(rctx)
     target = await nm.profile(rctx, args["uuid"])
-    await out(rctx, _modify(target.uuid, {"connection.metered": args["value"]}, False))
+    await nm.direct(rctx, _modify(target.uuid, {"connection.metered": args["value"]}, False))

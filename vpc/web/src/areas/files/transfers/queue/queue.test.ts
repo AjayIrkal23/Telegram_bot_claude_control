@@ -1,10 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FakeLink } from '../../../../core/testing/fakeLink.ts';
+import { VpcError } from '../../../../core/net/error.ts';
 import { sumOf } from '../lib/sum.ts';
+import { pickedFiles } from '../lib/tree.ts';
 import { data, file, line, type Disk } from '../testing/disk.ts';
 import { items, online, pcs, send, settle, states, withQueue } from '../testing/queue.ts';
 import * as control from './control.ts';
-import { onOver, queue } from './store.ts';
+import { clearQueue, onOver, queue } from './store.ts';
 
 let mercy: Disk;
 let links: Record<string, FakeLink>;
@@ -74,7 +76,7 @@ describe('one file', () => {
     for (let i = 0; i < 100 && items()[0].state === 'checks'; i += 1) await settle();
     expect(states()).toEqual(['film.mp4 done']);
     expect(line.sent.map(({ offset, bytes }) => [offset, bytes])).toEqual([[0, 33 << 20], [33 << 20, 0]]);
-  });
+  }, 20_000);                                                                 // 33 MB are hashed twice: more than 5 s on a busy PC
 
   it('is empty, and arrives too', async () => {
     send([file('empty', 0)]);
@@ -136,6 +138,24 @@ describe('one file', () => {
     expect(states()).toEqual(['a done']);
   });
 
+  it('that another app shared is let go when he takes it off the list, so that it is not sent again', async () => {
+    const told = vi.fn();
+    const end = onOver(told);
+    mercy.free = 0;
+    control.send(pickedFiles([file('p.jpg')]), { pc: 'mercy', dir: { path: '/d' } }, ['7']);
+    await settle();
+    control.dropBatch(queue.get().batches[0].id);
+    mercy.free = 1e12;
+    line.spoil = 9;
+    control.send(pickedFiles([file('q.jpg')]), { pc: 'mercy', dir: { path: '/d' } }, ['8']);
+    await settle();
+    await settle(1000);
+    expect(states()).toEqual(['q.jpg failed']);
+    clearQueue();
+    expect(told.mock.calls.map(([item]) => item.shared)).toEqual(['7', '8']);
+    end();
+  });
+
   it('says that it cannot be read any more, in place of trying for ever', async () => {
     const gone = file('gone');
     const unreadable = () => Promise.reject(new DOMException('gone', 'NotReadableError'));
@@ -146,6 +166,26 @@ describe('one file', () => {
     control.chooseAgain(items()[0].id, file('gone'));
     await settle();
     expect(states()).toEqual(['gone done']);
+  });
+
+  it('has its part taken from the PC when the line is back, if he stopped it while the line was broken, and not if he sends it again first', async () => {
+    let away = true;
+    mercy.more['transfers.cancel'] = () => { if (away) throw new VpcError('offline', ''); return true; };
+    for (const again of [false, true]) {
+      line.breaks = [1200, 0, 0, 0, 0, 0];
+      send([file(again ? 'b' : 'a')]);
+      await settle();
+      const [{ id }] = items().slice(-1);
+      away = true;
+      const before = mercy.of('transfers.cancel').length;
+      control.stop([id]);
+      await settle();
+      if (again) control.retry([id]);
+      away = false;
+      online();
+      await settle(1000);
+      expect(mercy.of('transfers.cancel').length - before).toBe(again ? 1 : 2);
+    }
   });
 
   it('goes to the root service for a folder of root, counted before it leaves, and begins as another file when it was damaged', async () => {

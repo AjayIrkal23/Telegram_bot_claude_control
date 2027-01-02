@@ -101,6 +101,16 @@ async def test_signed_actions_go_on_unchanged(w):
 
 
 @in_world()
+async def test_a_long_text_in_another_script_fits_to_vpc_root(w):
+    b = await w.browser(unlocked=True)
+    w.root.acts["net.wifi.scan"] = {"result": None}
+    body = json.dumps({"act": "net.wifi.scan", "args": {"text": "é" * 900_000}}, ensure_ascii=False)
+    await b.ws.send_str(json.dumps({"t": "root", "id": 1, "body": body, "sig": "s"}, ensure_ascii=False))
+    assert (await b.until(lambda m: m["t"] == "res" and m["id"] == 1))["ok"]
+    assert w.root.of("act")[0]["body"] == body
+
+
+@in_world()
 async def test_signed_actions_keep_their_order(w):
     b = await w.browser(unlocked=True)
     w.root.acts["net.wifi.scan"] = {"result": None}
@@ -114,14 +124,16 @@ async def test_signed_actions_keep_their_order(w):
 async def test_what_goes_to_vpc_root_under_its_own_name(w):
     b = await w.browser()
     w.root.answers["passkey_options"] = {"challenge": "c"}
-    w.root.answers["passkey_register"] = None
+    w.root.answers["login_pass"] = {"pass": "a.b"}
     w.root.answers["bio_enroll"] = {"reply": {"iv": "i", "ct": "c"}}
     assert (await b.ask("passkey_options"))["data"] == {"challenge": "c"}
-    await b.ask("passkey_register", cred_id="1", spki="2", alg=-7, client_data="3", auth_data="4", other="no")
-    call, = w.root.of("passkey_register")
+    await b.ask("login_pass", host="pc-girni.docketrun.in", other="no")
+    call, = w.root.of("login_pass")
     assert {k: v for k, v in call.items() if k != "id"} == {
-        "op": "passkey_register", "sid": b.ready["sid"], "cred_id": "1", "spki": "2", "alg": -7, "client_data": "3",
-        "auth_data": "4"}
+        "op": "login_pass", "sid": b.ready["sid"], "host": "pc-girni.docketrun.in"}
+    # a new passkey is added by a signed act only (6.2), so that nothing that runs as him can add one
+    assert (await b.ask("passkey_register", cred_id="1"))["code"] == "bad_args"
+    assert not w.root.of("passkey_register")
     assert (await b.ask("bio_enroll", seal={"a": 1}))["data"]["reply"]["ct"] == "c"
     w.root.answers["unlock"] = {"unlocked_until": None, "need": "pin"}
     assert (await b.ask("unlock", seal={}))["data"]["need"] == "pin"

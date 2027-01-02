@@ -38,20 +38,22 @@
   justify-content: space-between;
   gap: 0 var(--space-12);
   padding: var(--space-8) 0;
-  border-bottom: var(--hairline);
-}
-
-.gestures > div:last-child {
-  border-bottom: 0;
 }
 
 .gestures dd {
   color: var(--hint);
 }
 
+/* One column that never grows past its box: a panel of 240 px would cut every row off at the right. */
 .controls {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-20);
+}
+
+/* The three words of Quality have room in that narrowest panel only with less around them. */
+.controls [role='tablist'] > button {
+  padding: 0 var(--space-4);
 }
 
 .group {
@@ -72,4 +74,13 @@
 
 .keys > * {
   flex: 1 0 auto;
+}
+
+.keys + .note {
+  color: var(--hint);
+  font-size: var(--size-note);
+}
+
+:not(.group) > .keys + .note {
+  margin-top: var(--space-12);
 }

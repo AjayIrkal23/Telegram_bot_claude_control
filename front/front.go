@@ -2,11 +2,8 @@ package main
 
 import (
 	"bufio"
-	"bytes"
 	"crypto/sha256"
-	"crypto/subtle"
 	"crypto/tls"
-	"encoding/json"
 	"errors"
 	"io"
 	"log"
@@ -29,13 +26,16 @@ const (
 )
 
 type front struct {
-	keys     map[string][sha256.Size]byte // name of a PC -> SHA-256 of its key
-	pools    map[string]*pool             // name of a PC -> its links
-	tls      *tls.Config                  // for links; a visitor's TLS ends on the PC
-	places   chan struct{}                // one for each unproven connection
-	unproven *limiter
-	served   atomic.Int64
-	refused  atomic.Int64
+	keys      map[string][sha256.Size]byte // name of a PC -> SHA-256 of its key
+	pools     map[string]*pool             // name of a PC of keys -> its links
+	names     *names                       // the PCs that came in with the join secret; nil without JOIN_KEYS
+	blocked   map[string]bool              // names that are refused whatever they bring
+	needProxy bool                         // every connection has to come with the line of the proxy
+	tls       *tls.Config                  // for links; a visitor's TLS ends on the PC
+	places    chan struct{}                // one for each unproven connection
+	unproven  *limiter
+	served    atomic.Int64
+	refused   atomic.Int64
 }
 
 func newFront(keys map[string][sha256.Size]byte, cert tls.Certificate) *front {
@@ -98,6 +98,11 @@ func (f *front) identify(conn duplex) (serve func() bool) {
 	}
 	conn.SetDeadline(time.Now().Add(helloTime))
 	r := bufio.NewReader(conn)
+	if f.needProxy { // without the line every connection behind the proxy would count as one address
+		if line, _ := r.Peek(9); string(line) != "PROXY TCP" {
+			return nil
+		}
+	}
 	addr, err := readProxy(r, peer)
 	if err != nil {
 		return nil
@@ -118,44 +123,17 @@ func (f *front) identify(conn duplex) (serve func() bool) {
 		return nil
 	}
 	if slices.Contains(h.protos, linkProto) {
-		return f.greet(conn, r, h)
+		return f.greet(conn, r, h, addr)
 	}
 	p := f.pools[h.name]
+	if p == nil {
+		p = f.names.find(h.name)
+	}
 	if p == nil {
 		return nil
 	}
 	conn.SetDeadline(time.Time{})
 	return func() bool { return f.serveVisitor(conn, r, h, addr, p) }
-}
-
-// greet finishes the TLS handshake with a PC and checks the key in its first line.
-func (f *front) greet(conn duplex, r *bufio.Reader, h hello) func() bool {
-	conn.SetDeadline(time.Now().Add(greetTime))
-	secure := tls.Server(replay{conn, io.MultiReader(bytes.NewReader(h.raw), r)}, f.tls)
-	lines := bufio.NewReader(secure)
-	line, err := lines.ReadSlice('\n')
-	var pc struct {
-		V    int
-		Host string
-		Key  string
-	}
-	if err != nil || json.Unmarshal(line, &pc) != nil || pc.V != 1 {
-		return nil
-	}
-	want, known := f.keys[pc.Host]
-	got := sha256.Sum256([]byte(pc.Key))
-	if subtle.ConstantTimeCompare(got[:], want[:]) != 1 || !known {
-		return nil
-	}
-	if _, err := io.WriteString(secure, `{"ok":true}`+"\n"); err != nil {
-		return nil
-	}
-	conn.SetDeadline(time.Time{})
-	l := &link{conn: secure, r: lines, ended: make(chan struct{})}
-	return func() bool {
-		l.run(f.pools[pc.Host])
-		return true
-	}
 }
 
 // serveVisitor passes the bytes of a visitor on to a link of his PC, while the goroutine of that link passes those of the PC back.
@@ -165,22 +143,30 @@ func (f *front) serveVisitor(conn duplex, r *bufio.Reader, h hello, addr netip.A
 		return false
 	}
 	defer p.from.leave(from, 0)
+	if p.among != nil {
+		if !p.among.enter() {
+			return false
+		}
+		defer p.among.leave()
+	}
 	if !p.enter(from) {
 		return false
 	}
 	defer p.leave()
 
-	v := &visitor{conn, make(chan struct{})}
-	first := append(openLine(addr), h.raw...)
+	v := &visitor{conn: conn, ended: make(chan struct{}), first: append(openLine(addr), h.raw...)}
 	until := time.Now().Add(linkWait)
 	l := p.take(from, until)
-	for l != nil && !l.open(v, first) {
+	for l != nil && !l.open(v, v.first) {
 		l = p.take(from, until)
 	}
 	if l == nil {
 		return false
 	}
 	f.served.Add(1)
+	v.await(l)
+	r.Peek(1) // what comes now, or that he leaves, ends the looking for another link; the copy below meets the same
+	l = v.settle()
 	copyHalf(l.conn, conn, r)
 	close(v.ended)
 	// When the PC has hung up first, he may still be sending. Closing a connection with unread bytes in it destroys what is on its way back to him, so

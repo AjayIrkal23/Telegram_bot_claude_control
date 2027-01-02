@@ -14,7 +14,8 @@ class WayBack:
     def __init__(self, core):
         self.config, self.run, self.runner = core.config, core.run, core.runner
 
-    async def _command(self, argv: list[str]) -> str:
+    async def command(self, argv: list[str]) -> str:
+        """Its output; a command that fails raises with its last line."""
         rc, out, err = await self.run(argv, timeout=20)
         if rc != 0:
             said = (err or out).strip().splitlines()
@@ -39,11 +40,11 @@ class WayBack:
     async def _checkpoint(self, devices, seconds: float, new_profiles: bool) -> str:
         """For just these ports; "" when the change touches none. flag 2: a rollback also deletes the profiles that
         were made since."""
-        paths = [self._path(await self._command(["busctl", "--json=short", "call", *undo.NM, "GetDeviceByIpIface",
-                                                 "s", name])) for name in devices]
+        paths = [self._path(await self.command(["busctl", "--json=short", "call", *undo.NM, "GetDeviceByIpIface",
+                                                "s", name])) for name in devices]
         if not paths:
             return ""
-        return self._path(await self._command(
+        return self._path(await self.command(
             ["busctl", "--json=short", "call", *undo.NM, "CheckpointCreate", "aouu", str(len(paths)), *paths,
              str(round(seconds)), "2" if new_profiles else "0"]))
 
@@ -60,9 +61,9 @@ class WayBack:
             store.write(self._note(change), json.dumps(
                 {"id": change.id, "kind": change.kind, "what": change.what, "state": "armed", "boot": undo.boot(),
                  "checkpoint": change.point, "undo": change.undo, "msg": ""}).encode())
-            await self._command(["systemd-run", f"--unit={self._timer(change)}", f"--on-active={round(change.seconds)}",
-                                 "--timer-property=AccuracySec=1s", "/usr/bin/python3", "-I",
-                                 "/opt/vpc/vpc/root/undo.py", change.id])
+            await self.command(["systemd-run", f"--unit={self._timer(change)}", f"--on-active={round(change.seconds)}",
+                                "--timer-property=AccuracySec=1s", "/usr/bin/python3", "-I",
+                                "/opt/vpc/vpc/root/undo.py", change.id])
             await self.outdate(undo.everything(change.undo) | {f"port:{name}" for name in devices})
         except BaseException:
             undo.drop(self._note(change))
@@ -94,8 +95,8 @@ class WayBack:
                 return undo.perform(self._note(change), self.runner)
         found = await asyncio.get_running_loop().run_in_executor(None, work)
         await self.quiet(["systemctl", "stop", f"{self._timer(change)}.timer"])
-        if not found or found["state"] != "failed" or undo.nothing_left(found) or found.get("unsaved"):
-            undo.drop(self._note(change))       # else the steps that failed stay, and the next start tries them again
+        if not undo.stays(found):
+            undo.drop(self._note(change))
         return found["msg"] if found and found["state"] == "failed" else ""
 
     async def keep(self, change) -> bool:
@@ -128,10 +129,11 @@ class WayBack:
             except store.Broken:
                 return False
         found = []
-        for path in sorted(self.config.state_dir.glob("pending-*.json"), key=older):
+        for again, path in sorted((older(path), path) for path in self.config.state_dir.glob("pending-*.json")):
             with undo.lock(self.config.state_dir):
                 data = undo.perform(path, self.runner, again=True)
-                undo.drop(path)
+                if again or not undo.stays(data):
+                    undo.drop(path)
             if data:
                 found.append(data)
             try:

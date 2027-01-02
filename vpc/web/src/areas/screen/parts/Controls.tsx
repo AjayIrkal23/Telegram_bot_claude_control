@@ -7,7 +7,7 @@ import type { InputState, Stage } from '../stage.ts';
 import type { Kept, ViewerState } from '../types/view.ts';
 import { DIRECT, RELAY_LONG, useKeyNames } from '../words.ts';
 import { DataRow } from './DataRow.tsx';
-import { openInBrowser } from './Notices.tsx';
+import { NoInput, openInBrowser } from './Notices.tsx';
 import css from './sheets.module.css';
 
 export type ControlsProps = {
@@ -15,9 +15,11 @@ export type ControlsProps = {
   /** The map of the monitors, where there is room for it. */
   monitors?: ReactNode;
   /** Where no row of buttons is below the picture, keys and clipboard stand here too. */
-  onPaste?: () => void; onCopy?: () => void; onKey?: () => void;
-  /** What the fingers of a phone do. */
-  onFingers: () => void;
+  onPaste?: () => void; onCopy?: () => void;
+  /** Something was sent: a sheet closes, so that he sees what it did. */
+  onKey?: () => void;
+  /** What the fingers of a phone do: the sheet of a phone has the row, the panel of a computer does not. */
+  onFingers?: () => void;
   /** Where no bar above the picture has these buttons. */
   full: boolean; onFull?: () => void;
 };
@@ -32,10 +34,15 @@ export function Combos({ stage, typing, onKey }: { stage: Stage | null; typing: 
   const { actions } = useSession();
   const { combos } = useKeyNames();
   return (
-    <div className={css.keys}>
-      {combos.map(({ id, label, code, mods }) => <Button key={id} disabled={!typing} onClick={() => { stage?.hands.tap(code, mods); onKey?.(); }}>{label}</Button>)}
-      {actions.has('power.lock') && <Button onClick={() => act('power.lock')}>Lock</Button>}
-    </div>
+    <>
+      {onKey && !typing && <NoInput />}
+      {/* A press must not take the keyboard from the picture's field: he goes on typing after Alt+Tab. */}
+      <div className={css.keys} onPointerDown={(event) => event.preventDefault()}>
+        {combos.map(({ id, label, code, mods }) => <Button key={id} disabled={!typing} onClick={() => { stage?.hands.tap(code, mods); onKey?.(); }}>{label}</Button>)}
+        {actions.has('power.lock') && <Button onClick={() => act('power.lock')}>Lock</Button>}
+      </div>
+      {!isPhone && <p className={css.note}>Ctrl+Alt+Shift takes the keyboard back.</p>}
+    </>
   );
 }
 
@@ -84,7 +91,8 @@ export function Controls({ stage, view, input, kept, keep, monitors, onPaste, on
         )}
         {IS_MAC && <Row title="⌘ acts as Ctrl" end={<Toggle label="⌘ acts as Ctrl" checked={kept.cmdIsCtrl} onChange={(on) => keep({ cmdIsCtrl: on })} />} />}
         {pc.shared && typing && (
-          <Row title="Only look" note="Your input stops" end={<Toggle label="Only look" checked={false} onChange={() => stage?.viewer.send({ t: 'give_control' })} />} />
+          <Row title="Only look" note="Your input stops"
+            end={<Toggle label="Only look" checked={false} onChange={() => { stage?.viewer.send({ t: 'give_control' }); onKey?.(); }} />} />
         )}
         {inTelegram && !isPhone && (
           <Row title="Open in browser" note={`Every key goes to ${pc.name} there. The browser is connected separately once.`} icon={IconArrowUpRight} onClick={() => openInBrowser(pc.name)} />

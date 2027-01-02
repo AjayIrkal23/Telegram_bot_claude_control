@@ -1,22 +1,21 @@
 """Files from this PC to another PC of ours (contracts 22.6), as `GET /dl/<token>?to=<name>&up=<tokens>&copy=<number>`.
 
 The page, unlocked on both, asks the other PC for one address per file and hands them over here; this PC sends the files
-itself, also when the page is closed. What comes from outside is only the name of a PC of `pcs.json` and the tokens; the
-address is put together here, so nobody can have the files sent to somewhere else."""
+itself, also when the page is closed. What comes from outside is only the name of a PC of the list (vpc/common/pcs.py) and
+the tokens; the address is put together here, so nobody can have the files sent to somewhere else."""
 
 import asyncio
-import json
 import os
 import re
 import ssl
+from collections.abc import Mapping
 
 import aiohttp
 from aiohttp import web
 from aiohttp.resolver import ThreadedResolver
 
-from ..common import mask
+from ..common import mask, pcs
 from ..common.files.paths import shown
-from ..common.protect import PCS
 from ..common.protocol import VpcError
 from .config import testing
 from .transferpush import ANSWER, FOR_ALL, Failed, Push
@@ -46,12 +45,28 @@ class _Way(ThreadedResolver):
         return [{**one, "hostname": host} for one in await super().resolve(self.server, self.port, family)]
 
 
+class _Others(Mapping):
+    """name -> host of the other PCs of the list, as it stands now: one may join or leave while we run."""
+
+    def __init__(self, me: str):
+        self.me = me
+
+    def _now(self) -> dict[str, str]:
+        return {p.name: p.host for p in pcs.known(self.me) if p.host}
+
+    def __getitem__(self, name):
+        return self._now()[name]
+
+    def __iter__(self):
+        return iter(self._now())
+
+    def __len__(self):
+        return len(self._now())
+
+
 class Copies:
     def __init__(self, app, book):
-        self.app, self.book = app, book
-        pcs = json.loads(PCS.read_text("utf-8"))
-        self.others = {pc["name"]: pc["host"] for pc in pcs if pc["name"] != app.pc}
-        self.origin = f"https://{pcs[0]['host']}"  # the page that every PC accepts (contracts 2)
+        self.app, self.book, self.others = app, book, _Others(app.pc)
         self.all: dict[str, Copy] = {}
 
     def session(self) -> aiohttp.ClientSession:
@@ -96,13 +111,9 @@ class Copies:
                 raise VpcError("busy", "Several copies are running already. Try again when one is over.")
             copy = self.all[id] = Copy(self, id, token, query["to"], host, of, size)
         copy.add(at, token.items, up)
-        detail = {
-            "act": "files.download",
-            "args": mask.args("files.download", {"items": token.items}),
-            "to": copy.to,
-            "files": len(up),
-        }
-        self.app.spawn(token.ctx.root.log("use", detail))
+        # everything inside `args`: vpc-root refuses a line that has more than contracts 16 name
+        said = mask.args("files.download", {"items": token.items}) | {"to": copy.to, "files": len(up)}
+        self.app.spawn(token.ctx.root.log("use", {"act": "files.download", "args": said}))
         return web.json_response({"id": copy.id})
 
     def end(self, device: str | None) -> None:
@@ -114,7 +125,8 @@ class Copies:
 class Copy:
     def __init__(self, copies: Copies, id: str, token, to: str, host: str, of: int, size: int):
         self.copies, self.app, self.book, self.id, self.ctx = copies, copies.app, copies.book, id, token.ctx
-        self.to, self.host, self.of, self.size, self.origin = to, host, of, size, copies.origin
+        self.to, self.host, self.of, self.size = to, host, of, size
+        self.origin = f"https://{host}"  # the target's own page, which every PC accepts (contracts 22.6)
         self.waiting: asyncio.Queue = asyncio.Queue()
         self.seen: set[int] = set()
         self.over = 0  # a bit for each file that is there
@@ -146,8 +158,9 @@ class Copy:
             for _ in range(LANES):
                 self.waiting.put_nowait(None)
 
-    def stop(self) -> None:
-        self._end("cancelled")
+    def stop(self, code: str | None = None) -> None:
+        """code: why it failed, when it was not he who stopped it."""
+        self._end("failed" if code else "cancelled", code)
         self.task.cancel()
 
     def _end(self, state: str, code: str | None = None) -> None:
@@ -179,7 +192,7 @@ class Copy:
                 one = await asyncio.wait_for(self.waiting.get(), IDLE)
             except asyncio.TimeoutError:  # the page was closed before it had handed all of them over
                 return
-            if one is None:
+            if one is None or self.row["state"] != "running":  # stopped, also when the cancellation got lost (3.10)
                 return
             n, path, token = one
             self.sent[n] = 0

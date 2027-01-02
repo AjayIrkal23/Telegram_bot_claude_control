@@ -1,5 +1,7 @@
-import { haptic } from '../../../core/index.ts';
+import { haptic, toast } from '../../../core/index.ts';
+import type { Point } from '../types/view.ts';
 import type { Hands } from './hands.ts';
+import { onApple } from './keys.ts';
 import { Typing } from './typing.ts';
 
 /** Joins the events of the page to `Hands`. Every function here returns the one that takes the listeners off again. */
@@ -10,16 +12,25 @@ function listen(target: EventTarget, events: Record<string, (event: any) => void
   return () => { for (const [name, heard] of Object.entries(events)) target.removeEventListener(name, heard, options); };
 }
 const never = (event: Event) => event.preventDefault();
+const WHEEL_PX = [1, 16, 300];                                       // of a pixel, a line and a page of the wheel, where it moves the view
 
 /** The picture (`picture`), or the mouse area of a phone. */
 export function bindSurface(element: HTMLElement, hands: Hands, picture: boolean, focus: () => void): Off {
   const { surface, gestures, mouse } = hands;
   const own = new Set<number>();                                     // fingers that began here: one from elsewhere means nothing
-  const isMouse = (event: PointerEvent) => event.pointerType !== 'touch';
+  // On the picture a mouse or a pen stands on the place it means. The mouse area knows only ways: there each of them is a finger.
+  const isMouse = (event: PointerEvent) => picture && event.pointerType !== 'touch';
+  let grip: Point | null = null;                                     // he only looks, and the mouse has the view here
   const mouseMoved = (event: PointerEvent) => {
-    if (!picture || hands.looks) return;
+    const at = surface.inBox(event);
+    if (hands.looks) {
+      if (grip && event.buttons) surface.pan(at.x - grip.x, at.y - grip.y);
+      grip = event.buttons ? at : null;
+      return;
+    }
+    grip = null;
     surface.mouse(!mouse.relative);
-    mouse.move({ ...surface.inBox(event), dx: event.movementX, dy: event.movementY, buttons: event.buttons });
+    mouse.move({ ...at, dx: event.movementX, dy: event.movementY, buttons: event.buttons });
   };
   const moved = (event: PointerEvent) => {
     if (isMouse(event)) { mouseMoved(event); return; }
@@ -35,8 +46,10 @@ export function bindSurface(element: HTMLElement, hands: Hands, picture: boolean
     pointerenter: () => surface.measure(),
     pointerdown: (event: PointerEvent) => {
       surface.measure();
+      if (!isMouse(event) && event.button > 0) return;               // of a mouse on the mouse area only its main button is a finger
       try { if (!mouse.relative) element.setPointerCapture(event.pointerId); } catch { /* it is up again already */ }
-      if (isMouse(event)) { if (picture) focus(); mouseMoved(event); return; }
+      // Not on a phone: its keyboard would open, and the picture move away under the click.
+      if (isMouse(event)) { if (!hands.byText) focus(); mouseMoved(event); return; }
       event.preventDefault();                                        // no click after it, and the phone's keyboard stays
       surface.mouse(false);
       if (!gestures.busy) { hands.onPicture = picture; own.clear(); }
@@ -55,7 +68,9 @@ export function bindSurface(element: HTMLElement, hands: Hands, picture: boolean
     lostpointercapture: lost,
     wheel: (event: WheelEvent) => {
       event.preventDefault();
-      if (!hands.looks || event.ctrlKey) mouse.wheel(event, surface.inBox(event));
+      if (!hands.looks || event.ctrlKey) { mouse.wheel(event, surface.inBox(event)); return; }
+      const px = WHEEL_PX[event.deltaMode] ?? 1;                     // the unit first: Firefox then keeps to it
+      surface.pan(-event.deltaX * px, -event.deltaY * px);
     },
     // Without these an iPhone scrolls, enlarges and offers to copy, and a browser goes back with the side button of a mouse.
     touchstart: never, touchmove: never, gesturestart: never, gesturechange: never,
@@ -102,7 +117,8 @@ export function bindField(field: HTMLTextAreaElement, hands: Hands, paste: (text
       const code = Typing.named(event);
       if (!code) return;
       never(event);
-      hands.tap(code, [event.ctrlKey && 'ControlLeft', event.altKey && 'AltLeft', event.metaKey && 'MetaLeft', event.shiftKey && 'ShiftLeft'].filter((one) => one !== false));
+      const command = onApple() ? 'ControlLeft' : 'MetaLeft';        // an iPad or iPhone has no switch for it: ⌘C is meant as copy
+      hands.tap(code, [event.ctrlKey && 'ControlLeft', event.altKey && 'AltLeft', event.metaKey && command, event.shiftKey && 'ShiftLeft'].filter((one) => one !== false));
     },
     keyup: (event: KeyboardEvent) => { if (!hands.byText) keys.up(event); },
     input: (event: InputEvent) => typing.read(event.isComposing),
@@ -111,7 +127,7 @@ export function bindField(field: HTMLTextAreaElement, hands: Hands, paste: (text
     paste: (event: ClipboardEvent) => {
       never(event);
       const text = event.clipboardData?.getData('text/plain');
-      if (text) paste(text);
+      if (text) paste(text); else toast('There is no text to paste.', 'warn');      // mostly a picture or a file
     },
   });
 }

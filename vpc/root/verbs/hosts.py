@@ -46,11 +46,21 @@ def _find(lines: list[str], ip: str, name: str) -> int | None:
     return None
 
 
+def _needed(ip: str, name: str) -> bool:
+    """What programs of the system look for: localhost and the name of the PC, for which Debian has 127.0.1.1. Another
+    name for the PC itself is one that he added."""
+    name, own = name.lower(), os.uname().nodename.lower()
+    return ipaddress.ip_address(ip).is_loopback and (
+        ip == "127.0.1.1" or name.startswith(("localhost", "ip6-")) or name == own or name.startswith(f"{own}."))
+
+
 def edited(text: str, add: list[tuple[str, str]], remove: list[tuple[str, str]]) -> str:
     """Everything else in the file stays as it is, letter for letter."""
-    lines = text.splitlines()
+    lines = text.split("\n")        # not splitlines(): it also breaks at characters that end no line for the system
+    if not lines[-1]:
+        lines.pop()
     for ip, name in remove:
-        if ipaddress.ip_address(ip).is_loopback:        # programs of the system look for these names
+        if _needed(ip, name):
             raise VpcError("refused", f"The PC needs its own entry {ip} {name}.")
         if (number := _find(lines, ip, name)) is None:
             raise VpcError("not_found", f"There is no entry {ip} {name}.")

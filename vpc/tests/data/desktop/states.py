@@ -37,6 +37,29 @@ def girni():
     return [3, monitors, [[0, 0, 1.0, 0, True, [specs[0]], {}]], {"layout-mode": _v("u", 2)}]
 
 
+class Refused(Exception):
+    pass
+
+
+def _fits_together(state, logical, current):
+    """Mutter's own rules for the places, with its words (seen on a private Mutter 42)."""
+    sizes = {(spec[0], m[0]): (m[1], m[2]) for spec, modes, _ in state[1] for m in modes}
+    boxes = []
+    for x, y, scale, transform, _, names, _ in logical:
+        w, h = sizes[names[0][0], current[names[0][0]]][::-1 if transform % 2 else 1]
+        by = scale if state[3]["layout-mode"]["data"] == 1 else 1
+        boxes.append((x, y, x + round(w / by), y + round(h / by)))
+    if min(b[0] for b in boxes) or min(b[1] for b in boxes):
+        raise Refused("Logical monitors positions are offset")
+    for one in boxes:
+        shared = [(min(one[2], b[2]) - max(one[0], b[0]), min(one[3], b[3]) - max(one[1], b[1]))
+                  for b in boxes if b is not one]
+        if any(w > 0 and h > 0 for w, h in shared):
+            raise Refused("Logical monitors overlap")
+        if shared and not any(min(both) == 0 and max(both) > 0 for both in shared):
+            raise Refused("Logical monitors not adjacent")
+
+
 def applied(state, args):
     """What Mutter holds after `ApplyMonitorsConfig` with these arguments, as busctl took them."""
     serial, method, count, *rest = args[:-1]
@@ -53,6 +76,7 @@ def applied(state, args):
             current[connector] = mode
         logical.append([int(x), int(y), float(scale), int(transform), primary == "true", names, {}])
     assert not rest
+    _fits_together(state, logical, current)
     if int(method) == 0:
         return state
     monitors = [[spec, [[*m[:6], ({"is-current": _v("b", True)} if current.get(spec[0]) == m[0] else {})]

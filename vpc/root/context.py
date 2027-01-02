@@ -9,8 +9,13 @@ from vpc.common.protocol import VpcError
 from . import areas
 from .audit import Audit, journal
 from .auth.devices import Devices
+from .auth.guesses import Guesses
+from .auth.invite import Invites
 from .auth.keys import RootKey
+from .auth.login import Login
 from .auth.pairing import Pairing
+from .auth.passes import Passes
+from .auth.peers import Peers
 from .auth.pin import Pins
 from .auth.sessions import Session, Sessions
 from .auth.signed import Signed
@@ -32,7 +37,7 @@ class Core:
 
     def __init__(self, config):
         self.config = config
-        self.clock = Clock(config.clock_file)
+        self.clock = Clock(config.clock_file, told=config.clock_synced)
         self.store = Store(config.state_dir, self.clock)
         config.run_dir.mkdir(parents=True, exist_ok=True, mode=0o755)
         self.audit = Audit(config.log_dir, config.pc, self.clock)
@@ -43,13 +48,24 @@ class Core:
         self._tasks: set[asyncio.Task] = set()
         self.tickets, self.notices = Tickets(self), Notices(self)
         self.sessions, self.devices, self.pins = Sessions(self), Devices(self), Pins(self)
+        self.guesses, self.login, self.passes = Guesses(self), Login(self), Passes(self)
         self.pairing, self.web, self.unlocking, self.signed = Pairing(self), Web(self), Unlocking(self), Signed(self)
+        self.caa: bool | None = None            # what the door found in the DNS (section 4)
         self.changes, self.jobs = Changes(self), Jobs(self)
+        self.peers, self.invites = Peers(self), Invites(self)
+        config.peer_bots = self.peers.bot_ids
         self.push = None                        # notifications on his phones, when the area `push` is there
         self.on_lock: list = []                 # what areas have to end when everything is locked: plain functions
 
     async def set_up(self) -> None:
         """setup(core) of every area that has one, before the socket opens. One that fails stops nobody else."""
+        try:
+            self.invites.look_moved()           # a new address: the other PCs have to hear of it (27.8)
+            # A write that was cut off leaves the files behind peers.json. A broken one is no empty list.
+            if "peers" not in self.store.broken and (self.config.setup / "page.json").is_file():
+                self.peers.write()
+        except Exception as error:
+            self.broke(error)
         for setup in self.areas.setups:
             try:
                 done = setup(self)
@@ -100,7 +116,7 @@ class Core:
         """Once a second: what ends by itself."""
         while True:
             self.clock.look()
-            for part in (self.sessions, self.devices, self.web, self.changes, self.jobs, self.tickets):
+            for part in (self.sessions, self.devices, self.web, self.changes, self.jobs, self.tickets, self.audit):
                 try:
                     part.sweep()
                 except Exception as error:      # the others still have to end what is theirs

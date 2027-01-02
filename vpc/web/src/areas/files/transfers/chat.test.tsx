@@ -88,7 +88,7 @@ it('never takes "I do not know" for a no', async () => {
   unmount();
   const { link } = await open();
   await settle(async () => link.set({ state: 'offline' }));
-  expect(screen.getByText('mercy does not answer')).toBeTruthy();
+  expect(screen.getByText('mercy does not answer.')).toBeTruthy();
   expect(screen.queryByText(YES)).toBeNull();
 });
 
@@ -116,8 +116,9 @@ it('shows the folders into which the chat may save, and takes one back', async (
   expect(pc.folders).toEqual(['/home/mercy/CODE_FILES/Reports']);
 });
 
-it('is not there on a PC without a bot', async () => {
-  await open({ caps: { chat: false } });
+it('is not there on a PC without a bot, which is not asked either', async () => {
+  const { link } = await open({ caps: { chat: false } });
   expect(screen.getByText('mercy has no bot')).toBeTruthy();
   expect(screen.queryByRole('button', { name: /^Allow it/ })).toBeNull();
+  expect(link.ran.map(({ id }) => id)).not.toContain('chat.files');
 });

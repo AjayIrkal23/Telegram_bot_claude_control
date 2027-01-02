@@ -1,6 +1,6 @@
 import type { Row } from '../types.ts';
 
-export type Old = { pc: string; row: Row };
+export type Old = { pc: string; row: Row; there?: Row };
 /** Rows that say the same: thirty photos into one folder are one line. */
 export type Past = Old & { n: number; bytes: number };
 

@@ -25,7 +25,7 @@ class Repo:
         child = subprocess.Popen(["git", "-C", str(self.root), "-c", "user.name=Test", "-c", "user.email=test@example.org", *args],
                                  env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=True)
         try:
-            out, err = child.communicate(timeout=20)
+            out, err = child.communicate(timeout=120)       # only against one that hangs: `add` of 50,000 files takes 14 s under load
         finally:
             with suppress(ProcessLookupError):
                 os.killpg(child.pid, signal.SIGKILL)        # a `git fetch` that plain git has started can go on for hours

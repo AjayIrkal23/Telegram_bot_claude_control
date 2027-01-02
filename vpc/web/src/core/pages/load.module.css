@@ -1,0 +1,130 @@
+/* The figures of the PCs on Home. */
+.load th,
+.many th {
+  color: var(--hint);
+  font-size: var(--size-note);
+  font-weight: 400;
+  line-height: 20px;
+  text-align: left;
+}
+
+/* Each column ends where the picture of its PC ends, and the names of the figures stand in the first one. */
+.load {
+  display: grid;
+  width: 100%;
+}
+
+.load thead,
+.load tbody {
+  display: contents;
+}
+
+.load tr {
+  display: grid;
+  grid-template-columns: repeat(var(--pcs), minmax(0, 1fr));
+  column-gap: var(--space-16);
+}
+
+/* Where two pictures stand side by side (home.module.css), the figures of the first PC alone end below its own. */
+@container app (min-width: 21rem) {
+  .load[data-first] tr {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.load tr > :first-child {
+  position: absolute;
+}
+
+.load thead th {
+  display: flex;
+  justify-content: space-between;
+  padding: 0;
+}
+
+.load thead th:not(:nth-child(2)) {
+  justify-content: flex-end;
+}
+
+.load td {
+  padding: 0;
+}
+
+.load button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  width: 100%;
+  min-height: 44px;
+  margin: -2px 0;
+}
+
+.load td:not(:nth-child(2)) button {
+  justify-content: flex-end;
+}
+
+/* From three PCs: a row for each PC, its name at the left and the figures in three columns. */
+.many {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+
+.many thead th {
+  padding: 0;
+  text-align: right;
+}
+
+.many thead th:first-child {
+  width: 34%;
+  text-align: left;
+}
+
+.many thead th:last-child {
+  width: 30%;
+}
+
+.many tbody th {
+  color: var(--text);
+  font-size: var(--size-row);
+  overflow-wrap: anywhere;
+}
+
+.many td {
+  padding: 0;
+}
+
+.many button {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  width: 100%;
+  min-height: 44px;
+}
+
+.load i,
+.many i {
+  font-family: var(--mono);
+  font-style: normal;
+  white-space: nowrap;
+}
+
+.load td[data-old] i,
+.many td[data-old] i {
+  color: var(--hint);
+}
+
+.load button:focus-visible,
+.many button:focus-visible {
+  border-radius: var(--corner);
+}
+
+@media (hover: hover) {
+  .load button:hover,
+  .many button:hover {
+    border-radius: var(--corner);
+    background: var(--softer);
+    box-shadow: calc(-1 * var(--space-8)) 0 var(--softer), var(--space-8) 0 var(--softer);
+  }
+}

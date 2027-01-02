@@ -7,16 +7,18 @@
   padding: 0 var(--space-4) 0 var(--space-12);
 }
 
-.bar:has(> button:first-child) {
+/* [Back] has its own room around its sign. A name keeps to the edge of the page, whether it is a button or not. */
+.bar:has(> button[data-icon]:first-child) {
   padding-left: var(--space-4);
 }
 
+/* The name of the monitor gives way first: this one says where his input goes. */
 .owner {
   display: flex;
-  flex: 0 1 auto;
+  flex: none;
   align-items: center;
   gap: var(--space-6);
-  min-width: 0;
+  max-width: 8rem;
 }
 
 .owner b {
@@ -40,7 +42,17 @@
   font-weight: 600;
 }
 
-.monitor > span,
+/* A long name of a monitor has two lines before it is cut. */
+.monitor > span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+
 .path > span {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -56,6 +68,29 @@ button.monitor:active,
   display: flex;
   flex: 1 1 0;
   min-width: var(--target);
+  container-type: inline-size;
+}
+
+/* Where the whole words would end in "…", one word says the same. */
+.short {
+  display: none;
+}
+
+@container (max-width: 9rem) {
+  .long {
+    display: none;
+  }
+
+  .short {
+    display: inline;
+  }
+}
+
+/* And where that would, the dot alone: a tap on it tells the rest. */
+@container (max-width: 3.75rem) {
+  .path > span {
+    display: none;
+  }
 }
 
 /* Which way the picture comes: a dot in the colour of the PC for the short one, a ring for the long one. */
@@ -63,7 +98,7 @@ button.monitor:active,
   display: flex;
   align-items: center;
   gap: var(--space-6);
-  min-width: 0;
+  min-width: var(--target);
   max-width: 100%;
   min-height: var(--target);
   padding: 0 var(--space-4);
@@ -115,6 +150,10 @@ button.monitor:active,
   color: var(--line);
 }
 
+.tools button:disabled {
+  opacity: 0.45;
+}
+
 .tools[data-small] {
   padding: 0;
 }
@@ -134,7 +173,7 @@ button.monitor:active,
 
 .mouse button {
   flex: 1 0 4.5rem;
-  min-height: var(--row);
+  min-height: 48px;
   margin-left: -1px;             /* the line at the left of a row is cut off: only the one between two stays */
   border-top: var(--hairline);
   border-left: var(--hairline);
@@ -152,6 +191,10 @@ button.monitor:active,
   background: var(--soft);
 }
 
+.mouse button:disabled {
+  color: color-mix(in srgb, var(--text) 45%, transparent);
+}
+
 /* Five words side by side on the narrowest phones, and with a large font: as the tab bar of the app does it. */
 @container app (max-width: 23.375rem) {
   .tools button {
@@ -163,32 +206,4 @@ button.monitor:active,
   .tools button {
     font-size: calc(var(--size-tab) * 0.78);
   }
-}
-
-.keyBar {
-  flex: none;
-}
-
-.keyLine {
-  display: flex;
-  align-items: center;
-  padding-right: var(--space-4);
-}
-
-.keyLine > :first-child {
-  flex: 1;
-  min-width: 0;
-}
-
-.hide {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: var(--target);
-  height: var(--target);
-  border-radius: var(--corner);
-}
-
-.hide:active {
-  background: var(--soft);
 }

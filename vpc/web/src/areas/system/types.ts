@@ -13,6 +13,8 @@ export type Slow = {
   disks: Disk[]; temps: { label: string; c: number }[]; fans: { label: string; rpm?: number; pct?: number }[];
   smart: { dev: string; used_pct: number; spare_pct: number; media_errors: number; warning: boolean }[];
   power_w?: number; claude_sessions: number;
+  /** The processor's load of the last ten minutes, one value for six seconds, newest last. */
+  course?: number[];
 };
 export type Identity = { os: string; kernel: string; cpu: string; threads: number; ram_total: number; gpus: string[]; boot_at: number; reboot_required: string[] };
 
@@ -46,6 +48,3 @@ export type Simulation = { install: string[]; remove: string[]; upgrade: string[
 
 export type SessionRow = { id: string; user: string; type: string; state: string; remote: boolean; locked: boolean; idle_s: number | null };
 export type UserRow = { name: string; uid: number; full: string; admin: boolean; shell: string; me?: boolean };
-
-/** A change with a time to run, as the core keeps it (a planned restart: `kind` `count`). */
-export type Planned = { id: string; kind: string; what: string; endsAt: number; undo_act?: string };

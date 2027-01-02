@@ -22,27 +22,36 @@ type link struct {
 	conn  *tls.Conn
 	r     *bufio.Reader
 	ended chan struct{} // closed when nothing more goes from here to the visitor
+	pool  *pool
+	owes  time.Time // since when it owes a pong; zero: it owes none. Belongs to the mu of the pool
+	heard time.Time // when it came or sent its last pong. Belongs to the mu of the pool
 
-	mu      sync.Mutex  // held while a line is written, so that no ping can follow the open line
-	pings   int         // sent, and their pong not read yet
-	visitor *visitor    // nil while the link is idle
-	dead    bool        // no visitor may have it any more
-	timer   *time.Timer // idle: the next ping; open: the PC did not answer
-}
-
-type visitor struct {
-	conn  duplex
-	ended chan struct{} // closed when nothing more goes from here to the PC
+	mu       sync.Mutex  // held while a line is written, so that no ping can follow the open line
+	pings    int         // sent, and their pong not read yet
+	probed   bool        // it has the short time for its pong
+	visitor  *visitor    // nil while the link is idle, and again when he was moved to another
+	answered bool        // the PC has said something to him, or has ended the link: it is his for good
+	dead     bool        // no visitor may have it any more
+	timer    *time.Timer // idle: the next ping; open: the PC did not answer
 }
 
 // run stays with the link until it has ended, with or without a visitor. The caller closes the connection.
-func (l *link) run(p *pool) {
+func (l *link) run() {
+	p := l.pool
 	l.conn.SetReadDeadline(time.Now().Add(silence))
 	l.mu.Lock()
 	l.timer = time.AfterFunc(pingEvery, l.ping)
 	l.mu.Unlock()
 	if old := p.put(l); old != nil {
 		hangUp(old.conn)
+	}
+	if p.among != nil {
+		if old := p.among.trim(); old != nil {
+			hangUp(old.conn)
+		}
+	}
+	for _, other := range p.others(l) {
+		other.probe()
 	}
 
 	v := l.idle()
@@ -52,20 +61,25 @@ func (l *link) run(p *pool) {
 		close(l.ended)
 		return
 	}
-	l.timer.Stop() // the PC has answered; nobody else touches the timer of an open link
 	copyHalf(v.conn, l.conn, l.r)
 	close(l.ended)
 	<-v.ended // his goroutine still writes to this connection
 }
 
-// idle speaks the line protocol. It answers the visitor as soon as everything that comes is for him, and nil when the link has ended before.
+// idle speaks the line protocol. It answers the visitor as soon as everything that comes is for him, and nil when the link has ended before or is not his
+// any more.
 func (l *link) idle() *visitor {
 	for {
 		_, err := l.r.Peek(1)
 		l.mu.Lock()
 		v, owed := l.visitor, l.pings > 0
+		his := v != nil && !owed // then this is the first that is for him
+		if his {
+			l.answered = true
+			l.timer.Stop()
+		}
 		l.mu.Unlock()
-		if v != nil && !owed {
+		if his {
 			return v // also when the link has just ended: copying finds that out
 		}
 		if err != nil || !owed || !l.pong() {
@@ -77,16 +91,37 @@ func (l *link) idle() *visitor {
 func (l *link) ping() {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	if l.visitor != nil || l.dead {
+	l.send()
+}
+
+// probe asks a link that was here before the newest one whether it is still there: after a change in its network a PC dials anew, and what it had here
+// is dead without anybody having heard of it. It gets for its answer what a visitor would give it, not the whole silence, and only once: with each new
+// link that comes it would have more time. One that owes a pong already is not asked again.
+func (l *link) probe() {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.probed || l.visitor != nil || l.pings == 0 && !l.send() {
 		return
 	}
-	l.pings++
+	l.probed = true
+	l.conn.SetReadDeadline(time.Now().Add(answerTime))
+}
+
+// send writes a ping to an idle link. The caller holds mu.
+func (l *link) send() bool {
+	if l.visitor != nil || l.dead {
+		return false
+	}
+	if l.pings++; l.pings == 1 {
+		l.pool.asked(l)
+	}
 	l.conn.SetWriteDeadline(time.Now().Add(lineTime))
 	if _, err := io.WriteString(l.conn, `{"t":"ping"}`+"\n"); err != nil {
 		hangUp(l.conn) // idle() finds it closed
-		return
+		return false
 	}
 	l.timer.Reset(pingEvery)
+	return true
 }
 
 // pong reads the answer to a ping. It may come after the open line was sent, when the two passed each other on the way.
@@ -100,7 +135,11 @@ func (l *link) pong() bool {
 	defer l.mu.Unlock()
 	l.pings--
 	if l.visitor == nil {
+		l.probed = false
 		l.conn.SetReadDeadline(time.Now().Add(silence))
+	}
+	if l.pings == 0 {
+		l.pool.answered(l)
 	}
 	return true
 }

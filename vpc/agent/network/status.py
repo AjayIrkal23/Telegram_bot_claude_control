@@ -1,5 +1,6 @@
 """The topic `net` (contracts 10.4): the ports with what they carry, Wi-Fi as it is now, the internet, WARP, the proxy
-and the hotspot. Everything is read from nmcli, ip, iw and /sys; what cannot be read is empty, never made up.
+and the hotspot. Everything is read from nmcli, ip, iw and /sys (without NetworkManager: plain.py); what cannot be read
+is empty, never made up.
 
 The rates are read at every turn. What needs a program is read again only when a look at /sys and /proc shows that the
 network has changed, or after ten seconds (Wi-Fi signal, proxy), so that watching a page costs next to nothing."""
@@ -13,14 +14,15 @@ from pathlib import Path
 
 from ...root.verbs import nmcli
 from .. import env as programs
-from . import commands, counters, proxy
+from ..context import VpcError
+from . import commands, counters, plain, proxy, wifi
 
 SHOWN = ("wifi", "ethernet", "wireguard", "tun", "gsm")
 DEVICES = ["nmcli", "-t", "-f", "GENERAL,IP4,IP6", "device", "show"]
 GENERAL = ["nmcli", "-t", "-f", "CONNECTIVITY,WIFI-HW,WIFI", "general", "status"]
 LINK_WAIT = 10
 # what changes when a link, an address, a route or a name server does
-WATCHED = ("/proc/net/route", "/proc/net/if_inet6")
+WATCHED = ("/proc/net/route", "/proc/net/if_inet6", "/run/systemd/resolve/resolv.conf")     # the last: networkd
 RESOLVED = "/run/NetworkManager/resolv.conf"
 
 
@@ -39,19 +41,6 @@ def look_for_change() -> tuple:
     return tuple(seen)
 
 
-class Cached:
-    """What changes seldom and costs a call to a daemon: read again after ten seconds."""
-
-    def __init__(self, read, clock=time.monotonic):
-        self.read, self.clock, self.at, self.value = read, clock, None, None
-
-    async def __call__(self, ctx):
-        if self.at is None or self.clock() - self.at >= LINK_WAIT:
-            self.value = await self.read(ctx)
-            self.at = self.clock()
-        return self.value
-
-
 async def _warp(ctx) -> str | None:
     if not shutil.which("warp-cli"):
         return None
@@ -60,10 +49,6 @@ async def _warp(ctx) -> str | None:
         return str(found["status"]).lower()
     except (ValueError, KeyError, TypeError):
         return None
-
-
-async def _proxy(ctx) -> dict | None:
-    return await proxy.read(ctx)
 
 
 def parse_device(block: list[tuple[str, str]]) -> dict:
@@ -83,6 +68,7 @@ def parse_device(block: list[tuple[str, str]]) -> dict:
 
 
 def _shown(device: dict, hardware: list[str]) -> bool:
+    """Of the ports that do not lead out. The one that does is always shown, also when it is a bridge or a bond."""
     kind, iface = device["type"], device["iface"]
     if kind not in SHOWN:
         return False
@@ -93,15 +79,10 @@ def _shown(device: dict, hardware: list[str]) -> bool:
 
 async def _wifi(ctx, iface: str, enabled: bool) -> dict:
     now = {"enabled": enabled, "iface": iface, "ssid": None, "signal": None, "bitrate": None, "freq": None}
-    listed, link = await asyncio.gather(
-        commands.maybe(ctx, ["nmcli", "-t", "-f", "IN-USE,SSID,SIGNAL,FREQ", "device", "wifi", "list", "ifname",
-                             iface, "--rescan", "no"]),
-        commands.maybe(ctx, ["iw", "dev", iface, "link"]))
-    for line in listed.splitlines():
-        row = nmcli.fields(line)
-        if len(row) == 4 and row[0] == "*":
-            now.update(ssid=row[1], signal=int(row[2]) if row[2].isdigit() else None,
-                       freq=int(row[3].split()[0]) if row[3][:1].isdigit() else None)
+    listed, link = await asyncio.gather(commands.maybe(ctx, [*wifi.SCAN, "ifname", iface]),
+                                        commands.maybe(ctx, ["iw", "dev", iface, "link"]))
+    if (first := next(iter(wifi.networks(listed, {})), None)) and first["active"]:
+        now.update(ssid=first["ssid"], signal=first["signal"], freq=first["freq"] or None)
     if found := re.search(r"^\s*tx bitrate: ([\d.]+) MBit/s", link, re.M):
         now["bitrate"] = float(found[1])
     return now
@@ -121,47 +102,68 @@ async def _hotspot(ctx, wifi_uuid: str | None) -> dict:
 
 class Status:
     def __init__(self, clock=time.monotonic):
-        self.clock = clock
-        self.warp, self.proxy = Cached(_warp, clock), Cached(_proxy, clock)
-        self.kept = None                                # (when, the print of the network, the answer without rates)
+        self.clock, self.changes = clock, 0
+        self.kept = None        # (when, the print of the network, the answer without rates, device -> port)
 
     def forget(self) -> None:
         """After a change of the agent's own that no print shows: the proxy."""
-        self.kept = self.proxy.at = None
+        self.kept = None
+        self.changes += 1
 
     async def read(self, ctx, args: dict) -> dict:
-        seen = await programs.in_thread(look_for_change)
-        if self.kept is None or self.kept[1] != seen or self.clock() - self.kept[0] >= LINK_WAIT:
-            self.kept = (self.clock(), seen, await self._look(ctx))
+        # net.warp and the other changes of vpc-root with a way back need not move a link or a route: while one waits for Keep
+        # nothing is kept, and when it has ended, kept or not, one more look follows
+        changes = getattr(ctx.app, "changes", None)
+        waits = bool(changes and changes.busy())
+        seen, kept = (await programs.in_thread(look_for_change), waits), self.kept
+        if waits or kept is None or kept[1] != seen or self.clock() - kept[0] >= LINK_WAIT:
+            changes = self.changes
+            kept = (self.clock(), seen, *await self._look(ctx))
+            if changes == self.changes:         # else this look may have read what held before the change
+                self.kept = kept
         rates = await programs.in_thread(counters.RATES.read)
-        answer = self.kept[2]
-        devices = [device | dict(zip(("rx_bps", "tx_bps"), rates.get(device["iface"], (None, None))))
+        _, _, answer, carried_by = kept
+        devices = [device | dict(zip(("rx_bps", "tx_bps"), rates.get(carried_by[device["iface"]], (None, None))))
                    for device in answer["devices"]]
         return answer | {"devices": devices}
 
-    async def _look(self, ctx) -> dict:
-        text, general, v4, v6 = await asyncio.gather(
-            commands.out(ctx, DEVICES), commands.out(ctx, GENERAL),
-            commands.maybe(ctx, ["ip", "-j", "route", "show", "default"]),
-            commands.maybe(ctx, ["ip", "-j", "-6", "route", "show", "default"]))
+    async def _without(self, ctx) -> tuple[dict, dict[str, str]]:
+        """The same answer on a PC without NetworkManager: whether the internet is there nobody says, so nor do we."""
+        devices, radio = await plain.look(ctx, SHOWN)
+        return {"devices": devices, "wifi": radio, "connectivity": "unknown", "warp": await _warp(ctx),
+                "proxy": await proxy.read(ctx), "hotspot": {"active": False, "ssid": None}
+                }, {device["iface"]: device["iface"] for device in devices}
+
+    async def _look(self, ctx) -> tuple[dict, dict[str, str]]:
+        try:
+            text, general, v4, v6 = await asyncio.gather(
+                commands.out(ctx, DEVICES), commands.out(ctx, GENERAL),
+                commands.maybe(ctx, ["ip", "-j", "route", "show", "default"]),
+                commands.maybe(ctx, ["ip", "-j", "-6", "route", "show", "default"]))
+        except VpcError as error:
+            if error.code != "not_supported":
+                raise
+            return await self._without(ctx)
         row = nmcli.fields(general.strip()) + [""] * 3
         connectivity, hardware, wifi_on = row[0] or "unknown", row[1], row[2]
         uplinks = nmcli.routed(v4) | nmcli.routed(v6)
         ports = await programs.in_thread(counters.hardware)
-        devices = []
+        devices, carried_by = [], {}
         for block in commands.blocks(text):
             device = parse_device(block)
-            if not _shown(device, ports):
-                continue
             iface = device["iface"]
+            port = dict(block).get("GENERAL.IP-IFACE") or iface     # a modem's traffic goes through a port of its own
+            if port not in uplinks and not _shown(device, ports):
+                continue
+            carried_by[iface] = port
             devices.append(device | {
-                "speed_mbps": counters.speed_mbps(iface), "uplink": iface in uplinks,
+                "speed_mbps": counters.speed_mbps(port), "uplink": port in uplinks,
                 "readonly": device["state"] in ("unmanaged", "connected (externally)")})
-        card = next((d for d in devices if d["type"] == "wifi"), None)
-        wifi = await _wifi(ctx, card["iface"], wifi_on == "enabled") if card and hardware != "missing" else None
-        return {"devices": devices, "wifi": wifi, "connectivity": connectivity, "warp": await self.warp(ctx),
-                "proxy": await self.proxy(ctx),
-                "hotspot": await _hotspot(ctx, card and card["uuid"])}
+        card = min((d for d in devices if d["type"] == "wifi"), default=None,
+                   key=lambda d: not d["state"].startswith("connected"))
+        radio = await _wifi(ctx, card["iface"], wifi_on == "enabled") if card and hardware != "missing" else None
+        return {"devices": devices, "wifi": radio, "connectivity": connectivity, "warp": await _warp(ctx),
+                "proxy": await proxy.read(ctx), "hotspot": await _hotspot(ctx, card and card["uuid"])}, carried_by
 
 
 STATUS = Status()

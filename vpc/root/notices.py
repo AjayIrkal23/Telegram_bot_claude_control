@@ -1,43 +1,40 @@
-"""Messages in his chat (contracts 16): only what he has to know or answer. One worker sends them one after the
-other; a PC without a network keeps them and tries again (botapi.py). A phone that takes notifications hears of it
-first, and the chat then makes no sound (contracts 19)."""
+"""Messages in his chat (contracts 16): only what he has to know or answer. Each one is kept until Telegram has it
+(chatkept.py); the question about a browser changes in place and ends with this process, so it has a worker of its own.
+A phone that takes notifications hears of it first, and the chat then makes no sound (contracts 19). The phones have a
+worker too, so that a chat that does not answer holds none of them up."""
 import asyncio
-import hashlib
 import html
 import time
+from pathlib import Path
 from urllib.parse import quote
 
 from vpc.common.protocol import VpcError
 
 from .audit import journal
 from .botapi import BotApi
-from .config import APP
+from .chatkept import Kept
+from .sayings import Sayings, _button, at_the_pc, tag
 
 WAITING_MAX, AN_HOUR, SOUNDS_A_DAY, PUSH_MAX = 50, 20, 3, 5
+BOT_UNIT = Path("/etc/systemd/system/claude-rc-bot.service")    # the bot's, ours and the one of before (28.6)
 
 
-def tag(pc: str) -> str:
-    """The PC in the data of a button, exactly as the bot's views.tag makes it."""
-    return pc if len(pc.encode()) <= 12 and ":" not in pc else hashlib.sha1(pc.encode()).hexdigest()[:10]
-
-
-def _button(text: str, data: str) -> dict:
-    return {"text": text, "callback_data": data}
-
-
-class Notices:
+class Notices(Sayings):
     def __init__(self, core):
         self.core, self.config, self.clock = core, core.config, core.clock
+        self.bot_unit = None if core.config.test else BOT_UNIT      # a test gives one of its own
         self.api = BotApi(core.config)
         self._queue: asyncio.Queue = asyncio.Queue(WAITING_MAX)
+        self._phones: asyncio.Queue = asyncio.Queue(WAITING_MAX)
         self._asked: dict[int, dict] = {}       # owner -> the box of the question that is open
         self._times: dict[str, list[float]] = {}
+        self.kept = Kept(self)
 
     # what is said
 
     def _keys(self, *first: dict) -> dict:
         mark = tag(self.config.pc)
-        rows = [list(first)] if first else []
+        rows = [[one] for one in first]             # one in a row: a phone cuts two long labels side by side
         return {"inline_keyboard": [*rows, [_button("OK", "k"), _button("Lock everything", f"vpc:lock:{mark}")]]}
 
     def _text(self, text: str) -> str:
@@ -51,31 +48,6 @@ class Notices:
             self._put("sendMessage", {"chat_id": owner, "text": self._text(text[:1000]), "parse_mode": "HTML",
                                       "protect_content": True, "disable_notification": silent,
                                       "reply_markup": self._keys(*first)}, told=told)
-
-    def paired(self, label: str, platform: str) -> None:
-        self.say(f"New device: {label} ({platform}) can now control {self.config.pc}.",
-                 push=("access", "paired", "paired"))
-
-    def web_added(self, label: str, device: str) -> None:
-        self.say(f"{label} is connected.", False, _button("Remove", f"vpc:remove:{tag(self.config.pc)}:{device}"),
-                 push=("access", "paired", "paired"))
-
-    def lockout(self, text: str) -> None:
-        self.say(text, push=("access", "paired", "lockout"))
-
-    def reverted(self, what: str, stuck: bool = False) -> None:
-        """A change of vpc-root or of the agent went back by itself, or (stuck) could not be put back."""
-        end = "could not be put back. Look at it." if stuck else "went back after 60 s."
-        self.say(f"{what[:200]} on {self.config.pc} {end}", silent=True, push=("change", "activity", "change"))
-
-    def code_changed(self) -> None:
-        self.say(f"The code of {APP} on {self.config.pc} changed.", push=("access", "activity", "code"))
-
-    def damaged(self, names: list[str]) -> None:
-        """Notes of ours that could not be read; what they held is closed (store.py)."""
-        self.say(f"Notes of {APP} on {self.config.pc} were damaged ({', '.join(names)}). What they held is "
-                 "closed. At the PC: sudo vpc status, then sudo vpc on, pin or pair.",
-                 push=("access", "activity", "code"))
 
     def _enough(self, what: str) -> None:
         """At most twenty an hour of what the agent hands in."""
@@ -94,10 +66,17 @@ class Notices:
         else:
             self._push(text, True, "forward", "screen", "")
 
-    def watched(self, kind: str, text: str, view: str, mark: str, silent: bool) -> None:
-        """What the agent has seen (a job, a disk, another PC): for the phones only."""
+    def watched(self, kind: str, text: str, view: str, mark: str, silent: bool) -> dict:
+        """What the agent has seen (a job, a disk, another PC, a token of the bot that failed): for the phones only."""
         self._enough("notice")
-        self._push(text, silent, kind, view, mark)
+        return self._push(text, silent, "access" if kind == "bot" else kind, view, mark)   # 26.7: to who wants `access`
+
+    def locked(self, host: str) -> None:
+        """A shared PC has locked this one. Its name comes from our list, never from the agent."""
+        if host not in self.core.peers.all:
+            raise VpcError("not_found", "That PC is not on the list.")
+        self._enough("notice")
+        self.locked_by(self.core.peers.all[host]["name"])
 
     # the question about a browser: one message that changes in place
 
@@ -110,10 +89,10 @@ class Notices:
             if delete:
                 self._put("deleteMessage", {"chat_id": owner}, box)
 
-    def asked(self, question: dict) -> None:
+    def asked(self, question: dict) -> dict:
         """question: {req, browser, origin, same, others}; same: None when nobody knows, and then nothing says so."""
-        pc, mark = self.config.pc, tag(self.config.pc)
-        more = f" {question['others']} more are waiting." if question["others"] else ""
+        pc, mark, others = self.config.pc, tag(self.config.pc), question["others"]
+        more = f" {others} more {'is' if others == 1 else 'are'} waiting." if others else ""
         where = {True: "same network as your phone, ", False: "not the same network as your phone, "}
         text = (f"A browser wants to control {pc}: {question['browser']}, {where.get(question['same'], '')}"
                 f"{time.strftime('%H:%M', time.localtime(self.clock.wall()))}.{more}")
@@ -127,6 +106,7 @@ class Notices:
             self._put("sendMessage", {
                 "chat_id": owner, "text": self._text(text), "parse_mode": "HTML", "protect_content": True,
                 "disable_notification": silent, "reply_markup": keys}, box, told)
+        return self._asked                  # its chat messages; each has an `id` once Telegram has taken it
 
     def _with_sound(self) -> bool:
         now = self.clock.now()
@@ -139,39 +119,81 @@ class Notices:
     # how it is sent
 
     def _push(self, text: str, silent: bool, kind: str, view: str, mark: str) -> dict:
-        """Hands it to the area `push`, when there is one. What this returns holds `took` once a phone has it."""
+        """Hands it to the area `push`, when there is one. `took` of what this returns says whether a phone has it."""
         told = {"kind": kind}
         if self.core.push:
-            self._put("push", {"kind": kind, "text": text, "view": view, "tag": mark, "silent": silent}, told=told)
+            took = asyncio.get_running_loop().create_future()
+            given = {"kind": kind, "text": text, "view": view, "tag": mark, "silent": silent}
+            try:
+                self._phones.put_nowait((given, took))
+                told["took"] = took
+            except asyncio.QueueFull:
+                journal("a notification was left out: too many are waiting")
         return told
 
     def _put(self, method: str, payload: dict, box: dict | None = None, told: dict | None = None) -> None:
-        """box: {id, over} of the question that this belongs to; its id is known once it was sent."""
-        if method != "push" and not self.api.on:
+        """box: {id, over} of the question that this belongs to; its id is known once it was sent. A message without
+        one is kept until Telegram has it."""
+        if not self.api.on:
+            return
+        if box is None and method == "sendMessage":
+            self.kept.add(payload, told or {})
             return
         try:
-            self._queue.put_nowait((method, payload, box, told or {}))
+            self._queue.put_nowait((self.kept.last, method, payload, box, told or {}))
         except asyncio.QueueFull:
             journal("a message was left out: too many are waiting")
 
+    def leaving(self, payload: dict) -> dict:
+        """The message as it goes out now: one that waited may leave when another bot reads the chat."""
+        if not (self.config.old_bot_answers() or self._unit_of_before()):
+            return dict(payload)
+        return at_the_pc(payload, bool(self.core.login.data.get("trusts")))
+
+    def _unit_of_before(self) -> bool:
+        """A switch that was cut or went back, and the commands by hand, set neither flag of setup.json. A unit that
+        is missing or does not run /opt/vpc says it all the same (contracts 28.6)."""
+        if not self.bot_unit:
+            return False
+        try:
+            return "/opt/vpc" not in self.bot_unit.read_text("utf-8", "replace")
+        except OSError:
+            return True
+
     async def work(self) -> None:
+        await asyncio.gather(self._to_phones(), self._to_chat(), self.kept.work())
+
+    async def _to_phones(self) -> None:
         while True:
-            method, payload, box, told = await self._queue.get()
-            if method == "push":
-                told["took"] = await self._tell(payload)
-                continue
-            if box and box["id"]:
-                method = "editMessageText" if method == "sendMessage" else method
-                payload["message_id"] = box["id"]
-            elif method == "deleteMessage":
-                continue                        # it was never sent
-            if told.get("took"):
-                if told["kind"] == "forward":
-                    continue
-                payload["disable_notification"] = True      # nothing rings twice
-            answer = await self.api.deliver(method, payload, lambda box=box: bool(box) and box["over"])
-            if box and method == "sendMessage":
-                box["id"] = answer or 0
+            given, took = await self._phones.get()
+            took.set_result(await self._tell(given))
+
+    async def _to_chat(self) -> None:
+        while True:
+            try:
+                before, *message = await self._queue.get()
+                await self.kept.reached(before)
+                await self._send(*message)
+            except Exception as error:          # one message that breaks must not end all that follow
+                self.core.broke(error)
+
+    async def _send(self, method: str, payload: dict, box: dict | None, told: dict) -> None:
+        payload = self.leaving(payload)
+        if box and box["id"]:
+            method = "editMessageText" if method == "sendMessage" else method
+            payload["message_id"] = box["id"]
+        elif method == "deleteMessage":
+            return                              # it was never sent
+        if "took" in told and await told["took"]:
+            payload["disable_notification"] = True          # nothing rings twice
+        def over() -> bool:
+            return bool(box) and box["over"]
+        answer = await self.api.deliver(method, payload, over)
+        if method == "editMessageText" and answer is None and not over():       # he has deleted the message
+            del payload["message_id"]
+            method, answer = "sendMessage", await self.api.deliver("sendMessage", payload, over)
+        if box and method == "sendMessage":
+            box["id"] = answer or 0
 
     async def _tell(self, given: dict) -> bool:
         """Whether a phone has it. The area answers within 5 s; when it is slow, breaks or says anything but True, the

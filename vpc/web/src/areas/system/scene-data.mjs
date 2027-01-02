@@ -16,16 +16,23 @@ export const procs = {
   })),
 };
 
-const nm = ['refuse', 'Without it nobody can reach mercy from here.'];
-export const services = {
+/** A program that nothing ends, not even by way of its service; it runs with a lowered priority. */
+export const refused = {
+  ...procs.rows[1], name: 'NetworkManager', user: 'root', own: false, nice: 10, ppid: 1, unit: 'NetworkManager.service', cmd: '/usr/sbin/NetworkManager --no-daemon',
+  protect: ['refuse', 'Without it nobody can reach girni from here.'], service: { unit: 'NetworkManager.service', user: false },
+};
+
+/** The reasons name the PC that gives them, as `common/protect.py` does. */
+export const servicesOf = (pc) => ({
   failed: 1,
   rows: [
     { unit: 'apport-autoreport.service', desc: 'Process error reports when automatic reporting is enabled', active: 'failed', sub: 'failed', enabled: 'static', mem: null },
-    { unit: 'NetworkManager.service', desc: 'Network Manager', active: 'active', sub: 'running', enabled: 'enabled', mem: 7 * MB, protect: { stop: nm, disable: nm, mask: nm, restart: ['danger', 'The connection drops for a few seconds.'] } },
+    { unit: 'NetworkManager.service', desc: 'Network Manager', active: 'active', sub: 'running', enabled: 'enabled', mem: 7 * MB,
+      protect: { ...Object.fromEntries(['stop', 'disable', 'mask'].map((op) => [op, ['refuse', `Without it nobody can reach ${pc} from here.`]])), restart: ['danger', 'The connection drops for a few seconds.'] } },
     { unit: 'docketrun-license-management-service-with-a-long-name.service', desc: 'A service of the office that does something long and important', active: 'active', sub: 'exited', enabled: 'enabled', mem: 1 * GB },
     ...Array.from({ length: 80 }, (_, i) => ({ unit: `service-${i}.service`, desc: `Service number ${i}`, active: i % 3 ? 'inactive' : 'active', sub: 'dead', enabled: 'disabled', mem: null })),
   ],
-};
+});
 
 export const timers = {
   rows: [
@@ -50,7 +57,7 @@ export const containers = {
 
 const line = 'This is a very long line of the journal, with a path /usr/docketrun/log/really/deep/inside/the/folders that does not end where the phone ends and goes on';
 export const journal = {
-  rows: Array.from({ length: 40 }, (_, i) => ({ t: 1_790_000_000 + i, prio: i % 7 ? 6 : 3, unit: i % 2 ? 'warp-svc.service' : 'kernel', msg: i % 3 ? `line ${i}` : line })),
+  rows: Array.from({ length: 40 }, (_, i) => ({ t: 1_790_000_000 + i, prio: i % 7 ? 6 : 3, unit: i === 37 ? 'a-service-with-a-very-long-name-indeed-and-more@dev-disk.service' : i % 2 ? 'warp-svc.service' : 'kernel', msg: i % 3 ? `line ${i}` : line })),
   skipped: 300, cursor: 's=1',
 };
 export const logs = {
@@ -67,5 +74,11 @@ export const updates = {
   reboot_required: ['dbus', 'libc6', 'network-manager', 'systemd', 'linux-image', 'udev', 'libssl3', 'openssh-server'], auto: true, listed_at: 1_797_996_429,
 };
 export const simulation = { install: ['linux-image-6.8.0-163-generic', 'linux-modules-6.8.0-163-generic'], upgrade: ['libnvidia-compute-550', 'mariadb-server', 'postgresql-16', ...Array.from({ length: 40 }, (_, i) => `lib-${i}`)], remove: ['old-nvidia-driver-535', 'something-else'] };
+/** What keeps the PC on the network goes neither by itself nor with another program: then there is no button (agent/system/packages.py). */
+export const simulate = ({ op, names = [] }) => {
+  if (op !== 'remove') return simulation;
+  const found = { install: [], upgrade: [], remove: [...names, `${names[0]}-gnome`] };
+  return names.includes('network-manager') ? { ...found, refused: 'This app and the way to mercy need network-manager.' } : found;
+};
 export const users = { rows: [{ name: 'docketrun', uid: 1000, full: 'Docketrun', admin: true, shell: '/bin/bash', me: true }, { name: 'a-very-long-account-name-of-32-ch', uid: 1001, full: 'A person with a long full name that goes on', admin: false, shell: '/bin/bash', me: false }] };
 export const jobs = { rows: [{ id: 'j1', title: 'Upgrade all packages of this computer', kind: 'pkg.apt.upgrade', state: 'running', progress: 0.43, line: 'Unpacking libgnome-desktop-4-2:amd64 (44.5-1ubuntu2.3) over (44.4-1ubuntu1) ...', started: 1_790_000_000, root: true }] };

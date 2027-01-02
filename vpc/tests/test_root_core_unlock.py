@@ -113,10 +113,11 @@ async def test_lock_all_takes_everything_and_ends_no_session(lab):
 
 
 def test_what_works_while_locked_and_why():
-    """Whoever holds a device of his that is locked can do this. A fifth one needs a reason as good as these, and it can
+    """Whoever holds a device of his that is locked can do this. A sixth one needs a reason as good as these, and it can
     only be that nobody gains anything by it."""
     reasons = {
         "auth.lock": "locks this device, which is locked already",
+        "auth.signout": "takes this device off; with everywhere only browsers that signed in with the password",
         "vpc.lock_all": "locks every device; the one who finds his phone may do that",
         "vpc.chat.close": "the chat takes no more files; to allow it again takes the PIN",
         "auth.pin.set": "works only while the PC has no PIN, and before that nothing can be unlocked",

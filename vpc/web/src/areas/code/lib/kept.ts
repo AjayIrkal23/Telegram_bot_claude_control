@@ -1,6 +1,7 @@
+import { keep as device } from '../../../core/index.ts';
 import type { Project } from '../types/code.ts';
 
-/** How the editor stands on this device, for each PC: `localStorage` `vpc-code:<pc>`. Names and places only, never a text. */
+/** How the editor stands on this device, for each PC: `vpc-code:<pc>` in the core's `keep`. Names and places only, never a text. */
 export type Kept = {
   files: { path: string; line: number }[]; active: string | null;
   project: Project | null; recent: Project[];
@@ -32,7 +33,7 @@ const projectOf = (one: any): Project | null =>
 /** Nothing in it is believed: another version may have written it. */
 export function readKept(pc: string): Kept {
   try {
-    const found = JSON.parse(localStorage.getItem(place(pc)) ?? '{}');
+    const found = JSON.parse(device.getItem(place(pc)) ?? '{}');
     const list = (value: unknown): any[] => (Array.isArray(value) ? value : []);
     return {
       files: list(found.files).filter((one) => typeof one?.path === 'string').slice(0, MOST_TABS)
@@ -47,11 +48,11 @@ export function readKept(pc: string): Kept {
 }
 
 export function keep(pc: string, kept: Kept): void {
-  try { localStorage.setItem(place(pc), JSON.stringify(kept)); } catch { /* it holds until he leaves */ }
+  try { device.setItem(place(pc), JSON.stringify(kept)); } catch { /* it holds until he leaves */ }
 }
 
 export function dropKept(pc: string): void {
-  try { localStorage.removeItem(place(pc)); } catch { /* then it never kept anything */ }
+  device.removeItem(place(pc));
 }
 
-export const withRecent =(recent: Project[], project: Project): Project[] => [project, ...recent.filter(({ root }) => root !== project.root)].slice(0, RECENT);
+export const withRecent = (recent: Project[], project: Project): Project[] => [project, ...recent.filter(({ root }) => root !== project.root)].slice(0, RECENT);

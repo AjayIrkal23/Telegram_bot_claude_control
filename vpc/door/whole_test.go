@@ -108,12 +108,12 @@ func TestProgramsKeepNothing(t *testing.T) {
 	var open []*tls.Conn
 	for i := range 40 {
 		switch i % 4 {
-		case 0, 1:
-			open = append(open, w.socket(mercy))
+		case 0, 1: // from several addresses, because one has 16 places
+			open = append(open, w.socketFrom(fmt.Sprintf("198.51.100.%d", i%3), mercy))
 		case 2:
 			get(t, w.client(mercy), "GET", "/")
 		case 3:
-			w.visit(mercy).NetConn().Close()
+			w.visitFrom(fmt.Sprintf("192.0.2.%d", i%3), mercy).NetConn().Close()
 		}
 	}
 	for _, v := range open[:10] {

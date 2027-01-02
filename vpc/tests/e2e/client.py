@@ -38,6 +38,7 @@ class Device:
         self.pub = self.key.public_key().public_bytes(*RAW)
         self.seq = self.number = self.sealed = 0
         self.seen: list[dict] = []
+        self.epoch = self.rid = None    # of the unlock (contracts 6.2); of the last request (5.4)
 
     async def __aenter__(self) -> "Device":
         trust = ssl.create_default_context(cafile=str(self.stack.dir / "pc.pem"))
@@ -73,8 +74,17 @@ class Device:
 
     async def ask(self, kind: str, **fields) -> dict:
         self.number += 1
+        if kind in ("req", "root"):
+            self.rid = fields.setdefault("rid", b64u(os.urandom(9)))
         await self.ws.send_json({"t": kind, "id": self.number, **fields})
-        return await self.wait("res", self.number)
+        answer = await self.wait("res", self.number)
+        if kind == "unlock" and answer.get("ok"):
+            self.epoch = answer["data"].get("epoch")
+        return answer
+
+    async def answer(self, rid: str | None = None, age: float = 0) -> dict:
+        """What became of a `req` or `root` whose answer was lost; without rid the last one."""
+        return await self.ask("answer", rid=rid or self.rid, age=age)
 
     def _init_data(self) -> dict:
         return {"init_data": self.stack.telegram.init_data(time.time() + float(self.stack.clock.read_text()))} \
@@ -97,7 +107,7 @@ class Device:
         await self.ws.send_json({"t": "auth", "device": hashlib.sha256(self.pub).hexdigest()[:16], "sig": sig,
                                  "platform": "android", **self._init_data()})
         self.ready = await self.wait("ready")
-        self.seq = 0
+        self.seq, self.epoch = 0, self.ready.get("epoch")
         return self.ready
 
     def seal(self, **plain) -> dict:
@@ -112,6 +122,7 @@ class Device:
 
     async def signed(self, act: str, args: dict | None = None, **more) -> dict:
         self.seq += 1
-        body = json.dumps({"sid": self.ready["sid"], "seq": self.seq, "act": act, "args": args or {}, **more})
+        body = json.dumps({"sid": self.ready["sid"], "seq": self.seq, "epoch": self.epoch, "act": act,
+                           "args": args or {}, **more})
         message = lp("vpc1 act", self.pc.host, hashlib.sha256(body.encode()).digest())
         return await self.ask("root", body=body, sig=self.sign(message))

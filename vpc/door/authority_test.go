@@ -27,7 +27,8 @@ type authority struct {
 	*httptest.Server
 	front  *frontStandIn
 	cert   tls.Certificate
-	refuse bool // as with a CAA entry that names another account
+	refuse bool          // as with a CAA entry that names another account
+	behind time.Duration // its time is this much behind the clock of the PC
 
 	mu     sync.Mutex
 	thumb  string // of the account key, empty while there is no account
@@ -55,6 +56,7 @@ func (a *authority) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	w.Header().Set("Replay-Nonce", fmt.Sprint("n", time.Now().UnixNano()))
+	w.Header().Set("Date", time.Now().Add(-a.behind).UTC().Format(http.TimeFormat))
 	var jws struct{ Protected, Payload string }
 	json.NewDecoder(r.Body).Decode(&jws)
 	header, _ := base64.RawURLEncoding.DecodeString(jws.Protected)

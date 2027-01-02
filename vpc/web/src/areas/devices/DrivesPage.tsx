@@ -1,8 +1,10 @@
 import { useState } from 'react';
-import { Badge, Button, Empty, formatBytes, Row, Section, Sheet, useAct, usePc } from '../../core/index.ts';
-import { DevicePage, useHas } from './common.tsx';
+import { Badge, Button, Empty, formatBytes, Row, Section, Sheet, usePc, useSession, type VpcError } from '../../core/index.ts';
+import { Silent } from '../overview/Silent.tsx';
+import { DevicePage, useAway, useHas } from './common.tsx';
 import css from './dev.module.css';
 import type { Drive } from './types.ts';
+import { useSet } from './useSet.ts';
 
 export function DrivesPage() {
   return <DevicePage<{ rows: Drive[] }> title="Drives" topic="drives">{(data) => <Inside rows={data.rows} />}</DevicePage>;
@@ -28,22 +30,33 @@ function Inside({ rows }: { rows: Drive[] }) {
   );
 }
 
+/** An encrypted part that is open. The PC sends it only when no file system lies on it (else that is the row), so there is nothing to mount. */
+const isContainer = (drive: Drive): boolean => !drive.locked && /^(crypto_\w+|BitLocker)$/.test(drive.fs);
+
+function state(drive: Drive): string {
+  if (drive.locked) return 'Locked';
+  if (drive.mounted_at !== null) return 'Open';
+  if (isContainer(drive)) return 'Unlocked';
+  return drive.fs ? 'Closed' : 'Nothing to open';
+}
+
 function Removable({ drive }: { drive: Drive }) {
-  const act = useAct();
+  const act = useSet('drives');
   const has = useHas();
   const [unlocking, setUnlocking] = useState(false);
   const id = { id: drive.id };
   const vars = { name: drive.name };
   const opened = drive.mounted_at !== null;
   const move = opened ? 'drive.unmount' : 'drive.mount';
+  const movable = opened || (Boolean(drive.fs) && !isContainer(drive));
   return (
     <div className={css.block}>
-      <Section title={drive.name} action={drive.bus ? <Badge>{drive.bus}</Badge> : undefined}>
-        <Row title={drive.locked ? 'Locked' : opened ? 'Open' : 'Closed'} note={[formatBytes(drive.size), drive.fs, drive.mounted_at].filter(Boolean).join(' · ')} />
+      <Section title={drive.name} action={drive.bus ? <Badge>{drive.bus.toUpperCase()}</Badge> : undefined}>
+        <Row title={state(drive)} note={[formatBytes(drive.size), drive.fs, drive.mounted_at].filter(Boolean).join(' · ')} />
         <div className={css.buttons}>
           {drive.locked
             ? has('drive.unlock') && <Button kind="primary" onClick={() => setUnlocking(true)}>Unlock</Button>
-            : has(move) && <Button onClick={() => act(move, id)}>{opened ? 'Unmount' : 'Mount'}</Button>}
+            : movable && has(move) && <Button onClick={() => act(move, id)}>{opened ? 'Unmount' : 'Mount'}</Button>}
           {drive.ejectable && has('drive.eject') && <Button onClick={() => act('drive.eject', id, { vars })}>Eject</Button>}
           {drive.poweroff && has('drive.poweroff') && <Button onClick={() => act('drive.poweroff', id, { vars })}>Power off</Button>}
         </div>
@@ -55,21 +68,38 @@ function Removable({ drive }: { drive: Drive }) {
 
 /** The passphrase goes sealed to the PC and is kept nowhere here. */
 function Unlock({ drive, onClose }: { drive: Drive; onClose: () => void }) {
-  const act = useAct();
+  const act = useSet('drives');
   const pc = usePc();
+  const away = useAway();
+  const { unlocked } = useSession();
   const [passphrase, setPassphrase] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [wrong, setWrong] = useState('');
   const send = async () => {
-    await act('drive.unlock', { id: drive.id }, { secret: { passphrase } });
-    setPassphrase('');
-    onClose();
+    setBusy(true);
+    setWrong('');
+    // Said here, a refusal does not cover the field and the button that he needs next. A locked PC has to ask for its PIN first: that is not quiet.
+    const quiet = unlocked;
+    try {
+      await act('drive.unlock', { id: drive.id }, { secret: { passphrase }, quiet });
+      setPassphrase('');
+      onClose();
+    } catch (failed) {
+      if (quiet) setWrong((failed as VpcError).msg || `${pc.name} could not unlock it.`);
+    } finally {
+      setBusy(false);
+    }
   };
   return (
     <Sheet open onClose={onClose} title={`Unlock ${drive.name}`} pc={pc.name}>
-      <form className={css.form} onSubmit={(event) => { event.preventDefault(); if (passphrase) void send().catch(() => {}); }}>
+      <form className={css.form} onSubmit={(event) => { event.preventDefault(); if (passphrase && !busy && !away) void send(); }}>
         <label>Passphrase
           <input type="password" autoComplete="off" value={passphrase} onChange={(event) => setPassphrase(event.target.value)} maxLength={1024} />
         </label>
-        <Button submit kind="primary" disabled={!passphrase}>Unlock</Button>
+        {/* The field stays open: the connection may come back while he types. */}
+        <Silent />
+        {wrong && !away && <p className={css.warn} role="alert">{wrong}</p>}
+        <Button submit kind="primary" busy={busy} disabled={!passphrase || away}>Unlock</Button>
       </form>
     </Sheet>
   );

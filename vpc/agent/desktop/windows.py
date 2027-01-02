@@ -10,6 +10,7 @@ EXTENSION = ("in.docketrun.Pc1", "/in/docketrun/Pc1", "in.docketrun.Pc1")
 _CALL = ["busctl", "--user", "--json=short", "call"]
 AFTER_LOGOUT = "This comes after the next log-out at {pc}."
 NOBODY = "Nobody is logged in at {pc}."
+IGNORED = "{pc} did not do it. Its screen may be locked, or the Activities overview is open there."
 
 
 def _session(env: dict) -> str:
@@ -77,9 +78,17 @@ async def _act(ctx, what: str, method: str, number: int) -> None:
     env = await ctx.env()
     await _find(ctx, env, number)
     if await backend(ctx, env) == "extension":
-        await ask_extension(ctx, env, method, number)
-    elif await gs.helper(ctx, "wnck.py", {"op": what, "id": number}, env) is None:
+        try:
+            await ask_extension(ctx, env, method, number)
+        except VpcError:
+            await _find(ctx, env, number)       # it may have closed in between, which has words of its own
+            raise
+        return
+    done = await gs.helper(ctx, "wnck.py", {"op": what, "id": number}, env)
+    if done is None:
         raise VpcError("not_found", "That window is closed already.")
+    if not done:
+        raise VpcError("failed", IGNORED.format(pc=ctx.pc))
 
 
 async def activate(ctx, args: dict) -> None:

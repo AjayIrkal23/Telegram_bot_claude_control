@@ -1,12 +1,18 @@
 """The topics `wifi` (what is in reach, by name) and `net_saved` (what this PC knows). No password is ever asked for
 here: nmcli gives one only with `-s`, and nothing below names a field of the security block."""
 import base64
+import ipaddress
+import os
+from functools import lru_cache
 from pathlib import Path
 
 from ...root.verbs import nmcli
+from .. import env as programs
+from ..context import VpcError
 from . import commands
 
 HOSTS = "/etc/hosts"
+MOST_HOSTS = 500
 WIFI = "802-11-wireless"
 SCAN = ["nmcli", "-t", "-f", "IN-USE,SSID-HEX,SIGNAL,SECURITY,FREQ", "device", "wifi", "list", "--rescan", "no"]
 FIELDS = ("connection.uuid", "connection.autoconnect-priority", "connection.metered", "ipv4.method", "ipv4.addresses",
@@ -60,15 +66,42 @@ def hosts(text: str) -> list[dict]:
     return found
 
 
-def _read_hosts() -> list[dict]:
+def _elsewhere(entry: dict) -> bool:
+    """Whether it names another device; what leads nowhere or back to this PC blocks a name, or is the system's own."""
     try:
-        return hosts(Path(HOSTS).read_text("utf-8", "replace"))
+        address = ipaddress.ip_address(entry["ip"])
+    except ValueError:
+        return False
+    return not (address.is_loopback or address.is_unspecified)
+
+
+def _read_hosts() -> dict:
+    try:
+        now = os.stat(HOSTS)
+        return _entries(HOSTS, now.st_ino, now.st_mtime_ns, now.st_size)
     except OSError:
-        return []
+        return {"hosts": []}
+
+
+@lru_cache(maxsize=1)
+def _entries(path: str, *_state) -> dict:
+    """The entries for the page, read again when the file has changed. One that blocks advertising has 100,000 of them,
+    more than a message holds: then those of other devices come first, and `hosts_more` says how many are left out."""
+    found = hosts(Path(path).read_text("utf-8", "replace"))
+    if len(found) <= MOST_HOSTS:
+        return {"hosts": found}
+    found.sort(key=lambda entry: not _elsewhere(entry))
+    return {"hosts": found[:MOST_HOSTS], "hosts_more": len(found) - MOST_HOSTS}
 
 
 async def saved(ctx, args: dict) -> dict:
-    return {"rows": [connection(*pair) for pair in await profiles(ctx)], "hosts": _read_hosts()}
+    try:
+        found = await profiles(ctx)
+    except VpcError as error:
+        if error.code != "not_supported":
+            raise
+        found = []                              # the names of other devices are changed without NetworkManager too
+    return {"rows": [connection(*pair) for pair in found], **await programs.in_thread(_read_hosts)}
 
 
 def networks(text: str, known: dict[bytes, str]) -> list[dict]:

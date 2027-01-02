@@ -31,7 +31,7 @@ export function whenOf(mtime: number, now = new Date()): string {
   return Math.abs(now.getTime() / 1000 - mtime) < TEN_MONTHS ? `${day} ${MONTHS[month]}` : String(year);
 }
 export const noteOf = (item: Item): string =>
-  [item.type === 'file' ? formatBytes(item.size) : '', formatWhen(item.mtime), item.target ? `leads to ${item.target}` : ''].filter(Boolean).join(' · ');
+  [item.type === 'file' ? formatBytes(item.size) : '', item.mtime ? formatWhen(item.mtime) : '', item.target ? `leads to ${item.target}` : ''].filter(Boolean).join(' · ');
 
 /** Without the home folder in front, as he says it himself: `~/Downloads`. */
 export function shortPath(path: string, home: string | undefined, { path: paths }: SystemWords): string {

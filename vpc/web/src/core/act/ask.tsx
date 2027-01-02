@@ -1,11 +1,11 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Button, HoldButton } from '../kit/Button.tsx';
 import { Sheet } from '../kit/Sheet.tsx';
 import { NewPin } from '../pin/NewPin.tsx';
-import { ProofSheet } from '../pin/ProofSheet.tsx';
+import { ProofSheet, unparted } from '../pin/ProofSheet.tsx';
 import type { Bytes } from '../lib/bytes.ts';
-import { cancelled, type VpcError } from '../net/error.ts';
-import { present } from '../state/overlays.ts';
+import { asVpcError, cancelled, type VpcError } from '../net/error.ts';
+import { asks, present } from '../state/overlays.ts';
 import { at, tg } from '../telegram/telegram.ts';
 import type { Link } from '../types/link.ts';
 import type { Pc } from '../types/pc.ts';
@@ -20,9 +20,10 @@ export function askTap(pc: Pc | null, question: Question): Promise<boolean> {
   const inPage = () => present<boolean>((done) => <Tap pc={pc} question={question} done={done} />);
   const { title, does, text, lines } = question;
   if (!at('6.2') || lines?.length || title.length > POPUP.title || text.length > POPUP.message || does.length > POPUP.button) return inPage();
+  const closed = asks();
   return new Promise<boolean>((resolve) => tg!.showPopup(
     { ...(text ? { title, message: text } : { title: pc?.name, message: title }), buttons: [{ id: 'yes', type: 'default', text: does }, { type: 'cancel' }] },
-    (id) => resolve(id === 'yes'))).catch(inPage);                 // it throws while another popup is open
+    (id) => resolve(id === 'yes'))).finally(closed).catch(inPage);                // it throws while another popup is open
 }
 
 /** A sheet that the core opened closes itself and answers. */
@@ -34,7 +35,7 @@ function useClosing<T>(done: (value: T) => void): [boolean, (value: T) => void] 
 function Tap({ pc, question, done }: { pc: Pc | null; question: Question; done: (yes: boolean) => void }) {
   const [open, close] = useClosing(done);
   return (
-    <Sheet open={open} onClose={() => close(false)} title={question.title} pc={pc?.name} asks>
+    <Sheet open={open} onClose={() => close(false)} title={unparted(question.title)} pc={pc?.name} asks>
       <Told question={question} />
       <div className={css.answers}>
         <Button wide kind="primary" onClick={() => close(true)}><span data-answer>{question.does}</span></Button>
@@ -52,9 +53,9 @@ export function askHold(pc: Pc, question: Question): Promise<boolean> {
 function Hold({ pc, question, done }: { pc: Pc; question: Question; done: (yes: boolean) => void }) {
   const [open, close] = useClosing(done);
   return (
-    <Sheet open={open} onClose={() => close(false)} title={question.title} pc={pc.name} asks>
+    <Sheet open={open} onClose={() => close(false)} title={unparted(question.title)} pc={pc.name} asks>
       <Told question={question} />
-      <div className={css.answers}>
+      <div className={`${css.answers} ${css.held}`}>
         <HoldButton word={pc.name} onHold={() => close(true)}>{holdText(question.does)}</HoldButton>
         <Button wide autoFocus onClick={() => close(false)}>Cancel</Button>
       </div>
@@ -72,19 +73,35 @@ function Told({ question: { lines, text } }: { question: Question }) {
   );
 }
 
-/** The PIN, fingerprint or passkey for this one action. `send` is tried again after a wrong one; its answer is the result. */
-export function askProof(link: Link, title: string, send: (proof: Proof) => Promise<any>): Promise<any> {
-  return present<{ data?: any; error?: VpcError }>((done) => <Proving link={link} title={title} send={send} done={done} />)
+/** The PIN, fingerprint or passkey for this one action, whose button says the deed as the question before it did. `send` is tried again after a wrong one; its answer is the result. */
+export function askProof(link: Link, question: Question, send: (proof: Proof) => Promise<any>): Promise<any> {
+  return present<{ data?: any; error?: VpcError }>((done, closed) => <Proving link={link} question={question} send={send} done={done} closed={closed} />)
     .then(({ data, error }) => { if (error) throw error; return data; });
 }
 
-function Proving({ link, title, send, done }: {
-  link: Link; title: string; send: (proof: Proof) => Promise<any>; done: (end: { data?: any; error?: VpcError }) => void;
+function Proving({ link, question, send, done, closed }: {
+  link: Link; question: Question; send: (proof: Proof) => Promise<any>; done: (end: { data?: any; error?: VpcError }) => void; closed: () => void;
 }) {
-  const [open, close] = useClosing(done);
+  const [open, setOpen] = useState(true);
+  const sending = useRef(false);
+  const shown = useRef(true);
+  const hide = () => { shown.current = false; setOpen(false); closed(); };
+  const end = (how: { data?: any; error?: VpcError }) => { hide(); done(how); };
+  const prove = async (proof: Proof) => {
+    sending.current = true;
+    try {
+      end({ data: await send(proof) });
+    } catch (error) {
+      if (shown.current) throw error;                    // the sheet says it: a wrong PIN is typed again there
+      end({ error: asVpcError(error) });
+    } finally {
+      sending.current = false;
+    }
+  };
+  // What the PC does already cannot be taken back: the sheet goes, but what comes of it is still told.
   return (
-    <ProofSheet open={open} link={link} title={title} submit="Confirm" lead={`The PIN of ${link.pc.name}, for this one step`} eager
-      onProof={async (proof) => { close({ data: await send(proof) }); }} onError={(error) => close({ error })} onClose={() => close({ error: cancelled() })} />
+    <ProofSheet open={open} link={link} title={question.title} submit={question.does} lead={`The PIN of ${link.pc.name}, for this one step`} eager
+      onProof={prove} onError={(error) => end({ error })} onClose={() => (sending.current ? hide() : end({ error: cancelled() }))} />
   );
 }
 
@@ -95,7 +112,7 @@ export function askNewPin(pc: Pc): Promise<Bytes | null> {
 
 function Fresh({ pc, done }: { pc: Pc; done: (pin: Bytes | null) => void }) {
   const [open, close] = useClosing(done);
-  return <Sheet open={open} onClose={() => close(null)} title="Change the PIN" pc={pc.name}><NewPin pc={pc.name} onDone={close} /></Sheet>;
+  return <Sheet open={open} onClose={() => close(null)} title="Change the PIN" pc={pc.name}><NewPin pc={pc} onDone={close} /></Sheet>;
 }
 
 /** What the PC does not do, with its reason. Never a bare code. */
@@ -106,7 +123,7 @@ export function showRefusal(pc: Pc, error: VpcError): Promise<void> {
 function Refused({ pc, error, done }: { pc: Pc; error: VpcError; done: (value: void) => void }) {
   const [open, close] = useClosing(done);
   return (
-    <Sheet open={open} onClose={() => close()} title={error.code === 'not_supported' ? `Not possible on ${pc.name}` : `${pc.name} refused`} pc={pc.name}
+    <Sheet open={open} onClose={() => close()} title={unparted(error.code === 'not_supported' ? `Not possible on ${pc.name}` : `${pc.name} refused`)} pc={pc.name}
       actions={<Button kind="primary" autoFocus onClick={() => close()}>OK</Button>}>
       <p>{error.msg || error.extra.why || `${pc.name} gave no reason.`}</p>
     </Sheet>

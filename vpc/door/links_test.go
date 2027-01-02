@@ -3,10 +3,12 @@ package main
 import (
 	"bufio"
 	"io"
+	"net"
 	"net/http"
 	"os"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"syscall"
 	"testing"
 	"time"
@@ -98,6 +100,33 @@ func TestFrontComesBack(t *testing.T) {
 	}
 	if n := strings.Count(r.door.log.String(), "\n"); n > 10 {
 		t.Errorf("%d lines in the log for one outage:\n%s", n, r.door.log)
+	}
+}
+
+// Traefik takes the connection and cuts it, all night. Every such error names another port of this PC, and still it is one trouble and one line.
+func TestOneOutageIsOneLine(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	var tries atomic.Int32
+	go func() {
+		for {
+			conn, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			conn.Read(make([]byte, 1))
+			conn.(*net.TCPConn).SetLinger(0)
+			conn.Close()
+			tries.Add(1)
+		}
+	}()
+	d := newPC(t, mercy, ln.Addr().String(), selfSigned(t, "vpc-link")).door(t)
+	wait(t, "every link has been tried twice", func() bool { return tries.Load() >= 12 })
+	if log := d.log.String(); strings.Count(log, "\n") != 1 || !strings.Contains(log, "connection reset") {
+		t.Errorf("after %d tries the log says:\n%s", tries.Load(), log)
 	}
 }
 

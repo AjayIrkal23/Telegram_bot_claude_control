@@ -4,8 +4,10 @@ In:  {"rtc": {…}} from the child, {"send": "ctl"|"move", "message": {…}}, {"
 Out: {"rtc": {…}} for the child, {"open": channel}, {"said": {…}} over ctl,
      {"picture": {kind, key, seq, size, starts, ends}} once all its parts are there"""
 import json
+import os
 import struct
 import sys
+from pathlib import Path
 
 import gi
 
@@ -13,6 +15,9 @@ gi.require_version("Gst", "1.0")
 gi.require_version("GstSdp", "1.0")
 gi.require_version("GstWebRTC", "1.0")
 from gi.repository import GLib, Gst, GstSdp, GstWebRTC  # noqa: E402
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
+from vpc.screen.ice import prepare  # noqa: E402
 
 Gst.init(None)
 loop, channels, waiting = GLib.MainLoop(), {}, {}
@@ -62,17 +67,24 @@ def offered(promise, _):
     out(rtc={"type": "offer", "sdp": offer.sdp.as_text()})
 
 
+rest = b""
+
+
 def read(source, _):
-    line = sys.stdin.readline()
-    if not line:
+    global rest
+    data = os.read(source, 65536)           # not readline: it would keep lines back that nothing wakes us for
+    if not data:
         loop.quit()
         return False
-    heard(None, line)
+    *lines, rest = (rest + data).split(b"\n")
+    for line in lines:
+        heard(None, line)
     return True
 
 
 pipe, pc = Gst.Pipeline.new(None), Gst.ElementFactory.make("webrtcbin", None)
 pc.set_property("bundle-policy", GstWebRTC.WebRTCBundlePolicy.MAX_BUNDLE)
+prepare(pc)                                     # else each test asks the router of this network for open ports
 pipe.add(pc)
 pc.connect("on-ice-candidate", lambda _, mline, text: out(rtc={"mline": mline, "candidate": text}))
 pipe.set_state(Gst.State.READY)

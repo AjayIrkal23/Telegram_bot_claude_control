@@ -10,7 +10,7 @@ import zipfile
 import pytest
 
 from vpc.common import files
-from vpc.common.files import transfer, tree
+from vpc.common.files import single, transfer, tree
 from vpc.common.protocol import VpcError
 
 DEPTH = 1500
@@ -40,8 +40,8 @@ def test_a_version_a_save_left_is_listed_with_its_time_and_can_be_opened_or_dele
 def test_a_copy_writes_under_a_name_that_is_not_taken_for_a_left_text(tmp_path, monkeypatch):
     (tmp_path / "f").write_text("f")
     (tmp_path / "dest").mkdir()
-    used, real = [], transfer.noreplace
-    monkeypatch.setattr(transfer, "noreplace", lambda s, a, d, b: used.append(a) or real(s, a, d, b))
+    used, real = [], single.noreplace
+    monkeypatch.setattr(single, "noreplace", lambda s, a, d, b: used.append(a) or real(s, a, d, b))
     transfer.run([str(tmp_path / "f")], str(tmp_path / "dest"), False, False, print)
     assert used[0].startswith(".f.") and used[0].endswith(".vpc-copy")
 

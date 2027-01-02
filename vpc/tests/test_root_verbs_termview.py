@@ -64,6 +64,26 @@ async def test_a_good_end_closes_it(world, tmp_path):
 
 
 @scenario
+async def test_a_good_end_is_told_once_also_when_the_scope_is_slow(world, tmp_path, monkeypatch):
+    async with world() as it, Wire(it) as wire:
+        phone, term = await it.ready(), await new(it, tmp_path, title="build")
+        view = await attached(it, phone, term, wire)
+        stopped = []
+
+        async def slow(argv, *more, **given):
+            await asyncio.sleep(0.5)
+            stopped.append(argv)
+            return 0, "", ""
+
+        monkeypatch.setattr(it.core, "run", slow)
+        view.key(b"exit\r")
+        with pytest.raises((ConnectionError, asyncio.IncompleteReadError)):
+            await view.until(lambda: False)
+        assert [message["status"] for message in view.said if message["t"] == "exit"] == [0]
+        await it.settle(lambda: stopped == [["systemctl", "stop", f"vpcterm-{term}.scope"]])
+
+
+@scenario
 async def test_closed_by_another_device(world, tmp_path):
     async with world() as it, Wire(it) as wire:
         phone, term = await it.ready(), await new(it, tmp_path, title="build")
@@ -90,6 +110,22 @@ async def test_the_lock_ends_the_view_and_not_the_terminal(world, tmp_path):
             await asyncio.sleep(0.1)
         assert row["id"] == term and row["viewers"] == 0 and not row["dead"]
         await refused(phone.act("term.root.attach", {"id": term, **SIZE}), "locked")
+
+
+@scenario
+async def test_what_cannot_be_shown_is_refused(world, tmp_path, monkeypatch):
+    """No pty is left, or no process: the app hears that, and not a connection that ends without a word."""
+    async with world() as it, Wire(it) as wire:
+        phone, term = await it.ready(), await new(it, tmp_path)
+
+        def none(*_):
+            raise OSError(28, "No space left on device")
+
+        monkeypatch.setattr("vpc.common.ptybridge.pty.openpty", none)
+        ticket = (await phone.act("term.root.attach", {"id": term, **SIZE}))["result"]["attach"]
+        answer = await wire.ask("term_attach", sid=phone.sid, attach=ticket, **SIZE)
+        assert answer["ok"] is False and answer["code"] == "failed"
+        assert [row["id"] for row in await it.op("read", what="terms")] == [term]
 
 
 @pytest.mark.parametrize(

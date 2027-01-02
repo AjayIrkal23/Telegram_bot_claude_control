@@ -6,6 +6,7 @@ import os
 from ..context import Stream, Topic
 from ..system import (
     containers,
+    course,
     identity,
     impact,
     journal,
@@ -37,11 +38,15 @@ TOPICS = {
 }
 
 
+async def setup(app) -> None:
+    app.spawn(course.keep(app.clock.sleep))         # the only work here without a viewer
+
+
 def _docker() -> bool:
     """Docker runs and this user may talk to it. Never by connecting: that would start a stopped Docker."""
-    return os.path.exists(impact.DOCKER_PID) and os.access(containers.SOCKET, os.W_OK)
+    return containers.running() and os.access(containers.SOCKET, os.W_OK)
 
 
 async def caps(ctx) -> dict:
     return {"docker": await asyncio.to_thread(_docker), "pm2": pm2.daemon_env() is not None,
-            "wake": list(ctx.config.get("wake") or {}) or False}
+            "wake": list(impact.wakes(ctx.config)) or False}

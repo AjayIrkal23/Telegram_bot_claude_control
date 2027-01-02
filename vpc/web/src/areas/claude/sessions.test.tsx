@@ -19,8 +19,9 @@ describe('a project', () => {
     expect(button('New session')).toBeNull();
     await it.jobs(openJob('running', {}));
     await it.tell('claude_session', detail({ url: null, tail: 'Trust this folder?' }));
-    await it.tell('claude', { rows: [GO] });
+    await it.tell('claude', { rows: [{ ...GO, since: Date.now() / 1000 }] });
     expect(seen().getByText('Trust this folder?')).toBeTruthy();
+    expect(button('Stop')).toBeNull();
     await it.tell('claude_session', detail());
     await it.jobs(openJob('done', { state: 'running', key: GO.key, url: LINK, reused: false, tail: '' }));
     expect(seen().getByText('Running.')).toBeTruthy();
@@ -182,6 +183,7 @@ describe('a session', () => {
     await act(async () => { link.set({ state: 'offline', offlineSince: Date.now() }); });
     expect(seen().getByText(/Ready/)).toBeTruthy();
     expect(button('Stop')!.disabled).toBe(true);
+    expect(button('Try now')).toBeTruthy();
     expect(button('Open in Claude')!.disabled).toBe(false);
   });
 });

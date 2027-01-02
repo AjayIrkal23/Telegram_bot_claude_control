@@ -3,6 +3,7 @@
 import asyncio
 import os
 import re
+import time
 
 from . import gpu, sysfs
 from .sampler import Sampler
@@ -73,12 +74,19 @@ def sampler(clock=None, sleep=None) -> Sampler:
 SAMPLER = sampler()
 
 
+_MHZ_FOR = 4                # seconds: the figure of each core asks that core, and on 64 of them that adds up
+_clock_speed: tuple[str, float, int | None] | None = None       # (the folder, when, MHz)
+
+
 def _mhz() -> int | None:
+    global _clock_speed
     base = sysfs.under_sys("devices/system/cpu")
-    found = [sysfs.number(f"{base}/{cpu}/cpufreq/scaling_cur_freq") for cpu in sysfs.listing(base)
-             if re.fullmatch(r"cpu\d+", cpu)]
-    known = [f for f in found if f]
-    return round(sum(known) / len(known) / 1000) if known else None
+    if not _clock_speed or _clock_speed[0] != base or time.monotonic() - _clock_speed[1] >= _MHZ_FOR:
+        found = [sysfs.number(f"{base}/{cpu}/cpufreq/scaling_cur_freq") for cpu in sysfs.listing(base)
+                 if re.fullmatch(r"cpu\d+", cpu)]
+        known = [f for f in found if f]
+        _clock_speed = (base, time.monotonic(), round(sum(known) / len(known) / 1000) if known else None)
+    return _clock_speed[2]
 
 
 def cpu_temp() -> float | None:

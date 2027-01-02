@@ -67,7 +67,8 @@
   align-items: center;
   gap: var(--space-12);
   min-width: 0;
-  padding: 0 var(--space-12) 0 0;
+  /* 4 px at the left: the focus ring lies inside and would cross the first letter of the name */
+  padding: 0 var(--space-12) 0 var(--space-4);
   text-align: left;
   user-select: none;
   -webkit-touch-callout: none;
@@ -92,6 +93,25 @@
   font-size: var(--size-row);
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* Which file a kept version belongs to */
+.name small {
+  margin-left: var(--space-8);
+  color: var(--hint);
+  font-size: var(--size-note);
+}
+
+/* Side by side both do not fit a phone: the file stands below */
+.row:not([data-wide]) .name:has(small) {
+  line-height: 1.2;
+}
+
+.row:not([data-wide]) .name small {
+  display: block;
+  overflow: hidden;
+  margin: 0;
+  text-overflow: ellipsis;
 }
 
 .size,
@@ -175,8 +195,10 @@
   margin-left: auto;
 }
 
-/* The last rows can be brought above the bar of the selection */
+/* The last rows can be brought above the bar of the selection. `--bar`: how high it is (ChosenBar.tsx) */
 .above {
-  scroll-padding-bottom: 8rem;
-  padding-bottom: 8rem;
+  --under: calc(var(--bar, 6rem) + var(--space-24) + var(--space-8));
+
+  scroll-padding-bottom: var(--under);
+  padding-bottom: var(--under);
 }

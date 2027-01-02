@@ -29,6 +29,14 @@ def test_a_line_of_bytes_is_decoded_and_its_colours_are_taken_off():
     assert journal.row(entry("u", _SYSTEMD_USER_UNIT="pipewire.service"))["unit"] == "pipewire.service"
 
 
+def test_a_line_with_odd_fields_does_not_end_the_view():
+    """Any program may write any field to the journal, also twice."""
+    for prio in ("²", "99", "-1", "", ["3", "4"]):
+        assert journal.row(entry("x", prio=prio))["prio"] == 6, prio
+    assert journal.row(entry(["one", "two"]))["msg"] == "one\ntwo"
+    assert journal.row(entry([300, "two"]))["msg"] == "two"
+
+
 def test_the_command_that_sudo_or_cron_wrote_down_is_masked():
     row = journal.row(entry("mercy : TTY=pts/1 ; USER=root ; COMMAND=/usr/bin/mysql --password hunter2 db"))
     assert "hunter2" not in row["msg"] and row["msg"].startswith("mercy : TTY=pts/1 ; USER=root ; COMMAND=")

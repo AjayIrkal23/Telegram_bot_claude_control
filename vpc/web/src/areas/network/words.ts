@@ -33,6 +33,28 @@ export function shared(result: Result): string | null {
   return parts.length ? parts.join(' and ') : null;
 }
 
+/** How a connection gets its IPv4 address, in NetworkManager's methods. */
+export const address4 = (method: string): string =>
+  ({ manual: 'Manual', shared: 'Shared with others', disabled: 'Off', 'link-local': 'Link local only' } as Record<string, string>)[method] ?? 'Automatic';
+
+export const address6 = (method: string, now: string | null | undefined): string =>
+  method === 'disabled' ? 'Off' : method === 'ignore' ? 'Left to the system' : now ?? (method === 'manual' ? 'Manual' : 'Automatic');
+
+/** The hardware address a saved connection is set to; an address stands for itself. */
+export const hardware = (set: string): string =>
+  ({ '': 'Built in', permanent: 'Built in', stable: 'Stable', random: 'Random', preserve: 'As it was' } as Record<string, string>)[set] ?? set;
+
 /** What a port is, in words for the list. */
 export const kindWord = (type: string): string =>
-  ({ wifi: 'Wi-Fi', ethernet: 'Cable', wireguard: 'VPN', tun: 'Tunnel', gsm: 'Mobile' } as Record<string, string>)[type] ?? type;
+  ({
+    wifi: 'Wi-Fi', ethernet: 'Cable', wireguard: 'VPN', tun: 'Tunnel', gsm: 'Mobile', bridge: 'Bridge', bond: 'Joined ports', vlan: 'VLAN',
+  } as Record<string, string>)[type] ?? type;
+
+const STATE: Record<string, string> = {
+  'connected (externally)': 'Connected by another program', unavailable: 'No cable plugged in', disconnected: 'Not connected', unmanaged: 'Not managed by this PC',
+  deactivating: 'Disconnecting', 'connection failed': 'The connection failed', unknown: 'State not known',
+};
+
+/** What a cable port is doing. NetworkManager has a word for every step on the way, and those tell him nothing. */
+export const portState = (state: string): string =>
+  STATE[state] ?? (state.startsWith('connecting') ? 'Connecting' : state.startsWith('connected') ? 'Connected' : state);

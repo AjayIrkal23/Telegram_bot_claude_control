@@ -7,5 +7,6 @@ import css from './header.module.css';
 export function UnlockButton({ link }: { link: Link }) {
   const { state, unlocked } = useLinkState(link.pc.name);
   if (unlocked || (state !== 'ready' && state !== 'locked')) return null;
-  return <button type="button" className={css.unlock} data-unlock onClick={() => { void requestUnlock(link); }}><span>Unlock {link.pc.name}</span></button>;
+  const { name } = link.pc;
+  return <button type="button" className={css.unlock} data-unlock aria-label={`Unlock ${name}`} onClick={() => { void requestUnlock(link); }}><span>Unlock<span> {name}</span></span></button>;
 }

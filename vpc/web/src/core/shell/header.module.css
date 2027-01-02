@@ -39,9 +39,10 @@
   margin-right: var(--space-4);
 }
 
-.unlock span {
-  display: grid;
-  place-items: center;
+.unlock > span {
+  display: flex;
+  gap: 0.28em;          /* the space between the two words */
+  align-items: center;
   min-height: 32px;
   padding: 0 var(--space-12);
   border-radius: var(--corner);
@@ -51,13 +52,13 @@
   white-space: nowrap;
 }
 
-.unlock:active span {
+.unlock:active > span {
   background: var(--pressed);
 }
 
-/* With a large font on a small phone: the sign and "Unlock mercy" say which PC, the tab bar says which part. */
+/* With a large font on a small phone: the sign and "Unlock {pc}" say which PC, the tab bar says which part. */
 @container app (max-width: 19.5rem) {
-  .header:has(.unlock) .name {
+  .header:has(.unlock) :is(.name, .part) {
     display: none;
   }
 

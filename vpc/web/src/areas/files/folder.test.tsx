@@ -4,6 +4,7 @@ import { VpcError } from '../../core/index.ts';
 import { currentPath, startNav } from '../../core/state/nav.ts';
 import { askedText, holdToConfirm, renderApp, sayYes, type RenderAreaOptions } from '../../core/testing.tsx';
 import { forgetPlaces } from './hooks/usePlaces.ts';
+import { forgetSpots } from './hooks/useSpot.ts';
 import area from './index.tsx';
 import { diskOf, entry, HOME } from './testing/disk.ts';
 
@@ -12,6 +13,7 @@ beforeAll(() => startNav([]));                    // it listens for the way back
 beforeEach(() => {
   localStorage.clear();
   forgetPlaces();
+  forgetSpots();
   width = 390;
   vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(() => width);
 });
@@ -60,7 +62,8 @@ describe('a folder', () => {
   });
 
   it('says at the top which folder it is, on which PC, and as whom; the way to it is one click on a computer', async () => {
-    const head = () => screen.getAllByRole('heading', { level: 1 }).map((one) => one.closest('header')!.textContent);
+    // On a phone the page's own line takes the place of the PC's, which the style sheet hides then (shell/PcHeader.tsx).
+    const head = () => screen.getAllByRole('heading', { level: 1 }).map((one) => one.closest('header')!.textContent).slice(-1);
     const deep = '/home/mercy/CODE_FILES/face_detect';
     const first = await open(['mercy', 'files', 'at', deep], diskOf({ ...FOLDERS, [deep]: [] }));
     expect(head()).toEqual(['Mface_detectmercy, ~/CODE_FILES']);
@@ -81,7 +84,7 @@ describe('a folder', () => {
     await open(undefined, disk);
     await screen.findByRole('button', { name: 'file-00000.log' });
     expect(document.querySelectorAll('[role=listitem]').length).toBeLessThan(60);
-    const list = screen.getByRole('list', { name: 'Files in mercy' });
+    const list = screen.getByRole('list', { name: 'Files in Home' });
     // Past thousands in one go: what flew by is not asked for.
     const height = parseFloat(document.querySelector<HTMLElement>('[role=listitem]')!.style.height);
     for (const row of [3000, 7000, 11_000, 15_000]) { list.scrollTop = row * height; fireEvent.scroll(list); }
@@ -128,7 +131,7 @@ describe('a folder that does not open', () => {
     await open(['mercy', 'files', 'at', '/root'], disk);
     await screen.findByText('You may not look into this folder.');
     click('Open as root');
-    const hold = await screen.findByRole('button', { name: 'Hold to open' });
+    const hold = await screen.findByRole('button', { name: 'Hold to open as root on mercy' });
     fireEvent.pointerDown(hold);
     await settle(() => new Promise((done) => { setTimeout(done, 100); }));
     fireEvent.pointerUp(hold);
@@ -174,7 +177,7 @@ describe('a folder that does not open', () => {
   it('reads the folder when the PC is unlocked, and nothing before', async () => {
     const disk = diskOf(FOLDERS);
     const view = renderApp(['mercy', 'files', 'at', '/home/mercy'], { areas: [area], act: disk.answer, unlocked: false });
-    await screen.findByRole('button', { name: 'More about this folder' }, { timeout: 5000 });
+    await screen.findByText('mercy is locked.', undefined, { timeout: 5000 });
     expect(disk.of('files.list')).toEqual([]);
     await settle(async () => { await view.link.unlock(); });
     await screen.findByRole('button', { name: 'report.pdf' });
@@ -217,7 +220,10 @@ describe('what he marks', () => {
     fireEvent.click(await screen.findByRole('checkbox', { name: 'Select report.pdf' }));
     fireEvent.click(bar().getByRole('button', { name: 'Trash' }));
     await sayYes();
-    fireEvent.click(await screen.findByRole('button', { name: 'Delete' }));
+    expect(await screen.findByText(/It can only be deleted for good/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Delete on mercy' })).toBeNull();                 // it would lie over the reason
+    fireEvent.click(screen.getByRole('button', { name: 'OK' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete on mercy' }));
     expect(screen.getByText('It does not go to the trash. Nothing brings it back.')).toBeTruthy();
     await holdToConfirm();
     await waitFor(() => expect(disk.of('files.delete')).toEqual([{ items: ['/home/mercy/report.pdf'] }]));

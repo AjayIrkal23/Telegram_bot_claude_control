@@ -8,7 +8,8 @@ const ADDRESS = /^[a-z][a-z0-9+.-]+:\/\//i;
 const AT = /:(\d{1,7})(?::(\d{1,5}))?:?$/;
 /** `(12,7)` right behind it, as TypeScript does; `", line 12`, as Python does. */
 const BEHIND = /^(?:\((\d{1,7})(?:,(\d{1,5}))?\)|["'], line (\d{1,7}))/;
-const NAMED = /[A-Za-z_][\w@+-]*\.[A-Za-z]\w{0,9}$/;
+/** A name of any script (his are also Kannada and Russian) with an ending in Latin letters. */
+const NAMED = /[\p{L}_][\p{L}\p{M}\p{N}_@+-]*\.[A-Za-z]\w{0,9}$/u;
 
 /**
  * What in a line of output looks like a file: `src/app.ts:42:7`, `./x.py`, `/etc/hosts`, `app.ts:10`. A plain name counts only with a line behind it,
@@ -27,12 +28,16 @@ export function findPaths(text: string, windows = false): PathLink[] {
     const column = Number(own?.[2] ?? behind?.[2] ?? 0) || undefined;
     const inFolder = windows ? /^[A-Za-z]:[\\/]|\\/.test(path) : path.includes('/');
     // "and/or", "//", "12/24" and a lone slash are no files.
-    const looks = inFolder ? /^(~|\.{1,2})?\/[^/]|^[A-Za-z]:[\\/]./.test(path) || (/[A-Za-z_]/.test(path) && (Boolean(line) || NAMED.test(path) || /\/.*\//.test(path)))
+    const looks = inFolder ? /^(~|\.{1,2})?\/[^/]|^[A-Za-z]:[\\/]./.test(path) || (/[\p{L}_]/u.test(path) && (Boolean(line) || NAMED.test(path) || /\/.*\//.test(path)))
       : Boolean(line) && NAMED.test(path);
     if (looks) found.push({ from: index, to: index + path.length + (own?.[0].replace(/:$/, '').length ?? 0), path, line, column });
   }
   return found;
 }
+
+/** As the lists write a folder: `~` for his home folder. Without knowing that folder, the whole path. */
+export const shortened = (folder: string, home = ''): string =>
+  (home && folder.startsWith(home) && /^$|^[\\/]/.test(folder.slice(home.length)) ? `~${folder.slice(home.length)}` : folder);
 
 /** The whole path: from the top, from his home folder, or from the folder that the terminal is in. */
 export function whole(path: string, folder: string, home: string, system: SystemWords): string {

@@ -3,7 +3,6 @@ stranger's network is called cannot write into NetworkManager's file."""
 
 import configparser
 import re
-import subprocess
 
 import pytest
 
@@ -13,6 +12,7 @@ from vpc.tests.data.root_verbs.network import (  # noqa: F401
     ALONE,
     HOME,
     made,
+    nm_reads,
     note,
     writes,
     written,
@@ -162,19 +162,26 @@ NASTY = [
 
 @pytest.mark.parametrize("ssid", NASTY)
 def test_a_strangers_name_stays_a_name(ssid):
-    """Read back by NetworkManager's own reader: nmcli --offline changes nothing and asks nobody."""
+    """Read back by NetworkManager's own reader, which changes nothing and asks nobody."""
     uuid = "6f2b1f0e-5f0c-4a55-9d9f-111111111111"
     data = join.keyfile(uuid, ssid.decode("utf-8", "replace"), ssid, {"key-mgmt": "wpa-psk", "psk": " a\\b;\"c'd "})
     assert parsed(data).sections() == ["connection", "wifi", "wifi-security", "ipv4", "ipv6"]
-    done = subprocess.run(
-        ["nmcli", "--offline", "connection", "modify", "connection.metered", "yes"], input=data, capture_output=True
-    )
-    if b"--offline" in done.stderr:
-        pytest.skip("nmcli before 1.38")
-    assert done.returncode == 0, done.stderr
-    again = done.stdout.decode()
-    assert f"uuid={uuid}\n" in again and "\nmethod=manual" not in again and "autoconnect=false\n" in again
-    assert "psk=\\sa\\\\b;\"c'd " in again
-    text = re.search(r"^ssid=(.*)$", again, re.M)[1]
-    if re.fullmatch(r"(\d+;)+", text):
-        assert bytes(int(number) for number in text.split(";")[:-1]) == ssid
+    found = nm_reads(data)
+    assert found["uuid"] == uuid and found["method"] == "auto" and found["autoconnect"] is False
+    assert found["psk"] == " a\\b;\"c'd " and bytes(found["ssid"]) == ssid
+
+
+@pytest.mark.parametrize(
+    "security, ap",
+    [
+        ({}, False),
+        ({"key-mgmt": "owe"}, False),
+        ({"key-mgmt": "sae", "psk": "12345678"}, False),
+        ({"key-mgmt": "wpa-psk", "psk": "a" * 64}, False),
+        ({"key-mgmt": "wpa-psk", "psk": "12345678", "proto": "rsn;", "pairwise": "ccmp;", "group": "ccmp;"}, True),
+    ],
+)
+def test_networkmanager_takes_every_kind_of_network(security, ap):
+    found = nm_reads(join.keyfile("6f2b1f0e-5f0c-4a55-9d9f-111111111111", "x", b"x", security, ap=ap))
+    assert (found["key-mgmt"], found["psk"]) == (security.get("key-mgmt"), security.get("psk"))
+    assert (found["mode"], found["method"]) == (("ap", "shared") if ap else ("infrastructure", "auto"))

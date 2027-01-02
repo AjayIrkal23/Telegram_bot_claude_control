@@ -1,0 +1,11 @@
+Package: docketrun-assist
+Version: @version@
+Architecture: amd64
+Maintainer: Docketrun <noreply@localhost>
+Depends: python3 (>= 3.10), python3-venv, python3-cryptography, curl, iw, tmux
+Installed-Size: @size@
+Section: admin
+Priority: optional
+Description: Docketrun Assist
+ Your PCs in one app: screen, terminals, files and settings, in the browser,
+ on the phone and in Telegram. After installing, open "Set up Docketrun Assist".

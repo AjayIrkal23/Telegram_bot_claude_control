@@ -95,6 +95,14 @@ export class Surface {
     this.#resized();
   }
 
+  /** The monitor was given another resolution: zoom and one to one are counted from it. */
+  resize(monitor: Size): void {
+    if (monitor.w === this.#monitor.w && monitor.h === this.#monitor.h) return;
+    this.#monitor = monitor;
+    this.#settle();
+    this.#resized();
+  }
+
   /** The picture has another shape than the row of the monitor said, e.g. after it was turned. */
   shaped({ w, h }: Size): void {
     if (Math.abs(w / h - this.#monitor.w / this.#monitor.h) < 0.01) return;
@@ -159,6 +167,9 @@ export class Surface {
     }
     this.#place();
   }
+
+  /** Where a tap would go while nothing has said where the pointer is: the mark stands there, and nothing is sent. */
+  stand(at: Point): void { if (!this.#pointer) this.point(at, false); }
 
   /** The pointer of the PC as a picture of its own, or none: then a ring marks the place. */
   shape(shape: Shape | null): void {

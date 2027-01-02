@@ -1,5 +1,13 @@
 /** What this area takes from behind `core/index.ts` and from the terminal, and where its own pages stand. In one place. */
+import { useState } from 'react';
 import { getAreas, go } from '../../../core/index.ts';
+import { asking, newest } from '../../../core/state/overlays.ts';
+
+/** Whether a question that opened since this part came on view waits for his answer, as the kit's buttons see it. */
+export function useQuestion(): boolean {
+  const [before] = useState(newest);
+  return asking.use().some((id) => id > before);
+}
 
 export { useNow } from '../../../core/state/hooks.ts';
 export { store } from '../../../core/state/store.ts';

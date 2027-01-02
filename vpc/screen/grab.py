@@ -37,6 +37,8 @@ class _Memory:
         number = libc.shmget(0, self.length, NEW)
         self.at = libc.shmat(number, None, 0) if number >= 0 else None
         if self.at in (None, c.c_void_p(-1).value):
+            if number >= 0:
+                libc.shmctl(number, REMOVE, None)       # else it lives until the PC is started again
             raise OSError("no shared memory")
         self._shared.shmid = number
         self._shared.shmaddr = self.image.contents.data = self.at
@@ -85,7 +87,7 @@ class Grabber(threading.Thread):
             finally:
                 for one in pair:
                     one.close()
-        except (OSError, ConnectionError) as error:
+        except Exception as error:                  # a thread that just dies would leave the picture standing
             soon(self._over, str(error))
         finally:
             if display:
@@ -99,10 +101,12 @@ class Grabber(threading.Thread):
                 fails += 1
                 if fails >= FAILS:
                     raise OSError("the monitor has changed")
-            elif first or libc.memcmp(now.at, last.at, now.length):
-                fails, changed, first = 0, began, False
-                self._show(Raw(Gst.Buffer.new_wrapped(c.string_at(now.at, now.length)), self._size))
-                now, last = last, now
+            else:
+                fails = 0
+                if first or libc.memcmp(now.at, last.at, now.length):
+                    changed, first = began, False
+                    self._show(Raw(Gst.Buffer.new_wrapped(c.string_at(now.at, now.length)), self._size))
+                    now, last = last, now
             quiet = self._turn if began - changed < STILL else max(REST, self._turn)
             turn = min(HURRY, self._turn) if began < self._hurry_until else quiet
             self._wake.wait(max(0.0, began + turn - time.monotonic()))

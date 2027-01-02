@@ -12,6 +12,10 @@ export const draftOf = (monitors: Monitor[]): Item[] => monitors.map((m) => ({
   primary: m.primary, enabled: m.enabled, ...(m.mirror_of ? { mirror_of: m.mirror_of } : {}),
 }));
 
+/** What a monitor is called beside the others: two of one name are told apart by their connector. */
+export const nameOf = (monitor: Monitor, monitors: Monitor[]): string => (monitors.some((one) => one.connector !== monitor.connector && one.name === monitor.name)
+  ? `${monitor.name} (${monitor.connector})` : monitor.name);
+
 export const modeOf = (item: Item, monitors: Monitor[]): Mode | undefined =>
   monitors.find((m) => m.connector === item.connector)?.modes.find((mode) => mode.id === item.mode);
 
@@ -86,8 +90,27 @@ export function moveBeside(items: Item[], connector: string, side: Side, other: 
   return settle(moved, monitors, layoutMode, other);
 }
 
-/** A change to one monitor, with what follows from it: one main monitor among those on, and the places still fit. */
-export function change(items: Item[], connector: string, patch: Partial<Item>, monitors: Monitor[], layoutMode: number): Item[] {
+const closest = <T>(all: T[], away: (one: T) => number): T => all.reduce((best, one) => (away(one) < away(best) ? one : best), all[0]);
+export const nearest = (scales: number[], wanted: number): number => closest(scales, (scale) => Math.abs(scale - wanted));
+
+/** The mode of that size whose rate is the closest to the present one; none when this monitor has no such size. */
+export function modeFor(item: Item, size: { w: number; h: number } | undefined, monitors: Monitor[]): Mode | undefined {
+  const fitting = (monitors.find((m) => m.connector === item.connector)?.modes ?? []).filter((m) => m.w === size?.w && m.h === size?.h);
+  const hz = modeOf(item, monitors)?.hz ?? 60;
+  return closest(fitting, (mode) => Math.abs(mode.hz - hz));
+}
+
+/** The scales to choose from. With `oneScale` (X11) all monitors have the same one, so only what each of them can show. */
+export function scalesOf(item: Item, items: Item[], monitors: Monitor[], oneScale: boolean): number[] {
+  const own = modeOf(item, monitors)?.scales ?? [1];
+  if (!oneScale) return own;
+  const others = items.filter((one) => one.connector !== item.connector && one.enabled && !one.mirror_of).map((one) => modeOf(one, monitors)?.scales ?? []);
+  const common = own.filter((scale) => others.every((scales) => scales.some((one) => Math.abs(one - scale) < 0.005)));
+  return common.length ? common : own;
+}
+
+/** A change to one monitor, with what follows from it: one main monitor among those on, mirrors that still can, and places that fit. */
+export function change(items: Item[], connector: string, patch: Partial<Item>, monitors: Monitor[], layoutMode: number, oneScale = false): Item[] {
   let next = items.map((item) => {
     if (item.connector === connector) return { ...item, ...patch };
     if (patch.primary) return { ...item, primary: false };
@@ -96,19 +119,24 @@ export function change(items: Item[], connector: string, patch: Partial<Item>, m
   const on = next.filter((item) => item.enabled && !item.mirror_of);
   const main = on.find((item) => item.primary) ?? on[0];
   next = next.map((item) => {
-    const mirrors = item.mirror_of && !on.some((one) => one.connector === item.mirror_of);
-    return { ...item, ...(mirrors ? { mirror_of: undefined } : {}), primary: item.connector === main?.connector };
+    const source = on.find((one) => one.connector === item.mirror_of);
+    const mode = source && modeFor(item, modeOf(source, monitors), monitors);       // a mirror goes along with the size of what it shows
+    return { ...item, ...(mode ? { mode: mode.id } : item.mirror_of ? { mirror_of: undefined } : {}), primary: item.connector === main?.connector };
   });
+  const leads = next.find((item) => item.connector === (patch.scale ? connector : main?.connector));
+  if (oneScale && leads) {
+    const scale = nearest(scalesOf(leads, next, monitors, true), leads.scale);
+    next = next.map((item) => (item.enabled ? { ...item, scale } : item));
+  }
   return settle(next, monitors, layoutMode);
 }
 
 /** A mirror shows the same: it takes the mode of the same size. */
-export function mirror(items: Item[], connector: string, target: string | undefined, monitors: Monitor[], layoutMode: number): Item[] {
-  const shown = items.find((item) => item.connector === target);
-  const mode = shown && modeOf(shown, monitors);
-  const fitting = monitors.find((m) => m.connector === connector)?.modes.find((m) => m.w === mode?.w && m.h === mode?.h);
-  return change(items, connector, { mirror_of: fitting ? target : undefined, ...(fitting ? { mode: fitting.id, primary: false } : {}) },
-    monitors, layoutMode);
+export function mirror(items: Item[], connector: string, target: string | undefined, monitors: Monitor[], layoutMode: number, oneScale = false): Item[] {
+  const item = items.find((one) => one.connector === connector)!;
+  const shown = items.find((one) => one.connector === target);
+  const mode = shown && modeFor(item, modeOf(shown, monitors), monitors);
+  return change(items, connector, mode ? { mirror_of: target, mode: mode.id, primary: false } : { mirror_of: undefined }, monitors, layoutMode, oneScale);
 }
 
 export const toLayout = (items: Item[]): string => JSON.stringify(items.map((item) => {

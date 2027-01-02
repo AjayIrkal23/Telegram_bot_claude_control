@@ -1,14 +1,45 @@
 .bar {
   flex: none;
   min-width: 0;
+  container-type: inline-size;
 }
 
-/* How many rows is the designer's `--key-rows`; without it one. What does not fit is a swipe away. */
+/* Eight side by side, and the next eight a swipe away. How many rows is the designer's `--key-rows`; without it one. */
 .bar > div {
   display: grid;
   grid-template-rows: repeat(var(--key-rows, 1), minmax(var(--target), auto));
-  grid-auto-columns: minmax(max-content, 1fr);
+  grid-auto-columns: max-content;
   grid-auto-flow: column;
+  scroll-snap-type: x mandatory;
+}
+
+/* An eighth of the row each, so that the ninth starts at the edge; a long text of his own takes more. */
+.bar > div > button {
+  min-width: max(var(--target), 12.5cqw);
+  padding: 0 var(--space-4);
+  font-size: var(--size-label);
+}
+
+.bar > div > button:nth-child(8n + 1) {
+  scroll-snap-align: start;
+}
+
+/* Which eight are on view */
+.views {
+  display: flex;
+  justify-content: center;
+  gap: var(--space-2);
+}
+
+.views i {
+  width: var(--space-16);
+  height: 2px;
+  border-radius: var(--pill);
+  background: var(--sep);
+}
+
+.views i[data-on] {
+  background: var(--text);
 }
 
 .list {
@@ -86,8 +117,18 @@
   font-family: var(--mono);
 }
 
+.own input::placeholder {
+  color: var(--hint);
+  opacity: 1;
+}
+
 .wrong {
   padding: 0 var(--space-12) var(--space-12);
-  color: var(--danger);
+  color: var(--warn);
   font-size: var(--size-note);
+}
+
+.reset {
+  display: grid;
+  padding: var(--space-12) var(--space-12) 0;
 }

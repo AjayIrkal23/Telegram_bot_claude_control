@@ -7,7 +7,8 @@ import type { AreaDef } from '../../../../core/index.ts';
 import { sumOf } from '../lib/sum.ts';
 
 const join = (parts: Uint8Array[]): Uint8Array => { const all = new Uint8Array(parts.reduce((n, one) => n + one.length, 0)); let at = 0; for (const one of parts) { all.set(one, at); at += one.length; } return all; };
-export const data = (size: number, seed = 1): Uint8Array => Uint8Array.from({ length: size }, (_, i) => (i * 7 * seed + (i >> 5)) & 255);
+/** A loop: `Uint8Array.from` takes twenty times as long, which is half the time of a test with 33 MB on a busy PC. */
+export const data = (size: number, seed = 1): Uint8Array => { const made = new Uint8Array(size); for (let i = 0; i < size; i += 1) made[i] = (i * 7 * seed + (i >> 5)) & 255; return made; };
 export const file = (name: string, bytes: Uint8Array | number = 5000, more: { at?: number; way?: string } = {}): File => {
   const made = new File([(typeof bytes === 'number' ? data(bytes) : bytes) as BlobPart], name, { lastModified: more.at ?? 1_700_000_000_000 });
   if (more.way) Object.defineProperty(made, 'webkitRelativePath', { value: more.way });

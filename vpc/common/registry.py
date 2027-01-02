@@ -12,17 +12,25 @@ from .protocol import unb64u
 
 TOPICS = {"live": "L", "slow": "L", "identity": "L", "procs": "L", "services": "U", "timers": "U", "journal": "U",
           "containers": "U", "container_logs": "U", "pm2": "U", "updates": "L", "sessions": "L", "users": "U",
-          "net": "L", "wifi": "L", "net_saved": "L", "netuse": "U", "speed": "L", "bt": "L", "sound": "L",
+          "net": "L", "wifi": "L", "net_saved": "L", "netuse": "U", "speed": "L", "bt": "L", "sound": "L", "talk": "L",
           "media": "L", "printers": "L", "cameras": "L", "drives": "L", "displays": "L", "apps": "U",
           "windows": "U", "guard": "L", "terms": "U", "monitors": "U", "devices": "U", "jobs": "U", "claude": "U",
-          "claude_session": "U", "transfers": "U", "code_files": "U", "git": "U"}
+          "claude_session": "U", "transfers": "U", "code_files": "U", "git": "U", "pcs": "U"}
+# what a browser that only signed in with the password may do besides watching level L (contracts 25.4): a new action is
+# refused until somebody puts it here
+LOOK_ONLY = frozenset({"net.history", "speed.history", "push.get", "auth.lock", "auth.signout"})
+CRYPTTAB, DRACUT = "/etc/crypttab", "/usr/bin/dracut"
 PAGES = ("overview", "screen", "terminal", "files",
          "wifi", "cable", "addresses", "vpn", "hotspot", "proxy", "firewall", "ports", "usage", "speed",
          "bluetooth", "sound", "media", "printers", "cameras", "drives", "displays", "mouse", "keyboard",
          "power", "processes", "services", "containers", "logs", "updates", "users", "datetime", "region", "about",
          "claude", "appearance", "dock", "multitasking", "notifications", "search", "apps", "windows", "clipboard",
          "accessibility", "privacy", "sharing", "color", "accounts", "guard",
-         "paired", "activity", "app")
+         "paired", "activity", "app", "pcs")
+# the pages of the desktop: a PC without GNOME has none of them (contracts 29, 5.1)
+DESKTOP_PAGES = ("screen", "displays", "mouse", "keyboard", "appearance", "dock", "multitasking", "notifications",
+                 "search", "apps", "windows", "clipboard", "accessibility", "privacy", "sharing", "color", "accounts",
+                 "guard")
 
 
 def merge(lists) -> dict[str, dict]:
@@ -53,11 +61,32 @@ def level_for(action_id: str, shared: bool) -> str:
     return entry.get("level_shared", entry["level"]) if shared else entry["level"]
 
 
+def _by_itself(options: list[str]) -> bool:
+    """A disk that the TPM opens. Only dracut reads tpm2-device=: Ubuntu's initramfs-tools ignores it and asks."""
+    named = {option.split("=")[0] for option in options}
+    return "tpm2-device" in named and "tpm2-pin" not in named and os.path.exists(DRACUT)
+
+
+def _disk() -> str:
+    """For a restart of a PC that asks for a disk password at its own keyboard: a disk without a key file that the TPM
+    does not open. noauto and nofail do not say that nobody asks: the initramfs ignores noauto for its disks, and fstab
+    may still mount such a disk at the start. Clevis leaves no trace in that file, so such a PC is still warned."""
+    try:
+        with open(CRYPTTAB, encoding="utf-8", errors="replace") as file:
+            rows = [line.split() for line in file]
+    except OSError:
+        return ""
+    asks = any(len(row) > 1 and not row[0].startswith("#") and (len(row) == 2 or row[2] in ("none", "-"))
+               and not _by_itself("".join(row[3:4]).split(",")) for row in rows)
+    return " It waits for the disk password at its own keyboard. You cannot bring it back from here." if asks else ""
+
+
 def for_pc(pc: str, shared: bool) -> list[dict]:
     """The entries as `ready` carries them: the levels and texts of this PC. Every D is held and always asks."""
     root = "administrator" if system_of(pc) == "windows" else "root"
     holders = " or ".join(shared_pcs())          # who else reads what goes into the chat
     others = f" Everybody who can log in to {holders} can fetch it too." if holders else ""
+    disk = _disk()
     out = []
     for action_id, entry in load().items():
         item = copy.deepcopy(entry)
@@ -67,8 +96,8 @@ def for_pc(pc: str, shared: bool) -> list[dict]:
             item.update(ask="hold", ask_if={})
         for key in ("before", "after"):
             if isinstance(item[key], dict):
-                item[key] = item[key].get(pc, item[key]["*"])
-            item[key] = item[key].replace("{root}", root).replace("{others}", others)
+                item[key] = item[key].get("shared" if shared else "*", item[key]["*"])
+            item[key] = item[key].replace("{root}", root).replace("{others}", others).replace("{disk}", disk)
         out.append(item)
     return out
 
@@ -76,7 +105,10 @@ def for_pc(pc: str, shared: bool) -> list[dict]:
 def _plain_text(name: str, value: object, limit: int) -> str:
     if not isinstance(value, str) or len(value) > limit or "\0" in value:
         raise ValueError(f"{name}: text of at most {limit} characters")
-    value.encode()                  # lone surrogates from JSON raise UnicodeEncodeError, a ValueError
+    try:
+        value.encode()
+    except UnicodeEncodeError:              # half of a character, from JSON; the page shows what stands here
+        raise ValueError(f"{name}: this text has a character that cannot be stored") from None
     return value
 
 

@@ -29,6 +29,13 @@ test('the phone\'s keyboard: the field gets the focus inside the tap, the key ro
   expect(screen.queryByRole('toolbar', { name: 'Keys' })).toBeNull();
 });
 
+test('with the keyboard open the header is covered: the strip of the keys says into which PC he types', async () => {
+  await open();
+  fireEvent.click(await button('Keyboard'));
+  const strip = (await screen.findByRole('toolbar', { name: 'Keys' })).parentElement!;
+  expect(fireEvent.mouseDown(within(strip).getByText('mercy'))).toBe(false);   // and a tap on it keeps the keyboard open
+});
+
 test('the name of the Super key is that of the PC\'s system', async () => {
   await open({ system: 'windows' });
   fireEvent.click(await button('Keyboard'));

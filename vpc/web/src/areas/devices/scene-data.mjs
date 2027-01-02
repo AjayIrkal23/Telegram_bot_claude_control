@@ -34,7 +34,27 @@ export const printers = {
 };
 export const cameras = { rows: [{ id: 'usb-XC-TECH_USB_Camera_20250413.1607-video-index0', name: 'USB Camera: USB Camera with a long name' }] };
 const drive = (over) => ({ id: 'by-id-usb-sda1', name: 'A USB stick with a long label', bus: 'usb', size: 64 * 1024 ** 3, fs: 'vfat', mounted_at: '/media/mercy/A USB stick with a long label', removable: true, ejectable: true, poweroff: true, locked: false, system: false, ...over });
+export const drivesOpen = {
+  rows: [drive({ id: 'by-id-open', name: 'An encrypted stick that is open already, with a long label', fs: 'crypto_LUKS', mounted_at: null }),
+    drive({ id: 'by-id-blank', name: 'SanDisk Ultra Fit sdb', fs: '', mounted_at: null })],
+};
 export const drives = {
   rows: [drive({}), drive({ id: 'by-id-luks', name: 'Encrypted', locked: true, mounted_at: null, fs: 'crypto_LUKS' }),
     ...Array.from({ length: 8 }, (_, i) => drive({ id: `by-id-sys-${i}`, name: `Predator SSD GM7 512GB nvme0n1p${i}`, bus: 'nvme', removable: false, system: true, mounted_at: '/var/lib/docker/volumes/very/long/path' }))],
+};
+
+/** Names in one piece, as CUPS, BlueZ and programs give them: no place to break a line. And what is rare: many devices without a name, a blocked one. */
+const PIECE = 'HP_LaserJet_Pro_MFP_of_the_second_floor_beside_the_kitchen';
+const near = Array.from({ length: 14 }, (_, i) => ({ address: `AA:00:00:00:01:${10 + i}`, name: `AA-00-00-00-01-${10 + i}`, icon: '', paired: false, trusted: false, connected: false, rssi: i % 3 ? -60 - i : null, battery: null }));
+const piece = (over) => ({ ...endpoint({}), name: 'alsa_output.usb-Generic_USB_Audio_Device_202106-00.analog-stereo', ...over });
+export const pieces = {
+  bt: { ...bt, scanning: false, devices: [...near, { ...bt.devices[0], name: PIECE, connected: false, blocked: true }, { ...bt.devices[2], name: `Buds_${PIECE}` }] },
+  sound: {
+    ...sound, sinks: [piece({ volume: 1.4 }), piece({ ref: 'b', default: false, mute: true })], sources: [piece({ ref: 'mic', name: 'alsa_input.usb-XC-TECH_USB_Camera_20250413.1607-02.analog-stereo' })],
+    streams: [{ ...sound.streams[0], app: 'electron_app_with_one_very_long_word_as_its_own_name', sink: 'gone' }], cards: [{ ...sound.cards[0], name: PIECE }],
+  },
+  media: { players: [{ ...media.players[0], name: PIECE, title: `https://example.org/${PIECE}/index.m3u8`, artist: '' }, { ...media.players[0], player: 'b', name: 'VLC', status: 'Stopped', title: '', artist: '', length_ms: 0, volume: null }] },
+  printers: { rows: [{ ...printers.rows[1], name: PIECE, state: 'idle', default: false, jobs: [{ id: `${PIECE}-128`, title: `${PIECE}.pdf`, user: 'mercy', size: 1024 }, { id: `${PIECE}-129`, title: `${PIECE}-129`, user: 'mercy', size: 0 }] }] },
+  cameras: { rows: [{ id: 'a', name: PIECE }, { id: 'b', name: 'OBS_Virtual_Camera' }] },
+  drives: { rows: [drive({ name: PIECE, mounted_at: `/media/mercy/${PIECE}` }), drive({ id: 'closed', name: 'SCANS', bus: '', fs: 'exfat', mounted_at: null, poweroff: false })] },
 };

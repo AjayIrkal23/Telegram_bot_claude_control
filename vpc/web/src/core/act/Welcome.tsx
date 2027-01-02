@@ -1,6 +1,6 @@
-import { useState } from 'react';
-import { TextRow } from '../kit/Fields.tsx';
+import { useId, useState } from 'react';
 import { Button } from '../kit/Button.tsx';
+import css from '../kit/fields.module.css';
 import { Sheet } from '../kit/Sheet.tsx';
 import { passkeysWork } from '../lib/passkey.ts';
 import { present } from '../state/overlays.ts';
@@ -22,11 +22,18 @@ export async function welcome(link: Link, own: boolean): Promise<void> {
 function Name({ link, done }: { link: Link; done: (name: string) => void }) {
   const [open, setOpen] = useState(true);
   const [name, setName] = useState(deviceName());
-  const close = (value: string) => { setOpen(false); done(value); };
+  const id = useId();
+  const close = (value: string) => { setOpen(false); done(value.trim()); };
+  // A plain field: what stands in it is the name, whether he pressed Enter or "Go on".
   return (
     <Sheet open={open} onClose={() => close('')} title="Name this browser" pc={link.pc.name}
       actions={<Button kind="primary" onClick={() => close(name)}>Go on</Button>}>
-      <TextRow label="Name" value={name} maxLength={40} onSave={setName} />
+      <form className={css.field} onSubmit={(event) => { event.preventDefault(); close(name); }}>
+        <label htmlFor={id}>Name</label>
+        <div className={css.inputs}>
+          <input id={id} value={name} maxLength={40} onChange={(event) => setName(event.target.value)} autoComplete="off" spellCheck={false} />
+        </div>
+      </form>
     </Sheet>
   );
 }

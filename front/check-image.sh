@@ -39,5 +39,10 @@ fi
 
 # A new version replaces it with SIGTERM: it has to go at once and without an error.
 docker stop -t 5 "$name" >/dev/null
-[ "$(docker inspect --format '{{.State.ExitCode}}' "$name")" = 0 ]
+code=$(docker inspect --format '{{.State.ExitCode}}' "$name")
+if [ "$code" != 0 ]; then
+  echo "the container ended with $code after SIGTERM; its log:" >&2
+  docker logs "$name" >&2
+  exit 1
+fi
 echo ok

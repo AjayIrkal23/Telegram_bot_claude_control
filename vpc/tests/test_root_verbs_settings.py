@@ -1,6 +1,9 @@
 """sys.*: one fixed command each; nothing that only somebody at a shared PC could undo."""
 
+import asyncio
 import base64
+import os
+import time
 
 import pytest
 
@@ -141,6 +144,8 @@ def periodic(tmp_path, monkeypatch):
     path = tmp_path / "20auto-upgrades"
     monkeypatch.setattr(settings, "PERIODIC", str(path))
     monkeypatch.setattr(settings, "UPGRADER", "/bin/sh")
+    # where a test really writes, apt reads that file instead of what this PC has set
+    monkeypatch.setattr(settings, "EFFECTIVE", ["apt-config", "-c", str(path), *settings.EFFECTIVE[1:]])
     return path
 
 
@@ -160,6 +165,26 @@ async def test_automatic_updates_on_and_off(lab, periodic, written):
         periodic.unlink()
         await it.verb("sys.auto_updates", {"on": True})
         assert seen.pop(str(periodic)) == (ON, 0o644)
+
+
+@scenario
+async def test_a_last_line_without_an_end_does_not_swallow_the_setting(lab, periodic, written):
+    """Behind a note the added line would be part of the note, and nothing would change."""
+    periodic.write_text("// his own note")
+    async with lab() as it:
+        seen = written(it)
+        await it.verb("sys.auto_updates", {"on": False})
+    assert seen[str(periodic)][0] == '// his own note\nAPT::Periodic::Unattended-Upgrade "0";\n'
+
+
+@scenario
+async def test_two_devices_switch_the_updates_at_once(lab, periodic, monkeypatch):
+    """The file is written beside and renamed: a second writer must not take the first one's file from under it."""
+    periodic.write_text(ON)
+    monkeypatch.setattr(os, "fsync", lambda fd: time.sleep(0.05))
+    async with lab(record=False) as it:
+        await asyncio.gather(*(it.verb("sys.auto_updates", {"on": on}) for on in (True, False)))
+    assert periodic.read_text() in (ON, ON.replace('Upgrade "1"', 'Upgrade "0"'))
 
 
 @scenario

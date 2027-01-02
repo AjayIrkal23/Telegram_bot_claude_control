@@ -78,6 +78,7 @@ def test_sorts_searches_and_keeps_sixty(box):
     data = read(sort="mem")
     assert data["total"] == 105 and len(data["rows"]) == procs.TOP
     assert len(read(q="sleep")["rows"]) == 100                    # what matches is all there
+    assert read(sort="name", q="1")["rows"][0]["pid"] == 1        # the searched number comes first, never cut: its sheet asks by it
 
 
 def test_a_tree_keeps_the_parents_of_every_row(box):
@@ -138,10 +139,12 @@ def test_protected_programs_carry_their_level_and_their_reason(box):
 
 def test_a_program_of_a_service_that_restarts_says_which(box):
     process(box[0], 90, "nginx", ["nginx"], "/system.slice/nginx.service", uid=None, ppid=1, rss=999)
-    ctx = FakeCtx(runs=[(["systemctl", "show", "-p", "Id,Restart", "--"], "Id=nginx.service\nRestart=always\n")])
+    process(box[0], 91, "claude", ["claude"], "/system.slice/claude-rc-bot.service", uid=None, ppid=1, rss=998)
+    units = "Id=nginx.service\nRestart=always\n\nId=claude-rc-bot.service\nRestart=always\n"
+    ctx = FakeCtx(runs=[(["systemctl", "show", "-p", "Id,Restart", "--"], units)])
     rows = {row["pid"]: row for row in asyncio.run(procs.read(ctx, {"sort": "mem"}))["rows"]}
     assert rows[90]["unit"] == "nginx.service" and rows[90]["service"] == {"unit": "nginx.service", "user": False}
-    assert "service" not in rows[50]
+    assert "service" not in rows[50] and "service" not in rows[91]      # nobody may stop the bot's service
     asyncio.run(procs.read(ctx, {"sort": "mem"}))
     assert len(ctx.commands("systemctl", "show")) == 1            # asked once, not at every look
 
@@ -220,7 +223,26 @@ def test_proc_nice_lowers_a_priority_and_cannot_raise_it_back(child):
     assert error.value.code == "refused" and "lower" in error.value.msg
 
 
-@pytest.mark.parametrize("given, words", [("idle", ["-c", "3"]), ("best", ["-c", "2", "-n", "4"])])
+def test_proc_nice_on_a_program_that_ends_just_then_says_that_it_ended(child, monkeypatch):
+    def gone(*args):
+        raise ProcessLookupError
+    monkeypatch.setattr(signals.os, "setpriority", gone)
+    with pytest.raises(VpcError) as error:
+        asyncio.run(signals.nice(FakeCtx(), args_of(child, nice=10)))
+    assert error.value.code == "not_found" and "ended" in error.value.msg
+
+
+def test_a_silent_systemd_costs_the_mark_of_a_service_not_the_list(box):
+    process(box[0], 90, "nginx", ["nginx"], "/system.slice/nginx.service", uid=None, ppid=1, rss=999)
+
+    class Silent(FakeCtx):
+        async def run(self, argv, stdin=None, timeout=20, env=None):
+            raise VpcError("timeout", "systemctl did not answer within 10 s.")
+    rows = {row["pid"]: row for row in asyncio.run(procs.read(Silent(), {"sort": "mem"}))["rows"]}
+    assert 50 in rows and "service" not in rows[90]
+
+
+@pytest.mark.parametrize("given, words",[("idle", ["-c", "3"]), ("best", ["-c", "2", "-n", "4"])])
 def test_proc_ionice_asks_the_program_for_the_disk_class(child, given, words):
     ctx = FakeCtx(runs=[(["ionice"], "")])
     asyncio.run(signals.ionice(ctx, args_of(child, **{"class": given})))

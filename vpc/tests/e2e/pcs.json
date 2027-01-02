@@ -1,0 +1,8 @@
+{"peers": [
+  {"name": "mercy", "host": "pc.docketrun.in", "system": "linux", "shared": false, "letter": "M", "shape": "circle", "place": "home desktop"},
+  {"name": "girni", "host": "pc-girni.docketrun.in", "system": "linux", "shared": true, "letter": "G", "shape": "square", "place": "office server, shared",
+   "wake": "04:42:1a:1b:a6:0c"},
+  {"name": "lab", "host": "pc-lab.docketrun.in", "system": "linux", "shared": false, "letter": "L", "shape": "circle", "place": "workshop"},
+  {"name": "office", "host": "pc-office.docketrun.in", "system": "linux", "shared": false, "letter": "O", "shape": "circle", "place": ""},
+  {"name": "home-office", "host": "pc-home-office.docketrun.in", "system": "linux", "shared": false, "letter": "H", "shape": "circle", "place": ""}
+]}

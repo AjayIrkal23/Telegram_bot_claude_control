@@ -9,6 +9,10 @@
   line-height: 1;
 }
 
+.badge[data-two] {
+  font-size: calc(var(--size) * 0.42);
+}
+
 .badge[data-shape='circle'] {
   border-radius: 50%;
   background: var(--text);

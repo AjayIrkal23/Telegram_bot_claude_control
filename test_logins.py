@@ -25,6 +25,7 @@ async def on_pc(chat: Chat, name: str) -> None:
 
 def test_a_claude_account_switch_inside_the_panel(two):
     async def run():
+        two[1].here = True                                  # the bot works on the PC that it runs on
         claude(two[1])
         chat = Chat()
         await on_pc(chat, "girni")
@@ -140,12 +141,70 @@ def test_every_end_of_a_claude_login(two):
             await chat.type("new@example.com")
             await chat.type(CODE)
             assert says in chat.text() and chat.labels() == buttons and "good_code" not in chat.text()
-        two[0].answers["login"] = {"url": None, "screen": "claude: command not found"}
+        two[0].answers["login"] = {"url": None, "screen": "Error: the network is down"}
         await on_pc(chat, "mercy")
         await chat.tap("Claude login")
         await chat.tap("Switch account")
         await chat.type("new@example.com")
-        assert "✕ Claude printed no sign-in link." in chat.text() and "command not found" in chat.text()
+        assert "✕ Claude printed no sign-in link." in chat.text() and "the network is down" in chat.text()
+        for said in ("timeout: failed to run command ‘claude’: No such file or directory", "zsh:1: command not found: claude"):
+            two[0].answers["login"] = {"url": None, "screen": said}
+            await chat.tap("Try again")
+            await chat.type("new@example.com")
+            assert "✕ claude is not installed on this PC. At mercy, run:\ncurl -fsSL https://claude.ai/install.sh | bash" in chat.text()
+
+    asyncio.run(run())
+
+
+def test_a_claude_file_that_cannot_be_read_is_not_called_logged_in(two):
+    async def run():
+        claude(two[0])
+        two[0].answers["whoami"] = "unknown (could not read ~/.claude.json)"
+        chat = Chat()
+        await on_pc(chat, "mercy")
+        await chat.tap("Claude login")
+        assert "✕ Could not read who is logged in." in chat.text() and "● Logged in" not in chat.text()
+        assert chat.labels() == ["↻ Try again", "Log in", "‹ mercy"]
+
+    asyncio.run(run())
+
+
+def test_a_code_sent_twice_is_checked_once(two):
+    async def run():
+        gate = asyncio.Event()
+
+        async def checking():
+            await asyncio.wait_for(gate.wait(), 5)
+            return {"result": "ok", "screen": "", "running": [], "at": 1}
+
+        claude(two[0])
+        two[0].answers["login_code"] = lambda code, seen: checking()
+        chat = Chat()
+        await on_pc(chat, "mercy")
+        await chat.tap("Claude login")
+        await chat.tap("Switch account")
+        await chat.type("new@example.com")
+        first = asyncio.create_task(chat.type(CODE))
+        await chat.until(lambda: two[0].did("login_code") != [])
+        second = asyncio.create_task(chat.type(CODE))
+        await asyncio.sleep(0.05)
+        gate.set()
+        await asyncio.gather(first, second)
+        assert len(two[0].did("login_code")) == 1 and "✓ Logged in." in chat.text()
+
+    asyncio.run(run())
+
+
+def test_a_login_of_a_pc_that_has_left_the_settings_says_so(two):
+    async def run():
+        claude(two[0])
+        chat = Chat()
+        await on_pc(chat, "mercy")
+        await chat.tap("Claude login")
+        await chat.tap("Switch account")
+        chat.ctx.chat_data["panel"].login = ["email", "studio"]                     # a PC that was taken off the list since
+        await chat.type("new@example.com")
+        assert "That PC is not on your list any more." in chat.text() and "Your PCs" in chat.text() and two[0].did("login") == []
 
     asyncio.run(run())
 

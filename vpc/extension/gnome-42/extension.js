@@ -12,6 +12,7 @@ const IFACE = `<node><interface name="${NAME}">
   <method name="Close"><arg type="t" direction="in"/></method>
   <method name="GetClipboard"><arg type="s" direction="out"/></method>
   <method name="SetClipboard"><arg type="s" direction="in"/></method>
+  <signal name="AppsChanged"/>
 </interface></node>`;
 
 class Pc1 {
@@ -61,9 +62,13 @@ class DocketrunAssist {
         this._dbus = Gio.DBusExportedObject.wrapJSObject(IFACE, new Pc1());
         this._dbus.export(Gio.DBus.session, PATH);
         this._name = Gio.DBus.session.own_name(NAME, Gio.BusNameOwnerFlags.NONE, null, null);
+        // an app started or ended: the agent's open list of apps reads its running marks again
+        this._apps = Shell.AppSystem.get_default().connect('app-state-changed',
+            () => this._dbus.emit_signal('AppsChanged', null));
     }
 
     disable() {
+        Shell.AppSystem.get_default().disconnect(this._apps);
         this._dbus.unexport();
         Gio.DBus.session.unown_name(this._name);
         this._dbus = null;

@@ -1,0 +1,65 @@
+{
+  "src/areas/screen/ScreenPage.tsx#ScreenPage/Live.onMonitor[0]": [
+    { "pc": "mercy", "id": "screen.open", "args": { "monitor": "HDMI-2", "codecs": ["avc1.42C028", "avc1.640028", "vp8", "jpeg"], "maxw": 1280, "fps": 30, "kbit": 1500, "audio": false, "rtc": false } },
+    { "pc": "mercy", "id": "screen.open", "args": { "monitor": "HDMI-2", "codecs": ["avc1.42C028", "avc1.640028", "vp8", "jpeg"], "maxw": 1920, "fps": 30, "kbit": 4000, "audio": false, "rtc": false } },
+    { "pc": "mercy", "id": "screen.open", "args": { "monitor": "DP-4", "codecs": ["avc1.42C028", "avc1.640028", "vp8", "jpeg"], "maxw": 1280, "fps": 30, "kbit": 1500, "audio": false, "rtc": false } },
+    { "pc": "mercy", "id": "screen.open", "args": { "monitor": "DP-4", "codecs": ["avc1.42C028", "avc1.640028", "vp8", "jpeg"], "maxw": 1920, "fps": 30, "kbit": 4000, "audio": false, "rtc": false } },
+    { "pc": "mercy", "id": "screen.open", "args": { "monitor": "HDMI-3", "codecs": ["avc1.42C028", "avc1.640028", "vp8", "jpeg"], "maxw": 1280, "fps": 30, "kbit": 1500, "audio": false, "rtc": false } },
+    { "pc": "mercy", "id": "screen.open", "args": { "monitor": "HDMI-3", "codecs": ["avc1.42C028", "avc1.640028", "vp8", "jpeg"], "maxw": 1920, "fps": 30, "kbit": 4000, "audio": false, "rtc": false } },
+    { "pc": "mercy", "id": "screen.open", "args": { "monitor": "HDMI-A-1", "codecs": ["avc1.42C028", "avc1.640028", "vp8", "jpeg"], "maxw": 1080, "fps": 30, "kbit": 1500, "audio": false, "rtc": false } },
+    { "pc": "mercy", "id": "screen.open", "args": { "monitor": "HDMI-A-1", "codecs": ["avc1.42C028", "avc1.640028", "vp8", "jpeg"], "maxw": 1080, "fps": 30, "kbit": 4000, "audio": false, "rtc": false } },
+    { "pc": "mercy", "id": "screen.open", "args": { "monitor": "DP-1", "codecs": ["avc1.42C028", "avc1.640028", "vp8", "jpeg"], "maxw": 1280, "fps": 30, "kbit": 1500, "audio": false, "rtc": false } },
+    { "pc": "mercy", "id": "screen.open", "args": { "monitor": "DP-1", "codecs": ["avc1.42C028", "avc1.640028", "vp8", "jpeg"], "maxw": 1920, "fps": 30, "kbit": 4000, "audio": false, "rtc": false } },
+    { "pc": "mercy", "id": "screen.open", "args": { "monitor": "DP-2", "codecs": ["avc1.42C028", "avc1.640028", "vp8", "jpeg"], "maxw": 1280, "fps": 30, "kbit": 1500, "audio": false, "rtc": false } },
+    { "pc": "mercy", "id": "screen.open", "args": { "monitor": "DP-2", "codecs": ["avc1.42C028", "avc1.640028", "vp8", "jpeg"], "maxw": 1920, "fps": 30, "kbit": 4000, "audio": false, "rtc": false } },
+    { "pc": "mercy", "id": "screen.open", "args": { "monitor": "HDMI-2", "codecs": ["avc1.42C028", "avc1.640028", "vp8", "jpeg"], "maxw": 640, "fps": 10, "kbit": 500, "audio": false, "rtc": false } },
+    { "pc": "mercy", "id": "screen.open", "args": { "monitor": "DP-4", "codecs": ["avc1.42C028", "avc1.640028", "vp8", "jpeg"], "maxw": 640, "fps": 10, "kbit": 500, "audio": false, "rtc": false } },
+    { "pc": "mercy", "id": "screen.open", "args": { "monitor": "HDMI-3", "codecs": ["avc1.42C028", "avc1.640028", "vp8", "jpeg"], "maxw": 640, "fps": 10, "kbit": 500, "audio": false, "rtc": false } },
+    { "pc": "mercy", "id": "screen.open", "args": { "monitor": "HDMI-A-1", "codecs": ["avc1.42C028", "avc1.640028", "vp8", "jpeg"], "maxw": 640, "fps": 10, "kbit": 500, "audio": false, "rtc": false } },
+    { "pc": "mercy", "id": "screen.open", "args": { "monitor": "DP-1", "codecs": ["avc1.42C028", "avc1.640028", "vp8", "jpeg"], "maxw": 640, "fps": 10, "kbit": 500, "audio": false, "rtc": false } },
+    { "pc": "mercy", "id": "screen.open", "args": { "monitor": "DP-2", "codecs": ["avc1.42C028", "avc1.640028", "vp8", "jpeg"], "maxw": 640, "fps": 10, "kbit": 500, "audio": false, "rtc": false } },
+    null
+  ],
+  "src/areas/screen/ScreenPage.tsx#ScreenPage/AllScreens.onMonitor[0]": [
+    { "pc": "mercy", "id": "screen.open", "args": { "monitor": "HDMI-2", "codecs": ["avc1.42C028", "avc1.640028", "vp8", "jpeg"], "maxw": 1280, "fps": 30, "kbit": 1500, "audio": false, "rtc": false } },
+    { "pc": "mercy", "id": "screen.open", "args": { "monitor": "HDMI-2", "codecs": ["avc1.42C028", "avc1.640028", "vp8", "jpeg"], "maxw": 1920, "fps": 30, "kbit": 4000, "audio": false, "rtc": false } },
+    { "pc": "mercy", "id": "screen.open", "args": { "monitor": "DP-4", "codecs": ["avc1.42C028", "avc1.640028", "vp8", "jpeg"], "maxw": 1280, "fps": 30, "kbit": 1500, "audio": false, "rtc": false } },
+    { "pc": "mercy", "id": "screen.open", "args": { "monitor": "DP-4", "codecs": ["avc1.42C028", "avc1.640028", "vp8", "jpeg"], "maxw": 1920, "fps": 30, "kbit": 4000, "audio": false, "rtc": false } },
+    { "pc": "mercy", "id": "screen.open", "args": { "monitor": "HDMI-3", "codecs": ["avc1.42C028", "avc1.640028", "vp8", "jpeg"], "maxw": 1280, "fps": 30, "kbit": 1500, "audio": false, "rtc": false } },
+    { "pc": "mercy", "id": "screen.open", "args": { "monitor": "HDMI-3", "codecs": ["avc1.42C028", "avc1.640028", "vp8", "jpeg"], "maxw": 1920, "fps": 30, "kbit": 4000, "audio": false, "rtc": false } },
+    { "pc": "mercy", "id": "settings.list", "args": { "panel": "mouse" } }
+  ],
+  "src/areas/screen/parts/Notices.tsx#Cover/Button.onClick[7]": [
+    { "pc": "girni", "id": "screen.open", "args": { "monitor": "DP-3", "codecs": ["avc1.42C028", "avc1.640028", "vp8", "jpeg"], "maxw": 1280, "fps": 30, "kbit": 1500, "audio": false, "rtc": false } },
+    { "pc": "girni", "id": "screen.open", "args": { "monitor": "DP-3", "codecs": ["avc1.42C028", "avc1.640028", "vp8", "jpeg"], "maxw": 1920, "fps": 30, "kbit": 4000, "audio": false, "rtc": false } }
+  ],
+  "src/areas/screen/parts/Notices.tsx#Cover/Button.onClick[2]": [
+    { "pc": "mercy", "id": "screen.open", "args": { "monitor": "DP-4", "codecs": ["avc1.42C028", "avc1.640028", "vp8", "jpeg"], "maxw": 1280, "fps": 30, "kbit": 1500, "audio": false, "rtc": false } },
+    { "pc": "mercy", "id": "screen.open", "args": { "monitor": "DP-4", "codecs": ["avc1.42C028", "avc1.640028", "vp8", "jpeg"], "maxw": 1920, "fps": 30, "kbit": 4000, "audio": false, "rtc": false } }
+  ],
+  "src/areas/screen/parts/Notices.tsx#Cover/Button.onClick[4]": [
+    { "pc": "mercy", "id": "screen.open", "args": { "monitor": "DP-4", "codecs": ["jpeg"], "maxw": 1280, "fps": 30, "kbit": 1500, "audio": false, "rtc": false } }
+  ],
+  "src/areas/screen/parts/Notices.tsx#Cover/Button.onClick[6]": [
+    { "pc": "girni", "id": "screen.open", "args": { "monitor": "DP-3", "codecs": ["avc1.42C028", "avc1.640028", "vp8", "jpeg"], "maxw": 1280, "fps": 30, "kbit": 1500, "audio": false, "rtc": false } },
+    { "pc": "girni", "id": "screen.open", "args": { "monitor": "DP-3", "codecs": ["avc1.42C028", "avc1.640028", "vp8", "jpeg"], "maxw": 1920, "fps": 30, "kbit": 4000, "audio": false, "rtc": false } }
+  ],
+  "src/areas/screen/parts/Notices.tsx#Cover/Button.onClick[0]": [
+    { "pc": "mercy", "id": "screen.open", "args": { "monitor": "DP-4", "codecs": ["avc1.42C028", "avc1.640028", "vp8", "jpeg"], "maxw": 1280, "fps": 30, "kbit": 1500, "audio": false, "rtc": false } },
+    { "pc": "mercy", "id": "screen.open", "args": { "monitor": "DP-4", "codecs": ["avc1.42C028", "avc1.640028", "vp8", "jpeg"], "maxw": 1920, "fps": 30, "kbit": 4000, "audio": false, "rtc": false } },
+    null
+  ],
+  "src/areas/screen/parts/Notices.tsx#Cover/Button.onClick[1]": [
+    { "pc": "mercy", "id": "power.unlock", "args": {} },
+    { "pc": "mercy", "id": "screen.open", "args": { "monitor": "DP-4", "codecs": ["avc1.42C028", "avc1.640028", "vp8", "jpeg"], "maxw": 1280, "fps": 30, "kbit": 1500, "audio": false, "rtc": false } },
+    { "pc": "mercy", "id": "screen.open", "args": { "monitor": "DP-4", "codecs": ["avc1.42C028", "avc1.640028", "vp8", "jpeg"], "maxw": 1920, "fps": 30, "kbit": 4000, "audio": false, "rtc": false } }
+  ],
+  "src/areas/screen/parts/Notices.tsx#Banner/Button.onClick[0]": [
+    { "pc": "mercy", "id": "guard.unlock", "args": {} }
+  ],
+  "src/areas/screen/parts/Controls.tsx#Combos/Button.onClick[1]": [
+    { "pc": "mercy", "id": "power.lock", "args": {} },
+    { "pc": "girni", "id": "power.lock", "args": {} },
+    null
+  ]
+}

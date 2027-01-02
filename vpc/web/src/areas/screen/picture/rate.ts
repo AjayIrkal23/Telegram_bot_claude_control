@@ -27,6 +27,8 @@ export function rateFor(quality: Quality, phone: boolean, monitorWidth: number, 
   return { ...usual, maxw: every, kbit: Math.min(phone ? SHARP_PHONE : 12_000, kbit) };
 }
 
+export const sameRate = (a: Rate, b: Rate): boolean => a.maxw === b.maxw && a.fps === b.fps && a.kbit === b.kbit;
+
 /** Tells the PC what he sees only when it has come to rest: not at every step of a pinch or of the edge. */
 export class RateTeller {
   #tell: (rate: Rate) => void;
@@ -40,8 +42,8 @@ export class RateTeller {
     this.#told = wants();
   }
 
-  /** What the PC was asked for last. */
-  get told(): Rate { return this.#told; }
+  /** What the PC is asked for, also while the word is still on its way to it. */
+  get wanted(): Rate { return this.#wants(); }
 
   /** What the stream begins with. */
   first(): Rate {
@@ -60,7 +62,7 @@ export class RateTeller {
     if (this.#busy) return;
     this.#timer = window.setTimeout(() => {
       const now = this.#wants();
-      if (now.maxw === this.#told.maxw && now.fps === this.#told.fps && now.kbit === this.#told.kbit) return;
+      if (sameRate(now, this.#told)) return;
       this.#told = now;
       this.#tell(now);
     }, SETTLED_MS);

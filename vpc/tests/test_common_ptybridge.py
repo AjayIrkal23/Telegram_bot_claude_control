@@ -85,6 +85,18 @@ def test_half_a_sequence_at_the_end_is_not_kept_back_for_ever():
     assert seen.data == b"abc\x1b["
 
 
+def test_an_endless_half_sequence_does_not_hold_the_stream_for_ever():
+    # a sequence that never ends, longer than one frame: it was kept back whole and nothing was read any more
+    code = ("data = b'\\x1b[' + b'1' * 70000 + b'END'\n"
+            "while data: data = data[os.write(1, data):]\ntime.sleep(20)")
+
+    async def then(viewer, seen):
+        await until(lambda: seen.data.endswith(b"END"), 5)
+
+    _, seen = scenario(code, then)
+    assert seen.data == b"\x1b[" + b"1" * 70_000 + b"END"
+
+
 def numbers(count: int) -> bytes:
     return b"".join(b"%09d\n" % n for n in range(count))
 

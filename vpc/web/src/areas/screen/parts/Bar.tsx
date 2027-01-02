@@ -31,7 +31,7 @@ export function Bar({ stage, view, input, monitor, onMonitors, onBack, onPath, f
       <span className={css.room}>
         {view.phase === 'live' && (
           <button type="button" className={css.path} data-direct={view.direct || undefined} title={view.direct ? DIRECT : RELAY_LONG} onClick={onPath}>
-            <span data-cut>{view.direct ? DIRECT : RELAY}</span>
+            {view.direct ? <span data-cut>{DIRECT}</span> : <><span data-cut className={css.long}>{RELAY}</span><span data-cut className={css.short}>Relay</span></>}
           </button>
         )}
       </span>

@@ -6,7 +6,12 @@ export function unitOf(state: EditorState): string {
   const unit = state.facet(indentUnit);
   return unit === '\t' ? 'Tabs' : `${unit.length} spaces`;
 }
-export const UNITS = [{ v: '  ', label: '2 spaces' }, { v: '    ', label: '4 spaces' }, { v: '\t', label: 'Tabs' }];
+const UNITS = [{ v: '  ', label: '2 spaces' }, { v: '    ', label: '4 spaces' }, { v: '\t', label: 'Tabs' }];
+/** The usual ones, and that of the file when it has one of its own. */
+export function unitsFor(state: EditorState): typeof UNITS {
+  const v = state.facet(indentUnit);
+  return UNITS.some((unit) => unit.v === v) ? UNITS : [...UNITS, { v, label: unitOf(state) }];
+}
 
 /** The keys of the editor, for the list behind "Keys". Ctrl is Cmd on a Mac. */
 export const keysOf = (terminal: string): [string, string][] => [

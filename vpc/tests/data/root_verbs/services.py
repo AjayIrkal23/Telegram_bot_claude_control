@@ -9,6 +9,7 @@ Wants={wants}
 BindsTo=
 Conflicts={conflicts}
 ConflictedBy=
+Before={before}
 LoadState={load}
 SuccessAction={success}
 """
@@ -39,6 +40,7 @@ def unit(
     conflicts="shutdown.target",
     success="none",
     stops=None,
+    before="shutdown.target",
 ) -> list[dict]:
     """The two answers about one unit. The longer beginning comes first, because the first that fits is taken."""
     shown = _BLOCK.format(
@@ -49,6 +51,7 @@ def unit(
         conflicts=conflicts,
         load=load,
         success=success,
+        before=before,
     )
     alone = f"Id={name}\nRequiredBy=\nRequisiteOf=\nBoundBy=\nConsistsOf=\nPropagatesStopTo=\n"
     return [{"argv": SHOW, "out": shown}, {"argv": STOPPED, "out": alone if stops is None else stops}]

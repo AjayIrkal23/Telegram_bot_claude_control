@@ -8,7 +8,7 @@ import bot
 import chatfiles
 import files_ui
 import panel
-from fakefiles import GIRNI, app_of, beside, chatting, idle, pcs, swap, waiting  # noqa: F401
+from fakefiles import GIRNI, app_of, beside, chatting, goes_to, held, idle, pcs, swap, waiting  # noqa: F401
 
 
 @chatting
@@ -43,6 +43,7 @@ async def test_a_restart_in_the_middle(chat, mercy, girni):
         return real(file, target)
     girni.answers["receive"] = stuck
     await chat.send("a.txt", "b.txt", "c.txt")
+    goes_to(chat, [mercy, girni])
     await chat.tap("Save on girni")
     await chat.until(lambda: "◐ 2 of 3" in chat.text())
     for task in list(panel.TASKS):
@@ -52,8 +53,11 @@ async def test_a_restart_in_the_middle(chat, mercy, girni):
     girni.answers["receive"] = real
     await files_ui.wake(app_of(chat), bot.guarded)
     await idle()
-    assert [name for _, name in girni.saved] == ["a.txt", "b.txt", "c.txt"]
-    assert "✓ 3 files are on girni" in chat.text() and len(chat.bot_messages()) == 1 and not waiting()
+    assert chat.text().startswith("2 files") and [name for _, name in girni.saved] == ["a.txt"]     # nothing is done again by itself
+    await chat.tap("Save on girni")
+    await idle()
+    assert [name for _, name in girni.saved] == ["a.txt", "b.txt", "c.txt"]                         # and nothing is saved twice
+    assert "✓ 2 files are on girni" in chat.text() and not waiting()
 
 
 @chatting
@@ -70,7 +74,10 @@ async def test_a_restart_after_he_had_moved_on(chat, mercy, girni):
     mercy.answers["receive"] = real
     await files_ui.wake(app_of(chat), bot.guarded)
     await idle()
-    assert "Which PC?" in chat.text() and "✓ 1 file is on mercy" in beside(chat)[0]
+    assert chat.text().startswith("a.txt") and mercy.saved == []                # asked again, under whatever he went to
+    await chat.tap("Save on mercy")
+    await idle()
+    assert "✓ 1 file is on mercy" in chat.text() and mercy.saved == [("From Telegram", "a.txt")]
 
 
 @chatting
@@ -87,7 +94,8 @@ async def test_the_other_pc_answers_the_tap(chat, mercy, girni):
     assert [name for _, name in girni.saved] == ["a.txt", "b.txt"] and "✓ 2 files are on girni" in chat.text()
     swap([mercy, girni])                                                        # mercy is back
     mercy.answers |= there
-    app_of(chat)
+    await files_ui.wake(app_of(chat), bot.guarded)                              # its bot starts again, with a copy that girni could not tell
+    await idle()
     await chat.send("c.txt")
     assert chat.text().startswith("c.txt · 1 KB")                               # without those that girni has dealt with
 
@@ -111,19 +119,47 @@ async def test_what_mercy_has_done_and_asked_stays_its_own(chat, mercy, girni):
 
 
 @chatting
-async def test_a_question_of_girni_that_mercy_hears_the_answer_of(chat, mercy, girni):
-    swap([mercy, girni])
-    there = dict(mercy.answers)
-    mercy.answers.clear()
+async def test_a_question_that_this_pc_does_not_know_is_not_asked_back(chat, mercy, girni):
+    goes_to(chat, [mercy, girni])
     await chat.send("a.txt")
     assert chat.opens("Another folder…").startswith(f"https://{GIRNI}/tg/?pc=girni")
-    swap([mercy, girni])
-    mercy.answers |= there
-    chatfiles.QUESTIONS.unlink()                                                # girni cannot reach mercy, so there is no copy
-    app_of(chat)
-    await chat.tap("Save on girni")
+    goes_to(chat, [mercy, girni])                                               # the tap names mercy
+    chatfiles.QUESTIONS.unlink()                                                # its copy did not arrive
+    await chat.tap("Save on mercy")
     await idle()
-    assert girni.saved == [("From Telegram", "a.txt")] and "✓ 1 file is on girni" in chat.text()
+    assert "These files are not known here. Send them again." in chat.text() and mercy.saved == [] and not girni.did("kept_files")
+
+
+@chatting
+async def test_a_start_of_the_other_bot_leaves_alone_what_is_not_its_own(chat, mercy, girni):
+    """girni has a copy of what mercy asks and brings, and mercy may be at it still: both would bring the files, or tell the end."""
+    file = {"file_id": "i", "name": "a.txt", "size": 5, "kind": "document", "at": 0, "message": 1}
+    swap([mercy, girni])
+    for state in ("new", "busy", "partly", "sending", "sent"):
+        chatfiles.keep_files(1, {"id": state, "by": "mercy", "state": state, "files": [file], "target": ["mercy", "in"], "news": True,
+                                 "page": ["x", []]})
+    await files_ui.wake(app_of(chat), bot.guarded)
+    await idle()
+    assert chat.history == [] and mercy.saved == girni.saved == []
+
+
+@chatting
+async def test_the_last_pc_answers_while_the_page_is_drawn(chat, mercy, girni):
+    """Drawing takes a while over a phone line, and girni may answer in it."""
+    gate, real = held(girni, "targets"), panel.Screen.show
+
+    async def show(self, page, answer=True):
+        drawn = await real(self, page, answer)
+        if "asking girni" in page[0]:
+            gate.set()
+            await asyncio.sleep(0.05)
+        return drawn
+    panel.Screen.show = show
+    try:
+        await chat.send("a.txt")
+    finally:
+        panel.Screen.show = real
+    assert "Save on girni" in chat.labels() and "asking" not in chat.text()
 
 
 @chatting

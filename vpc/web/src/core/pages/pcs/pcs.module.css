@@ -1,0 +1,130 @@
+/* The blocks of a page and of a sheet stand apart as two sections do. */
+.stack > * + * {
+  margin-top: var(--between);
+}
+
+.say {
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+}
+
+.note {
+  color: var(--hint);
+  font-size: var(--size-note);
+  overflow-wrap: anywhere;
+}
+
+/* A short command stays in one piece. That of the installer has a whole path in it. */
+.say code,
+.note code {
+  font-family: var(--mono);
+  font-size: var(--size-mono);
+  white-space: nowrap;
+}
+
+.block .say code {
+  white-space: normal;
+}
+
+.whole {
+  white-space: nowrap;
+}
+
+/* Under the words that it is about. */
+.note + .answers,
+[data-card] > :not(.answers) + .answers {
+  padding-top: var(--space-8);
+}
+
+.warn {
+  color: var(--warn);
+}
+
+.block {
+  display: grid;
+  gap: var(--space-8);
+  justify-items: start;
+  padding-block: var(--space-8);
+}
+
+.answers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+}
+
+.claim {
+  display: grid;
+  gap: var(--space-8);
+  padding-block: var(--space-8);
+  overflow-wrap: anywhere;
+}
+
+.hash,
+.line {
+  font-family: var(--mono);
+  font-size: var(--size-mono);
+  overflow-wrap: anywhere;
+  word-break: break-all;
+}
+
+.line {
+  width: 100%;
+  padding: var(--space-12);
+  border-radius: var(--corner);
+  background: var(--soft);
+}
+
+.line[data-shown] {
+  user-select: all;
+  -webkit-user-select: all;
+}
+
+.form {
+  display: grid;
+  gap: var(--space-8);
+}
+
+.form input {
+  width: 100%;
+  min-height: var(--target);
+  padding: 0 var(--space-12);
+  border: var(--field-border);
+  border-radius: var(--corner);
+  background: var(--field-ground);
+  color: var(--text);
+}
+
+.set {
+  display: grid;
+  gap: var(--space-4);
+  border: 0;
+  padding: 0;
+  margin-inline: 0;        /* not `margin`: the space above is the one that stands between the blocks of the form */
+}
+
+.block + .set {
+  margin-top: var(--space-12);
+}
+
+.set legend {
+  padding: 0;
+  color: var(--hint);
+  font-size: var(--size-note);
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  min-height: var(--target);
+  overflow-wrap: anywhere;
+}
+
+.check input {
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  margin: 0;
+  accent-color: var(--text);
+}

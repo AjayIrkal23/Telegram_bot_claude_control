@@ -6,6 +6,7 @@ import { FakeEmulator, FakeWire, row, useFakes } from '../terminal/testing/fakes
 import { pageKey } from './hooks/usePage.ts';
 import { AT, FakeDisk, PROJECT } from './testing/disk.ts';
 import { agent, APPLE, editorOf, flush, openPage, PHONE, press, type, useLayout } from './testing/page.tsx';
+import { files } from './testing/project.ts';
 import { closeDesks } from './work/desk.ts';
 
 vi.mock('../terminal/emulator/emulator.ts', () => ({ createEmulator: async (need: any) => new FakeEmulator(need) }));
@@ -44,6 +45,18 @@ describe('the terminal of the project', () => {
     await waitFor(() => expect(view.link.ran.find(({ id }) => id === 'term.attach')?.args.id).toBe('t9'));
   });
 
+  it('that did not load without a connection says so; the texts stay, and the next tap tries again', async () => {
+    vi.doMock('./terminal/Beside.tsx', () => { throw new Error('no connection'); });
+    await openPage({ topics: shells, acts: ticket });
+    await type('mine ');
+    await click(button('Terminal, Ctrl `'));
+    expect(await screen.findByText('This part of the app did not load. Try it again when the connection is back.')).toBeTruthy();
+    expect([editorOf().state.doc.toString().startsWith('mine '), kept().terminal]).toEqual([true, false]);
+    vi.doUnmock('./terminal/Beside.tsx');
+    await click(button('Terminal, Ctrl `'));
+    await waitFor(() => expect(FakeWire.all).toHaveLength(1));
+  });
+
   it('a path in its output opens here, at the line', async () => {
     const view = await openPage({ topics: shells, acts: { ...ticket, 'files.stat': { path: at('src/guard.py'), type: 'file', size: 9 } } });
     await press('`', { ctrlKey: true });
@@ -67,6 +80,45 @@ describe('the room', () => {
     expect(kept().tree).toBe(10);
     await press('Home', {}, edge);
     expect(kept().tree).toBe(16);
+  });
+
+  it('with less than a computer\'s width the terminal lies below the text, also when he last had it at the right', async () => {
+    useLayout(700);
+    const view = await openPage({ topics: shells, acts: ticket });
+    await settle(async () => { view.desk.set({ terminal: true, way: 'beside' }); });
+    expect((await screen.findByRole('separator', { name: 'Size of the Terminal' })).getAttribute('aria-orientation')).toBe('horizontal');
+    expect(await screen.findByRole('button', { name: 'Hide the Terminal' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Put it / })).toBeNull();
+    expect(kept().way).toBe('beside');                               // on a wide screen it stands where he had it
+  });
+
+  it('while a file is on its way, a phone says that it opens, not that none is open', async () => {
+    agent(PHONE);
+    useLayout(390);
+    const disk = new FakeDisk(files());
+    const view = await openPage({ disk, acts: { 'code.open': ({ path }: { path: string }) => (path === AT ? disk.open(path) : new Promise(() => {})) } });
+    await settle(async () => { view.desk.remove(view.desk.active!); });
+    await settle(async () => { void view.desk.arrive(at('src/guard.py')); });
+    expect(screen.getByText('Opening')).toBeTruthy();
+    expect(screen.queryByText('No file is open')).toBeNull();
+  });
+
+  it('a PC that does not answer is named in the head of a phone, where the keyboard leaves nothing else of the app', async () => {
+    agent(PHONE);
+    useLayout(390);
+    const view = await openPage();
+    await settle(async () => view.link.set({ state: 'offline' }));
+    expect(screen.getByText('mercy does not answer')).toBeTruthy();
+    await type('mine ');
+    expect(screen.getByText('Not saved. mercy does not answer')).toBeTruthy();
+  });
+
+  it('a file of no project: the button at the left brings the projects to choose from, it is never dead', async () => {
+    const disk = Object.assign(new FakeDisk({ '/tmp/notes.txt': 'one\n' }), { project: null as unknown as typeof PROJECT });
+    await openPage({ disk, path: ['/tmp/notes.txt'] });
+    expect(button('Files, search and changes').getAttribute('aria-pressed')).toBeNull();
+    await click(button('Files, search and changes'));
+    expect(within(await screen.findByRole('dialog')).getByText('Projects on mercy')).toBeTruthy();
   });
 
   it('two files side by side: Save and Find belong to the one he works in', async () => {
@@ -106,6 +158,8 @@ describe('the room', () => {
     expect(document.querySelector('[data-covers]')).not.toBeNull();                     // a moment longer, or a tap would miss its button
     await flush(300);
     expect(document.querySelector('[data-covers]')).toBeNull();
+    const foot = within(screen.getByRole('toolbar', { name: 'Views of the project' }));      // the bar at the foot: a short message stands above it
+    expect([foot.getByRole('button', { name: 'Files' }), foot.getByRole('tab', { name: 'Code' })]).toHaveLength(2);
     await click(screen.getByRole('tab', { name: 'Terminal' }));
     await waitFor(() => expect(FakeWire.all).toHaveLength(1));
     await click(screen.getByRole('tab', { name: 'Code' }));
@@ -125,6 +179,8 @@ describe('what the page says', () => {
     await settle(async () => { await vi.advanceTimersByTimeAsync(2100); });
     expect(screen.getByText('Not saved. No draft: this file holds a secret')).toBeTruthy();
     expect(view.drafts.kept.size).toBe(0);
+    await settle(async () => view.link.set({ state: 'offline' }));
+    expect(screen.getByText('Not saved. No draft: this file holds a secret')).toBeTruthy();          // why nothing is kept matters most now
     vi.useRealTimers();
   });
 

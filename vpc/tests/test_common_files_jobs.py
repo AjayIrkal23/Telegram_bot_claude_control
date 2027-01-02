@@ -25,10 +25,10 @@ def tools(request, tmp_path_factory):
     wanted = SYSTEM_TOOLS if request.param == "find and grep" else SYSTEM_TOOLS + ("fd", "rg")
     folder = tmp_path_factory.mktemp("bin")
     for name in wanted:
-        found = shutil.which(name)
+        found = shutil.which(name) or (shutil.which("fdfind") if name == "fd" else None)     # Ubuntu's name for fd
         if not found:
             pytest.skip(f"{name} is not on this PC")
-        os.symlink(found, folder / name)
+        os.symlink(found, folder / (os.path.basename(found) if name == "fd" else name))
     return str(folder)
 
 

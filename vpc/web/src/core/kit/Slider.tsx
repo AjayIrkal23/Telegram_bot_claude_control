@@ -25,19 +25,26 @@ export function SliderRow({ label, value, min, max, step = 1, onChange, live, fo
   const [, run] = useBusy();
   const last = useRef(0);
   const release = useRef<(() => void) | null>(null);
+  const sent = useRef<number | null>(null);
+  const moved = useRef<{ value: number; done: Promise<unknown> } | null>(null);        // what `live` has said last
   const shown = draft ?? value;
   useEffect(() => () => release.current?.(), []);
   if (absent) return <Row title={label} absent={absent} />;
+  // Let go and then left (blur) while the PC still works, or said already while he moved: the same value goes once.
   const commit = async () => {
-    if (draft === null) return;
-    await run(() => onChange(draft));
-    setDraft(null);
+    if (draft === null || draft === sent.current) return;
+    sent.current = draft;
+    const said = moved.current;
+    moved.current = null;
+    await (said?.value === draft ? said.done : run(() => onChange(draft)));
+    if (sent.current === draft) sent.current = null;
+    setDraft((now) => (now === draft ? null : now));
   };
   const drag = (next: number) => {
     setDraft(next);
     if (live && Date.now() - last.current > LIVE_MS) {
       last.current = Date.now();
-      void run(() => onChange(next));
+      moved.current = { value: next, done: run(() => onChange(next)) };
     }
   };
   const share = max > min ? (shown - min) / (max - min) : 0;
@@ -47,15 +54,19 @@ export function SliderRow({ label, value, min, max, step = 1, onChange, live, fo
     <div className={css.field}>
       <div className={css.level}>
         <label htmlFor={id}>{label}</label>
-        <div className={css.slider} style={{ '--at': `${share * 100}%`, '--mark': mark === undefined ? 0 : (mark - min) / (max - min) } as CSSProperties}>
-          <input id={id} type="range" min={min} max={max} step={step} value={shown} disabled={disabled}
-            aria-valuetext={format ? format(shown) : undefined} onChange={(event) => drag(Number(event.target.value))}
-            onPointerDown={() => { release.current ??= holdSwipes(); }} onPointerCancel={letGo} onPointerUp={() => { letGo(); void commit(); }}
-            onKeyUp={() => void commit()} onBlur={() => void commit()} />
-          {mark !== undefined && <span className={css.mark} aria-hidden="true" />}
+        <div className={css.much}>
+          <div className={css.slider} style={{ '--at': `${share * 100}%`, '--mark': mark === undefined ? 0 : (mark - min) / (max - min) } as CSSProperties}>
+            <input id={id} type="range" min={min} max={max} step={step} value={shown} disabled={disabled}
+              aria-valuetext={format ? format(shown) : undefined} onChange={(event) => drag(Number(event.target.value))}
+              // A cancel means the browser took the finger to scroll: the value he did not mean is dropped.
+              onPointerDown={() => { release.current ??= holdSwipes(); }} onPointerCancel={() => { letGo(); setDraft(null); }}
+              onPointerUp={() => { letGo(); void commit(); }}
+              onKeyUp={() => void commit()} onBlur={() => void commit()} />
+            {mark !== undefined && <span className={css.mark} aria-hidden="true" />}
+          </div>
+          <span className={css.number}>{format ? format(shown) : `${Number(shown.toFixed(2))}${unit && ` ${unit}`}`}</span>
+          {end}
         </div>
-        <span className={css.number}>{format ? format(shown) : `${Number(shown.toFixed(2))}${unit && ` ${unit}`}`}</span>
-        {end}
       </div>
       {note && <p className={css.sub}>{note}</p>}
     </div>

@@ -1,9 +1,9 @@
-import { act, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { VpcError } from '../../core/index.ts';
 import { go } from '../../core/state/nav.ts';
 import { forgetLogins, isCode, isEmail } from './lib/login.ts';
-import { answered, button, clean, kept, open, openJob, opened, press, reads, seen, type } from './testing.ts';
+import { answered, button, clean, kept, open, openJob, opened, page, press, reads, seen, type } from './testing.ts';
 import type { CodeAnswer } from './types/claude.ts';
 import { askedText, sayYes } from '../../core/testing.tsx';
 
@@ -81,7 +81,7 @@ describe('the Claude login', () => {
     expect(seen().queryByRole('alert')).toBeNull();
   });
 
-  it('asks for the code once more, and says when it did not work or was replaced', async () => {
+  it('asks for the code once more, and says when it did not work or is over', async () => {
     let result: CodeAnswer = answer({ result: 'pending' });
     open('claude', { acts: { 'claude.login': { url: URL_ }, 'claude.login_code': () => result } });
     await toCode();
@@ -100,9 +100,27 @@ describe('the Claude login', () => {
     await answered();
     await type(FIELD, CODE_);
     await press('Log in');
-    expect(await reads('Another login took its place.')).toBeTruthy();
+    // `gone` is also what comes after an hour or a restart of the PC: the app cannot tell which, as the chat cannot.
+    expect(await reads('This login is over: it has ended, or a newer one took its place.')).toBeTruthy();
     await press('Cancel');
     expect(button('Another account')).toBeTruthy();
+  });
+
+  it('says "Logged in." when the login is over because it has worked meanwhile', async () => {
+    let who = 'ajay@example.com (Max)';
+    let result: CodeAnswer = answer({ result: 'pending' });
+    open('claude', { acts: { 'claude.account': () => ({ claude: who, github: '' }), 'claude.login': { url: URL_ }, 'claude.login_code': () => result } });
+    await toCode('X@y.de');
+    await type(FIELD, CODE_);
+    await press('Log in');
+    await reads('Claude is still busy with it. Send the code again.');
+    who = 'x@y.de (Pro)';                                       // Claude has finished by itself
+    result = answer({ result: 'gone', running: 2 });
+    await press('Log in');
+    expect(await reads('Logged in.')).toBeTruthy();
+    expect(button('Done')).toBeTruthy();
+    expect(page()).not.toContain('is over');
+    expect(button(/^Stop/)).toBeNull();                         // as in the chat: what began since then has the new account
   });
 
   it('keeps the step and the address over a reload, never the link or the code', async () => {
@@ -154,6 +172,23 @@ describe('the Claude login', () => {
     expect(await reads('Claude gave no sign-in page.')).toBeTruthy();
     expect(seen().getByText('Error: no network')).toBeTruthy();
     expect(button('Next')!.disabled).toBe(false);
+    // The step says it, so no short message says it a second time.
+    expect(screen.getAllByText('Claude gave no sign-in page.')).toHaveLength(1);
+  });
+
+  it.each([['away', 'by a short message'], ['away and back', 'on its step alone']])('tells him of a refusal that comes while he is %s %s', async (where) => {
+    let refuse = (_: Error) => {};
+    open('claude', { acts: { 'claude.login': () => new Promise((_, no) => { refuse = no; }) } });
+    await press('Another account');
+    await type('Email of the account', 'x@y.de');
+    await press('Next');
+    await sayYes();
+    await answered();
+    await act(async () => { go(['mercy', 'settings', 'claude']); });
+    if (where === 'away and back') await act(async () => { go(['mercy', 'settings', 'claude', 'claude']); });
+    await act(async () => { refuse(new VpcError('failed', 'Claude gave no sign-in page.')); });
+    expect(screen.getAllByText('Claude gave no sign-in page.')).toHaveLength(1);
+    expect(screen.queryByRole('alert') !== null).toBe(where === 'away and back');
   });
 
   it('pastes the code where the browser allows it', async () => {
@@ -162,6 +197,16 @@ describe('the Claude login', () => {
     await toCode();
     await press('Paste');
     expect((seen().getByLabelText(FIELD) as HTMLInputElement).value).toBe(CODE_);
+    Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true });
+  });
+
+  it('pastes nothing over a code that is being checked', async () => {
+    Object.defineProperty(navigator, 'clipboard', { value: { readText: async () => CODE_ }, configurable: true });
+    open('claude', { acts: { 'claude.login': { url: URL_ }, 'claude.login_code': () => new Promise(() => {}) } });
+    await toCode();
+    await type(FIELD, CODE_);
+    await press('Log in');
+    expect(button('Paste')!.disabled).toBe(true);
     Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true });
   });
 

@@ -5,7 +5,8 @@ import type { Ref } from '../types/files.ts';
 import { recent } from './lib/recent.ts';
 import { placeName } from './lib/words.ts';
 
-type PickProps = { pc: string; title: string; word: string; onPick: (dir: Ref) => void; onClose: () => void };
+/** `does`: what the button does, before the name of the folder: "Copy to", or "Choose" where another button acts afterwards. */
+type PickProps = { pc: string; title: string; does: 'Copy to' | 'Choose'; onPick: (dir: Ref) => void; onClose: () => void };
 
 /** Chooses a folder on a PC, which need not be the one of the page: "Copy to Downloads" on girni. It begins where files went last, else in Downloads. */
 export function PickFolder(props: PickProps) {
@@ -27,11 +28,11 @@ function Begin(props: PickProps) {
   );
 }
 
-function Pick({ title, word, onPick, onClose, from }: PickProps & { from: Ref }) {
+function Pick({ title, does, onPick, onClose, from }: PickProps & { from: Ref }) {
   const pc = usePc();
   const { here, ready, walk } = useWalk(from, false);
   return (
-    <Sheet open wide onClose={onClose} title={title} pc={pc.name} actions={<Button kind="primary" disabled={!ready} onClick={() => onPick(here)}>{`${word} to ${placeName(pc.name, here.path)}`}</Button>}>
+    <Sheet open wide onClose={onClose} title={title} pc={pc.name} actions={<Button kind="primary" disabled={!ready} onClick={() => onPick(here)}>{`${does} ${placeName(pc.name, here.path)}`}</Button>}>
       <Walk {...walk} />
     </Sheet>
   );

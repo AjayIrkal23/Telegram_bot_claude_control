@@ -125,6 +125,21 @@ def test_what_was_only_tried_goes(tmp_path, monkeypatch):
     putback.gone(pc, "never-there")
 
 
+def test_the_keys_of_another_vpn_stay(tmp_path, monkeypatch):
+    """The way back of a tried `office` must not take the keys of `office-2`, which he uses. The tags are those of the
+    files that NetworkManager's OpenVPN plugin of girni really wrote when it was given each of them."""
+    monkeypatch.setattr(putback, "CERTS", str(tmp_path))
+    monkeypatch.setattr(putback, "MEMORY", str(tmp_path / "none"))
+    tags = "ca cert key pkcs12 tls-auth tls-crypt tls-crypt-v2 extra-certs crl-verify".split()
+    others = {"office-2-ca.pem", "office-home-tls-crypt.pem", "office-ca-key.pem", "office-notes.pem"}
+    for name in {f"office-{tag}.pem" for tag in tags} | others:
+        (tmp_path / name).touch()
+    assert len(putback.certificates("office")) == len(tags)
+    putback.gone(Pc(ports()), "office")
+    assert {path.name for path in tmp_path.iterdir()} == others
+    assert [os.path.basename(path) for path in putback.certificates("office-2")] == ["office-2-ca.pem"]
+
+
 def test_no_name_reaches_beyond_its_folder(tmp_path, monkeypatch):
     monkeypatch.setattr(putback, "CERTS", str(tmp_path / "certs"))
     (tmp_path / "certs").mkdir()
@@ -138,6 +153,12 @@ def test_a_failure_is_one_line():
 
     with pytest.raises(putback.Failed, match="^Error: NetworkManager is not running.$"):
         putback.port(run, "wlp13s0", HOME)
+
+
+def test_a_failure_says_why_and_not_the_hint():
+    said = "Error: Connection activation failed.\nHint: use 'journalctl -xe' to get more details.\n"
+    with pytest.raises(putback.Failed, match="^Error: Connection activation failed.$"):
+        putback.port(lambda argv, timeout=60: (4, "", said), "wlp13s0", HOME)
 
 
 def test_as_the_program_that_the_timer_starts(lab_folder):
@@ -159,6 +180,18 @@ def lab_folder(tmp_path):
     made = Lab(tmp_path)
     (tmp_path / "state").mkdir()
     return made.folder
+
+
+def test_a_character_that_splitlines_takes_for_a_break_cuts_nothing():
+    name = "Cafe\u2028Bar"
+    assert nmcli.profiles(f"u1:wifi:yes:wlo1:no:{name}\n")["u1"].name == name
+    assert nmcli.ports(f"wlo1:wifi:{name}:u1\n")["wlo1"].state == name
+    assert nmcli.values(f"connection.id:{name}\nb:1\n") == {"connection.id": name, "b": "1"}
+
+
+def test_a_default_route_over_several_ways_names_them_all():
+    text = '[{"dst": "default", "nexthops": [{"dev": "wlo1"}, {"dev": "enp5s0"}]}, {"dst": "default", "dev": "eth0"}]'
+    assert nmcli.routed(text) == {"wlo1", "enp5s0", "eth0"}
 
 
 def test_what_nmcli_escapes():

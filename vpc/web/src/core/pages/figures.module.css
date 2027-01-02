@@ -1,0 +1,63 @@
+/* The last row of the card (home.module.css). */
+.figures {
+  grid-row: 5;
+  margin-top: var(--between);
+  container-type: inline-size;        /* the words beside CPU stand wherever the column has room for them (at the end) */
+}
+
+.figures[data-old] {
+  color: var(--hint);
+}
+
+.course {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-4) var(--space-8);
+  width: 100%;
+  margin-bottom: var(--space-12);
+}
+
+.course > span {
+  flex: 1;
+}
+
+.course small {
+  display: none;
+  color: var(--hint);
+  font-size: inherit;
+}
+
+.figures[data-old] .course small {
+  display: inline;
+}
+
+.course b {
+  font-size: var(--size-title);
+  font-weight: 600;
+}
+
+.course svg {
+  flex: 0 0 100%;
+}
+
+/* Under the pointer the grey patch of a row, a little wider than the words, and never pale words: one rule for every row. */
+@media (hover: hover) {
+  .figures button:hover {
+    border-radius: var(--corner);
+    background: var(--softer);
+    box-shadow: calc(-1 * var(--space-8)) 0 var(--softer), var(--space-8) 0 var(--softer);
+  }
+}
+
+@container app (min-width: 62.5rem) {
+  .course small {
+    display: inline;
+  }
+}
+
+@container (min-width: 15rem) {
+  .course small {
+    display: inline;
+  }
+}

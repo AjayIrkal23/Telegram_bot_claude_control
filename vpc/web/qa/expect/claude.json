@@ -1,0 +1,403 @@
+{
+ "src/areas/claude/detail/Head.tsx#Head/Button.onClick[0]": [
+  {
+   "pc": "mercy",
+   "id": "term.folders",
+   "args": {}
+  },
+  {
+   "pc": "mercy",
+   "id": "code.open",
+   "args": {
+    "path": "/home/mercy/CODE_FILES/GO_UDP"
+   }
+  }
+ ],
+ "src/areas/claude/detail/ProjectView.tsx#ProjectView/Button.onClick[0]": [
+  {
+   "pc": "mercy",
+   "id": "claude.open",
+   "args": {
+    "name": "GO_UDP",
+    "chat": "c1"
+   }
+  }
+ ],
+ "src/areas/claude/detail/ProjectView.tsx#ProjectView/Button.onClick[1]": [
+  {
+   "pc": "mercy",
+   "id": "claude.open",
+   "args": {
+    "name": "GO_UDP"
+   }
+  }
+ ],
+ "src/areas/claude/detail/ProjectView.tsx#ProjectView/Button.onClick[2]": [
+  {
+   "pc": "mercy",
+   "id": "claude.clear",
+   "args": {
+    "key": "a1b2c3d4e5"
+   }
+  }
+ ],
+ "src/areas/overview/Unread.tsx#Unread/ErrorState.onRetry[0]": [
+  {
+   "pc": "mercy",
+   "id": "claude.project",
+   "args": {
+    "name": "GO_UDP"
+   }
+  },
+  null
+ ],
+ "src/areas/overview/Unread.tsx#Unread/Loading.onRetry[0]": [
+  {
+   "pc": "mercy",
+   "id": "claude.project",
+   "args": {
+    "name": "GO_UDP"
+   }
+  },
+  {
+   "pc": "mercy",
+   "id": "claude.projects",
+   "args": {}
+  },
+  {
+   "pc": "mercy",
+   "id": "claude.account",
+   "args": {}
+  }
+ ],
+ "src/areas/claude/detail/ProjectView.tsx#ProjectView/Row.onClick[0]": [
+  {
+   "pc": "mercy",
+   "id": "claude.open",
+   "args": {
+    "name": "GO_UDP",
+    "chat": "c1"
+   }
+  },
+  {
+   "pc": "mercy",
+   "id": "claude.open",
+   "args": {
+    "name": "GO_UDP",
+    "chat": "c2"
+   }
+  },
+  {
+   "pc": "mercy",
+   "id": "claude.open",
+   "args": {
+    "name": "GO_UDP",
+    "chat": "c4"
+   }
+  }
+ ],
+ "src/areas/claude/detail/ProjectView.tsx#ProjectView/Running.onLook[0]": [
+  {
+   "pc": "mercy",
+   "id": "claude.open",
+   "args": {
+    "name": "GO_UDP"
+   }
+  }
+ ],
+ "src/areas/claude/detail/Running.tsx#Running/Button.onClick[1]": [
+  {
+   "pc": "mercy",
+   "id": "claude.open",
+   "args": {
+    "name": "GO_UDP"
+   }
+  }
+ ],
+ "src/areas/claude/detail/Running.tsx#Running/Button.onClick[2]": [
+  {
+   "pc": "girni",
+   "id": "term.attach",
+   "args": {
+    "id": "ca1b2c3d4e5",
+    "cols": 61,
+    "rows": 40
+   }
+  },
+  {
+   "pc": "mercy",
+   "id": "term.attach",
+   "args": {
+    "id": "ca1b2c3d4e5",
+    "cols": 61,
+    "rows": 40
+   }
+  },
+  null
+ ],
+ "src/areas/claude/detail/Running.tsx#Running/Button.onClick[3]": [
+  {
+   "pc": "mercy",
+   "id": "claude.clear",
+   "args": {
+    "key": "a1b2c3d4e5"
+   }
+  }
+ ],
+ "src/areas/claude/detail/Running.tsx#Running/Button.onClick[4]": [
+  {
+   "pc": "mercy",
+   "id": "claude.stop",
+   "args": {
+    "key": "a1b2c3d4e5"
+   }
+  },
+  null
+ ],
+ "src/areas/claude/list/ListPane.tsx#Logins/ErrorState.onRetry[0]": [
+  {
+   "pc": "mercy",
+   "id": "claude.account",
+   "args": {}
+  }
+ ],
+ "src/areas/claude/list/ProjectList.tsx#ProjectList/Button.onClick[0]": [
+  {
+   "pc": "mercy",
+   "id": "claude.projects",
+   "args": {}
+  }
+ ],
+ "src/areas/claude/list/ProjectList.tsx#ProjectList/ErrorState.onRetry[0]": [
+  {
+   "pc": "mercy",
+   "id": "claude.projects",
+   "args": {}
+  }
+ ],
+ "src/areas/claude/list/ProjectList.tsx#ProjectList/Loading.onRetry[0]": [
+  {
+   "pc": "mercy",
+   "id": "claude.projects",
+   "args": {}
+  },
+  {
+   "pc": "mercy",
+   "id": "claude.account",
+   "args": {}
+  }
+ ],
+ "src/areas/claude/list/ProjectList.tsx#ProjectList/Row.onClick[0]": [
+  {
+   "pc": "mercy",
+   "id": "claude.project",
+   "args": {
+    "name": ""
+   }
+  }
+ ],
+ "src/areas/claude/list/ProjectList.tsx#ProjectList/Row.onClick[1]": [
+  {
+   "pc": "mercy",
+   "id": "claude.project",
+   "args": {
+    "name": "project-1"
+   }
+  },
+  {
+   "pc": "mercy",
+   "id": "claude.project",
+   "args": {
+    "name": "agentic-mercy"
+   }
+  },
+  {
+   "pc": "mercy",
+   "id": "claude.project",
+   "args": {
+    "name": "Backend_KP"
+   }
+  },
+  {
+   "pc": "mercy",
+   "id": "claude.project",
+   "args": {
+    "name": "project-30"
+   }
+  },
+  {
+   "pc": "girni",
+   "id": "claude.project",
+   "args": {
+    "name": "A_name_without_any_space_that_is_longer_than_the_width_of_every_phone_there_is"
+   }
+  },
+  {
+   "pc": "girni",
+   "id": "claude.project",
+   "args": {
+    "name": "CODE_FILES/a project with spaces"
+   }
+  },
+  {
+   "pc": "mercy",
+   "id": "claude.project",
+   "args": {
+    "name": "old/GO_UDP"
+   }
+  },
+  null
+ ],
+ "src/areas/claude/list/RunningRow.tsx#RunningRow/Button.onClick[0]": [
+  {
+   "pc": "mercy",
+   "id": "claude.clear",
+   "args": {
+    "key": "c3d4e5f6a7"
+   }
+  }
+ ],
+ "src/areas/claude/logins/ClaudeLogin.tsx#ClaudeLogin/CodeSteps.onOver[0]": [
+  {
+   "pc": "mercy",
+   "id": "claude.login_code",
+   "args": {
+    "text": "aCode-0123456789abcdef#state-0123456789"
+   }
+  },
+  {
+   "pc": "mercy",
+   "id": "claude.account",
+   "args": {}
+  }
+ ],
+ "src/areas/claude/logins/ClaudeLogin.tsx#ClaudeLogin/ErrorState.onRetry[0]": [
+  {
+   "pc": "mercy",
+   "id": "claude.account",
+   "args": {}
+  }
+ ],
+ "src/areas/claude/logins/ClaudeLogin.tsx#ClaudeLogin/Loading.onRetry[0]": [
+  {
+   "pc": "mercy",
+   "id": "claude.account",
+   "args": {}
+  },
+  {
+   "pc": "mercy",
+   "id": "claude.projects",
+   "args": {}
+  }
+ ],
+ "src/areas/claude/logins/CodeSteps.tsx#CodeSteps/Button.onClick[1]": [
+  {
+   "pc": "mercy",
+   "id": "claude.login",
+   "args": {
+    "email": "x@y.de"
+   }
+  }
+ ],
+ "src/areas/claude/logins/CodeSteps.tsx#CodeSteps/Field.onSend[0]": [
+  {
+   "pc": "mercy",
+   "id": "claude.login_code",
+   "args": {
+    "text": "aCode-0123456789abcdef#state-0123456789"
+   }
+  },
+  {
+   "pc": "mercy",
+   "id": "claude.account",
+   "args": {}
+  },
+  null
+ ],
+ "src/areas/claude/logins/GithubLogin.tsx#GithubLogin/Button.onClick[0]": [
+  {
+   "pc": "mercy",
+   "id": "claude.account",
+   "args": {}
+  }
+ ],
+ "src/areas/claude/logins/GithubLogin.tsx#GithubLogin/Button.onClick[1]": [
+  {
+   "pc": "mercy",
+   "id": "github.login",
+   "args": {}
+  },
+  {
+   "pc": "mercy",
+   "id": "github.result",
+   "args": {
+    "code": "AB12-CD34"
+   }
+  }
+ ],
+ "src/areas/claude/logins/GithubLogin.tsx#GithubLogin/ErrorState.onRetry[0]": [
+  {
+   "pc": "mercy",
+   "id": "claude.account",
+   "args": {}
+  }
+ ],
+ "src/areas/claude/logins/GithubLogin.tsx#GithubLogin/Loading.onRetry[0]": [
+  {
+   "pc": "mercy",
+   "id": "claude.account",
+   "args": {}
+  },
+  {
+   "pc": "mercy",
+   "id": "claude.projects",
+   "args": {}
+  }
+ ],
+ "src/areas/claude/logins/GithubLogin.tsx#GithubLogin/Waiting.onOver[0]": [
+  {
+   "pc": "girni",
+   "id": "github.login",
+   "args": {}
+  },
+  {
+   "pc": "girni",
+   "id": "github.result",
+   "args": {
+    "code": "AB12-CD34"
+   }
+  },
+  {
+   "pc": "girni",
+   "id": "claude.account",
+   "args": {}
+  },
+  {
+   "pc": "mercy",
+   "id": "github.login",
+   "args": {}
+  },
+  {
+   "pc": "mercy",
+   "id": "github.result",
+   "args": {
+    "code": "AB12-CD34"
+   }
+  },
+  {
+   "pc": "mercy",
+   "id": "claude.account",
+   "args": {}
+  }
+ ],
+ "src/core/kit/Sheet.tsx#Open/dialog.onClick[0]": [
+  {
+   "pc": "mercy",
+   "id": "claude.stop_older",
+   "args": {
+    "before": 1766500000
+   }
+  },
+  null
+ ]
+}

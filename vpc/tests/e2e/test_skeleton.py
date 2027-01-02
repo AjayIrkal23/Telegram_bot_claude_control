@@ -127,7 +127,10 @@ def test_off_and_on(stack):
             await asyncio.to_thread(phone.pc.chat, "off")
             while (await phone.wait("locked"))["reason"] != "off":      # first everything is locked, then it is off
                 pass
-            await asyncio.to_thread(stack.wait, lambda: not phone.pc.chat("page")["up"], "off")
+            with pytest.raises(ConnectionError, match="4001"):          # and hears why, before the door cuts everybody
+                await phone.wait("nothing")
+            assert not (await asyncio.to_thread(phone.pc.chat, "page"))["up"]
+            await asyncio.to_thread(stack.wait, lambda: phone.pc.chat("status")["links"] == 0, "the end of the door")
             with pytest.raises((aiohttp.ClientError, asyncio.TimeoutError)):
                 async with phone.http.get(phone.url("/"), timeout=aiohttp.ClientTimeout(2)) as answer:
                     await answer.text()

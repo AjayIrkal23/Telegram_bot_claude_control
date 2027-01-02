@@ -10,6 +10,27 @@
   margin-top: var(--space-12);
 }
 
+/* The picked row has its grey already: a second one under the pointer, on a part of it, looks like two rows. */
+.lists button[aria-current]:hover {
+  background: none;
+}
+
+/* A line of its own above the buttons; a long command scrolls in it. */
+.will {
+  width: 100%;
+  max-height: 6rem;
+  overflow-y: auto;
+  color: var(--hint);
+  font-size: var(--size-note);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.will code {
+  color: var(--text);
+  font-family: var(--mono);
+}
+
 .form {
   display: grid;
   gap: var(--space-12);
@@ -36,6 +57,11 @@
   resize: vertical;
 }
 
+.form input::placeholder {
+  color: var(--hint);
+  opacity: 1;
+}
+
 .form textarea {
   font-family: var(--mono);
 }
@@ -46,7 +72,13 @@
 }
 
 .form .wrong {
-  color: var(--danger);
+  color: var(--warn);
+}
+
+.unread {
+  margin-top: var(--space-8);
+  color: var(--warn);
+  font-size: var(--size-note);
 }
 
 .buttons {

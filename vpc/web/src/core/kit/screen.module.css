@@ -47,6 +47,35 @@
   margin: 0 calc(-1 * var(--space-4)) 0 calc(-1 * var(--space-12));
 }
 
+/* A key with words has a ground that is seen: it ends where the page ends, and as with "Unlock" it is drawn lower than the 44 px that the
+   finger has, or it would touch the edge of the display. */
+.line > button:last-child:not([data-icon]) {
+  position: relative;
+  z-index: 0;
+  margin-right: calc(var(--edge) - var(--space-4));
+  background: none;
+  box-shadow: none;
+}
+
+.line > button:last-child:not([data-icon])::before {
+  position: absolute;
+  z-index: -1;
+  inset: 6px 0;
+  border-radius: inherit;
+  background: var(--button-ground);
+  box-shadow: var(--button-edge);
+  content: '';
+}
+
+.line > button:last-child:not([data-icon]):active::before {
+  background: var(--pressed);
+}
+
+.line > button:last-child:not([data-icon]):disabled::before {
+  background: var(--softer);
+  box-shadow: none;
+}
+
 .names {
   flex: 1;
   min-width: 0;
@@ -78,8 +107,10 @@
   padding: 0 var(--edge) var(--space-8);
 }
 
-/* What is brought into view, by the keyboard too, stops above the bars. */
+/* What is brought into view, by the keyboard too, stops above the bars. `relative`: the words for a screen reader (`.vh`) scroll along; they
+   made the whole window higher, and the app could be pushed up in it. */
 .scroll {
+  position: relative;
   flex: 1;
   min-height: 0;
   scroll-padding-bottom: calc(var(--space-8) + var(--under, 0px));
@@ -119,6 +150,10 @@
   .title {
     padding-top: var(--space-20);
     padding-bottom: 0;
+  }
+
+  .title + .top {
+    padding-top: var(--space-8);
   }
 
   .content {

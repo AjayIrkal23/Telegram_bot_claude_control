@@ -37,11 +37,12 @@
   --card-blur: none;                                          /* cards lie on the still ground, there is nothing to blur */
   --card-solid: var(--card);
   --card-away: var(--softer);                                 /* the card of a PC that does not answer */
-  --bar-ground: rgb(255 255 255 / 0.5);                      /* lies above what scrolls: tabs, search, transfers, a change that waits, menus */
+  /* So dense that a text keeps 4.5:1 also while a switch that is on or the knob of a slider goes by below it. */
+  --bar-ground: rgb(255 255 255 / 0.74);                     /* lies above what scrolls: tabs, search, transfers, a change that waits, menus */
   --bar-edge: inset 0 1px rgb(255 255 255 / 0.9), 0 0 0 1px rgb(0 0 0 / 0.08), 0 8px 32px rgb(0 0 0 / 0.12);
   --bar-blur: blur(8px);
   --bar-solid: #fcfcfd;
-  --sheet-ground: rgb(255 255 255 / 0.52);
+  --sheet-ground: rgb(255 255 255 / 0.78);
   --sheet-edge: inset 0 1px rgb(255 255 255 / 0.9), 0 0 0 1px rgb(0 0 0 / 0.08), 0 16px 48px rgb(0 0 0 / 0.2);
   --sheet-blur: blur(9px);
   --sheet-solid: #fcfcfd;
@@ -74,7 +75,6 @@
   --corner: 8px;                                              /* everything that is pressed: button, field, chip, key */
   --corner-card: 12px;                                        /* everything that lies: card, bar, tile, picture */
   --radius-sheet: 12px;
-  --rail: 0px;                                                /* no coloured line along a page any more */
   --target: 44px;
   --row: 44px;
   --gap: 16px;
@@ -97,7 +97,6 @@
   --fill: var(--text);
   --on-fill: var(--page);
   --line: var(--text);
-  --rail-color: transparent;
   --tint: var(--soft);                                        /* a button that leads into this PC */
   --tint-on: var(--pressed);                                  /* a quick switch that is on */
 }
@@ -120,10 +119,10 @@
     --trace: rgb(23 24 26 / 0.92);
     --card-ground: rgb(255 255 255 / 0.045);
     --card-edge: inset 0 1px rgb(255 255 255 / 0.07), inset 0 0 0 1px rgb(255 255 255 / 0.045);
-    --bar-ground: rgb(72 75 80 / 0.36);
+    --bar-ground: rgb(34 36 40 / 0.86);
     --bar-edge: inset 0 1px rgb(255 255 255 / 0.2), inset 0 0 0 1px rgb(255 255 255 / 0.08), 0 0 0 1px rgb(0 0 0 / 0.4), 0 8px 32px rgb(0 0 0 / 0.45);
     --bar-solid: #282a2d;
-    --sheet-ground: rgb(84 87 94 / 0.32);
+    --sheet-ground: rgb(36 38 42 / 0.86);
     --sheet-edge: inset 0 1px rgb(255 255 255 / 0.2), inset 0 0 0 1px rgb(255 255 255 / 0.08), 0 0 0 1px rgb(0 0 0 / 0.4), 0 16px 48px rgb(0 0 0 / 0.5);
     --over-ground: rgb(24 25 27 / 0.72);
     --over-edge: inset 0 1px rgb(255 255 255 / 0.22), inset 0 0 0 1px rgb(255 255 255 / 0.1), 0 4px 16px rgb(0 0 0 / 0.4);
@@ -155,10 +154,10 @@
   --trace: rgb(23 24 26 / 0.92);
   --card-ground: rgb(255 255 255 / 0.045);
   --card-edge: inset 0 1px rgb(255 255 255 / 0.07), inset 0 0 0 1px rgb(255 255 255 / 0.045);
-  --bar-ground: rgb(72 75 80 / 0.36);
+  --bar-ground: rgb(34 36 40 / 0.86);
   --bar-edge: inset 0 1px rgb(255 255 255 / 0.2), inset 0 0 0 1px rgb(255 255 255 / 0.08), 0 0 0 1px rgb(0 0 0 / 0.4), 0 8px 32px rgb(0 0 0 / 0.45);
   --bar-solid: #282a2d;
-  --sheet-ground: rgb(84 87 94 / 0.32);
+  --sheet-ground: rgb(36 38 42 / 0.86);
   --sheet-edge: inset 0 1px rgb(255 255 255 / 0.2), inset 0 0 0 1px rgb(255 255 255 / 0.08), 0 0 0 1px rgb(0 0 0 / 0.4), 0 16px 48px rgb(0 0 0 / 0.5);
   --over-ground: rgb(24 25 27 / 0.72);
   --over-edge: inset 0 1px rgb(255 255 255 / 0.22), inset 0 0 0 1px rgb(255 255 255 / 0.1), 0 4px 16px rgb(0 0 0 / 0.4);

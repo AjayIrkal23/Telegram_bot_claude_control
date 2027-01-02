@@ -1,12 +1,19 @@
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from 'react';
 import type { Found } from '../types/term.ts';
 import css from './history.module.css';
+import { aside } from './search.ts';
 
 const AROUND = 30;
 
 export type LinesHandle = {
-  /** Brings a line into the middle, and a place in it into view. */
-  show(line: number, from?: number): void;
+  /** Brings a line into the middle, and the place in it from `from` to `to` into view; without one the left edge. Without `to` a word's room. */
+  show(line: number, from?: number, to?: number): void;
+  /** Whether the line is on view. */
+  sees(line: number): boolean;
+  /** Back to the left edge. */
+  left(): void;
+  /** So many lines have come above what he sees: he goes on seeing it. */
+  shift(lines: number): void;
   end(): void;
   /** The first line that is on view. */
   top(): number;
@@ -61,14 +68,17 @@ export function Lines({ lines, found, now, prompts, label, onPlace, ref }: Lines
   }, []);
 
   useImperativeHandle(ref, () => ({
-    show(line, from = 0) {
+    show(line, from = 0, to = from + 20) {
       const element = box.current!;
       element.scrollTop = Math.max(0, line * row - element.clientHeight / 2);
       const letter = (element.querySelector('[data-measure]')?.getBoundingClientRect().width ?? 0) / 10;
-      const x = from * letter;
-      if (x < element.scrollLeft || x > element.scrollLeft + element.clientWidth * 0.8) element.scrollLeft = Math.max(0, x - element.clientWidth / 3);
+      // 16: the room at both sides of a line, as `.lines` has it.
+      element.scrollLeft = aside(element.scrollLeft, element.clientWidth, from * letter, to * letter + 16);
       look();
     },
+    sees: (line) => line * row >= box.current!.scrollTop && (line + 1) * row <= box.current!.scrollTop + box.current!.clientHeight,
+    left() { box.current!.scrollLeft = 0; },
+    shift(by) { box.current!.scrollTop += by * row; look(); },
     end() { box.current!.scrollTop = box.current!.scrollHeight; look(); },
     top: () => Math.round(box.current!.scrollTop / row),
     focus: () => box.current!.focus({ preventScroll: true }),

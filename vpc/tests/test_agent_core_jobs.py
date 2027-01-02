@@ -69,9 +69,10 @@ async def test_jobs_end_as_they_should(w):
     assert (bad["state"], bad["line"]) == ("failed", "No permission.")
     assert worse["state"] == "failed" and "inside" not in worse["line"]
     # a program that is cancelled leaves nothing, and the browser may be long gone
-    job = w.app.ctx.jobs.command("Sleep", ["/bin/sh", "-c", "echo began; sleep 300 & sleep 300"])
+    nap = f"sleep 300.{os.getpid()}"            # others on this PC sleep 300 too
+    job = w.app.ctx.jobs.command("Sleep", ["/bin/sh", "-c", f"echo began; {nap} & {nap}"])
     await eventually(lambda: job["line"] == "began")
-    group = await eventually(lambda: _group("sleep 300"))
+    group = await eventually(lambda: _group(nap))
     await b.req("job.cancel", id=job["id"])
     assert (await _finished(b, job["id"]))["state"] == "cancelled"
     await eventually(lambda: not _alive(group))
@@ -86,6 +87,16 @@ async def test_jobs_end_as_they_should(w):
     for _ in range(30):
         await one("/x")
     assert len(w.app.jobs.all) == 21                                            # 20 old ones and the running one
+
+
+@in_world()
+async def test_a_progress_that_no_browser_can_read_is_not_kept(w):
+    job = w.app.ctx.jobs.start("Sleep", lambda job: asyncio.sleep(3600))
+    job.update(progress=0.5)
+    job.update(progress=float("nan"))
+    job.update(progress=float("inf"))
+    assert job["progress"] == 0.5
+    assert (await w.browser(unlocked=True)).ready               # he can log in while it runs
 
 
 @in_world()

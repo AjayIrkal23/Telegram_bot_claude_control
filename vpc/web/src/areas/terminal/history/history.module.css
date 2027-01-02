@@ -20,7 +20,7 @@
 
 .field {
   display: flex;
-  flex: 1 1 12rem;
+  flex: 1 1 10rem;                      /* beside the four buttons at 360 px */
   align-items: center;
   gap: var(--space-8);
   min-width: 0;
@@ -39,7 +39,7 @@
 
 .field input {
   flex: 1;
-  min-width: 4rem;
+  min-width: 1rem;                      /* one letter can have thousands of places, whose count needs the room */
   min-height: var(--target);
   padding: 0;
   border: 0;
@@ -48,6 +48,11 @@
   font-size: max(16px, var(--size-row));
   outline: none;
   appearance: none;
+}
+
+.field input::placeholder {
+  color: var(--hint);
+  opacity: 1;
 }
 
 .field input::-webkit-search-cancel-button {
@@ -85,6 +90,13 @@
   outline-offset: -2px;
 }
 
+/* The text has the focus for the arrow keys of a computer. Under a finger a frame round all of it says nothing. */
+@media (pointer: coarse) {
+  .lines:focus-visible {
+    outline-color: transparent;
+  }
+}
+
 .measure {
   position: absolute;
   visibility: hidden;
@@ -101,8 +113,16 @@
 }
 
 .row[data-prompt] {
-  box-shadow: inset 2px 0 0 var(--line);
+  position: relative;
   font-weight: 700;
+}
+
+.row[data-prompt]::before {
+  position: absolute;
+  inset: 0 auto 0 calc(-1 * var(--space-6));
+  width: 2px;
+  background: var(--line);
+  content: '';
 }
 
 .row mark {

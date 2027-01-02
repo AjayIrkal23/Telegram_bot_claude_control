@@ -4,6 +4,7 @@ import { sha256 } from '../lib/crypto.ts';
 import type { PushChoice } from './push.ts';
 
 type Sub = { endpoint: string; key: string };
+type Answer = { postMessage: (message: unknown) => void };
 
 /** A browser with service workers and notifications, as far as the page uses them. No request leaves it. */
 export class FakeBrowser {
@@ -16,7 +17,7 @@ export class FakeBrowser {
   subs = new Map<string, Sub | null>();                    // scope -> its subscription; the key says that it is registered
   messages: object[] = [];
   updates = 0;
-  #listeners: ((event: { data: unknown }) => void)[] = [];
+  #listeners: ((event: { data: unknown; ports: Answer[] }) => void)[] = [];
   #count = 0;
 
   install(): this {
@@ -31,7 +32,7 @@ export class FakeBrowser {
       // As a browser does: for an address below no registration of its own it names the one around it.
       getRegistration: async (scope: string) => (browser.subs.has(scope) ? browser.#registration(scope) : browser.subs.has('/') ? browser.#registration('/') : undefined),
       getRegistrations: async () => [...browser.subs.keys()].map((scope) => browser.#registration(scope)),
-      addEventListener: (_: string, listener: (event: { data: unknown }) => void) => { browser.#listeners.push(listener); },
+      addEventListener: (_: string, listener: (event: { data: unknown; ports: Answer[] }) => void) => { browser.#listeners.push(listener); },
     } });
     return this;
   }
@@ -41,8 +42,8 @@ export class FakeBrowser {
     vi.unstubAllGlobals();
   }
 
-  /** A message of the worker to the page. */
-  say(data: unknown): void { this.#listeners.forEach((listener) => listener({ data })); }
+  /** A message of the worker to the page, which answers through `ports`. */
+  say(data: unknown, ports: Answer[] = []): void { this.#listeners.forEach((listener) => listener({ data, ports })); }
 
   #registration(scope: string) {
     const browser = this;
@@ -53,6 +54,7 @@ export class FakeBrowser {
     return {
       scope: `https://pc.docketrun.in${scope}`, active: { state: 'activated', postMessage: (message: object) => browser.messages.push(message) },
       update: async () => { browser.updates += 1; },
+      unregister: async () => browser.subs.delete(scope),
       pushManager: {
         getSubscription: async () => { const sub = browser.subs.get(scope); return sub ? view(sub) : null; },
         subscribe: async (options: { userVisibleOnly: boolean; applicationServerKey: Uint8Array }) => {

@@ -18,9 +18,9 @@ FIRST = 6.0                                     # for its first picture, while a
 
 
 class Video:
-    """encoders(codecs, raw, maxw, fps, kbit): the ones that this PC has, best first, as functions (done(key, codec,
-    data), failed(why)) -> an object with .size, .fps, .kbit, .turns (each picture builds on the last), .smooth
-    (another bit rate costs no key frame), .push(raw, key), .rate(kbit), .stop()."""
+    """encoders(codecs, raw, maxw, fps, kbit, better): the ones that this PC has, best first, as functions (done(key,
+    codec, data), failed(why)) -> an object with .size, .fps, .kbit, .turns (each picture builds on the last), .smooth
+    (another bit rate costs no key frame), .push(raw, key), .rate(kbit), .stop(). better(): a better one is ready now."""
 
     def __init__(self, encoders, after, clock, send, say, config: dict, ended):
         self._encoders, self._after, self._clock = encoders, after, clock
@@ -91,9 +91,15 @@ class Video:
     # ---- the encoder
 
     def _choose(self) -> None:
-        self._left = self._encoders(self._codecs, self._raw, self.maxw, self.flow.fps, int(self.flow.kbit))
+        self._left = self._encoders(self._codecs, self._raw, self.maxw, self.flow.fps, int(self.flow.kbit), self._better)
         self._weak = self.flow.kbit < WEAK
         self._open()
+
+    def _better(self) -> None:
+        """Not on a line that has become weak meanwhile, nor in a pause: whoever chooses next gets it anyway."""
+        if self._encoder is not None and not self._weak:
+            self._choose()
+            self._go()
 
     def _bits(self) -> None:
         """The line takes another number of bits. An encoder that would start again for it does so only when it

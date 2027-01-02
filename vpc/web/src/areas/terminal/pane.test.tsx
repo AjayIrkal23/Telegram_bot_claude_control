@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { VpcError } from '../../core/index.ts';
 import type { RenderAreaOptions } from '../../core/testing.tsx';
 import { forgetTyped } from './commands/commands.ts';
+import { saysOf } from './list/List.tsx';
 import { FakeEmulator, FakeWire, row, useFakes } from './testing/fakes.ts';
 import { emulator, open, state, wire } from './testing/pane.tsx';
 import { askedText, sayYes } from '../../core/testing.tsx';
@@ -28,9 +29,10 @@ describe('one terminal', () => {
   });
 
   it('goes to vpc-root for one of root, and carries its mark', async () => {
-    const { link } = await open({ id: 't22222222' });
+    const { link, container } = await open({ id: 't22222222' });
     expect(link.ran.at(-1)).toMatchObject({ id: 'term.root.attach', signed: true });
     expect(screen.getByText('root')).toBeTruthy();
+    expect(container.textContent).toContain('root on mercy');
   });
 
   it('opens a session of Claude, and does not offer to close it', async () => {
@@ -69,8 +71,11 @@ describe('one terminal', () => {
 
   it('ends its view when the PC is locked, and shows the way back', async () => {
     const { link } = await open();
+    const picture = () => screen.getByRole('application').getAttribute('aria-disabled');
+    await waitFor(() => expect(picture()).toBeNull());
     await settle(async () => link.set({ unlocked: false }));
     expect(await screen.findByText('mercy is locked. What runs here goes on.')).toBeTruthy();
+    expect(picture()).toBe('true');                                        // the greyed picture takes no keys: a screen reader hears that too
     expect(wire().readyState).toBe(3);
     await settle(async () => link.set({ unlocked: true }));
     await waitFor(() => expect(FakeWire.all).toHaveLength(2));
@@ -81,9 +86,35 @@ describe('one terminal', () => {
     await open({ props: { onGone: gone } } as RenderAreaOptions);
     await settle(async () => wire().say({ t: 'exit', status: 3 }));
     expect(screen.getByText(/It has ended with 3/)).toBeTruthy();
+    expect(screen.getByRole('application').hasAttribute('data-old')).toBe(false);     // he reads it: it is not greyed like a picture that may be old
     await settle(async () => wire().say({ t: 'error', code: 'not_found', msg: 'x' }));
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
     expect(gone).toHaveBeenCalledOnce();
+  });
+
+  it('offers nothing that types into one that has ended, and says why a key does not go', async () => {
+    await open();
+    const type = (text: string) => settle(async () => emulator().need.on.data(new TextEncoder().encode(text)));
+    await settle(async () => wire().say({ t: 'exit', status: 3 }));
+    await type('\x1b[O');                                                  // he looked at another window: xterm says it by itself
+    await type('\x1b[<0;5;5M');
+    expect(screen.queryByText(/^Not sent: build/)).toBeNull();
+    await type('x');
+    expect(await screen.findByText('Not sent: build has ended.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Commands' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'More' }));
+    expect(await screen.findByText('Copy screen')).toBeTruthy();
+    expect([screen.queryByText('Paste'), screen.queryByText('Commands')]).toEqual([null, null]);
+  });
+
+  it('says of one that a signal ended that it can still be read, without a number', async () => {
+    await open();
+    await settle(async () => {
+      wire().say({ t: 'state', alternate_on: false, mouse: false, command: '', folder: '/home/mercy', dead: true, status: null });
+      wire().say({ t: 'exit', status: null });
+    });
+    expect(screen.getByText('It has ended. You can still read it and copy from it.')).toBeTruthy();
+    expect(saysOf(row('t1', { folder: '/home/mercy', command: '', dead: true, status: null }), '/home/mercy')).toBe('~ ·\u00a0ended');
   });
 
   it('closes after a question, on request with everything that it started', async () => {
@@ -153,6 +184,19 @@ describe('links', () => {
     await settle(async () => emulator().need.on.path({ from: 0, to: 9, path: 'gone.ts', line: 1 }));
     expect(await screen.findByText('There is nothing with that name on mercy.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Show in Files' })).toBeNull();
+  });
+
+  it('shows in Files the folder that holds a file, and a folder itself', async () => {
+    await open({ acts: { 'files.stat': ({ path }: { path: string }) => ({ path, type: path.endsWith('.ts') ? 'file' : 'dir', size: 2048 }) } } as RenderAreaOptions);
+    await state();
+    const show = async (path: string) => {
+      await settle(async () => emulator().need.on.path({ from: 0, to: 9, path }));
+      fireEvent.click(await screen.findByRole('button', { name: 'Show in Files' }));
+      return window.history.state.path;
+    };
+    // The Files page lists what it is given: a file there would answer "That is not a folder."
+    expect(await show('../app.ts')).toEqual(['mercy', 'files', 'at', '/home/mercy/CODE_FILES/face_detect']);
+    expect(await show('../lib')).toEqual(['mercy', 'files', 'at', '/home/mercy/CODE_FILES/face_detect/lib']);
   });
 
   it('leaves the clipboard alone until he says so', async () => {

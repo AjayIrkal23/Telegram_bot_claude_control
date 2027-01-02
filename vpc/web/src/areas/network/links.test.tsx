@@ -36,7 +36,7 @@ describe('the page Cable ports', () => {
   it('says there is no cable and offers nothing for it, and turns a port on and off with a question', async () => {
     const view = show(CablePage, cabled());
     await press('Disconnect enp12s0');
-    expect(await screen.findByText(/Turn the port enp12s0 off on mercy\?/)).toBeTruthy();
+    expect(await screen.findByText(/Turn off the port enp12s0 on mercy\?/)).toBeTruthy();
     await sayYes();
     await vi.waitFor(() => expect(last(view)).toMatchObject({ id: 'net.device.set', args: { iface: 'enp12s0', up: false }, signed: true }));
   });
@@ -61,7 +61,7 @@ describe('the page Addresses and DNS', () => {
     const view = show(AddressesPage);
     await press('Change the address of Home');
     fireEvent.click(screen.getByRole('tab', { name: 'Manual' }));
-    const sheet = within(screen.getByRole('dialog', { name: 'Address of Home' }));       // the hosts file has an "Address" too
+    const sheet = within(screen.getByRole('dialog', { name: 'Address' }));       // the hosts file has an "Address" too
     fireEvent.change(sheet.getByLabelText('Address'), { target: { value: '192.168.1.20' } });
     type(/Prefix/, '24');
     type('Gateway', '192.168.1.1');

@@ -43,7 +43,9 @@ def fake_nvml(cards):
     def procs(kind):
         def run(handle, count, infos):
             found = card(handle).get(kind, [])
-            count._obj.value = len(found)
+            room, count._obj.value = count._obj.value, len(found)
+            if len(found) > room:
+                return 7                        # NVML_ERROR_INSUFFICIENT_SIZE: nothing is written
             for i, (pid, used) in enumerate(found):
                 infos[i].pid, infos[i].used = pid, used
             return 0

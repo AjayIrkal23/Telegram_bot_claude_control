@@ -1,12 +1,15 @@
 import { IconRobot } from '@tabler/icons-react';
-import { QuickSwitch, usePc, useTopic, type AreaDef } from '../../core/index.ts';
+import { QuickSwitch, usePc, useSession, useTopic, type AreaDef } from '../../core/index.ts';
 import { ClaudePage } from './ClaudePage.tsx';
 
 /** How many sessions run, readable without the unlock; the way to the page. */
 function Quick({ where }: { where: 'overview' | 'home' }) {
   const { name } = usePc();
-  const running = useTopic<{ claude_sessions: number }>('slow').data?.claude_sessions;
-  return <QuickSwitch where={where} icon={IconRobot} label="Claude" value={running === undefined ? undefined : `${running} running`} to={[name, 'settings', 'claude']} />;
+  const { unlocked } = useSession();
+  const { data, error } = useTopic<{ claude_sessions: number }>('slow');
+  // A dash where nothing is on its way: a locked PC is not asked, or it could not count them.
+  const value = data ? `${data.claude_sessions} running` : unlocked && !error ? undefined : '—';
+  return <QuickSwitch where={where} icon={IconRobot} label="Claude" value={value} to={[name, 'settings', 'claude']} />;
 }
 
 const page = ['settings', 'claude'];

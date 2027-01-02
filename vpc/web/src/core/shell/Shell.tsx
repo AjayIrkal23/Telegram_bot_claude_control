@@ -11,8 +11,11 @@ import { useMeasure, useSize } from '../state/size.ts';
 import { useShownMain } from '../telegram/buttons.ts';
 import { inTelegram, isPhone } from '../telegram/telegram.ts';
 import { APP_NAME } from '../name.ts';
+import { LoginPage } from '../login/LoginPage.tsx';
 import { ConnectPage } from '../pages/Connect.tsx';
+import { useLoginPage } from '../state/login.ts';
 import { Banners } from './Banners.tsx';
+import { Boundary } from './Boundary.tsx';
 import { JobStrip } from './JobStrip.tsx';
 import { Overlays, Toasts } from './Overlays.tsx';
 import { PcPage } from './PcPage.tsx';
@@ -40,25 +43,28 @@ export function Shell() {
   useTelegram(path);
   useEffect(() => { document.title = pc ? `${pc.name} · ${APP_NAME}` : APP_NAME; }, [pc]);
 
+  const login = useLoginPage();
   const turnedAway = pc && (path[1] === 'connect' || states.get(pc.name)?.state === 'unpaired');
-  const connecting = fresh ? (pc && findLink(pc.name) ? pc : links[0].pc) : turnedAway ? pc : null;
+  const connecting = login ? null : fresh ? (pc && findLink(pc.name) ? pc : links[0].pc) : turnedAway ? pc : null;
+  const alone = login !== null || connecting !== null;      // nothing of the app around it
   const phone = size === 'phone';
   return (
     <div ref={box} className={css.app} data-size={size}>
-      {!phone && !connecting && <TopLine pc={pc} path={path} />}
+      {!phone && !alone && <TopLine pc={pc} path={path} />}
       <main className={css.main}>
         <Banners />
         <div className={css.page}>
-          {connecting ? <ConnectPage key={connecting.name} pc={connecting} /> : pc ? <PcPage key={pc.name} pc={pc} path={path.slice(1)} /> : <Home />}
+          {login ? <LoginPage how={login} />
+            : connecting ? <ConnectPage key={connecting.name} pc={connecting} /> : pc ? <PcPage key={pc.name} pc={pc} path={path.slice(1)} /> : <Boundary><Home /></Boundary>}
         </div>
         <div ref={under} className={css.under}>
           <ChangeBar />
           <MainBar />
-          {phone && !connecting && (pc ? <div className={css.dock}><JobStrip /><Strips /><TabBar pc={pc} path={path} /></div> : <><div className={css.going}><Strips /></div><SearchBar /></>)}
+          {phone && !alone && (pc ? <div className={css.dock}><JobStrip /><Strips /><TabBar pc={pc} path={path} /></div> : <><div className={css.going}><Strips /></div><SearchBar /></>)}
         </div>
       </main>
-      {!phone && !connecting && <><JobStrip /><Strips /></>}
-      {!phone && !connecting && !isPhone && <StateLine pc={pc} />}
+      {!phone && !alone && <><JobStrip /><Strips /></>}
+      {!phone && !alone && !isPhone && <StateLine pc={pc} />}
       <SearchPage />
       <Watcher />
       <Overlays />
@@ -68,7 +74,7 @@ export function Shell() {
 }
 
 /** What the areas say on every page: files on their way. */
-const Strips = () => <>{getAreas().map(({ id, Strip }) => Strip && <Strip key={id} />)}</>;
+const Strips = () => <>{getAreas().map(({ id, Strip }) => Strip && <Boundary key={id}><Strip /></Boundary>)}</>;
 
 /** Telegram's bottom buttons, for a browser. */
 function MainBar() {

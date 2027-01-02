@@ -7,11 +7,12 @@ export const panels = {
   mouse: [
     row('left', 'Left-handed', 'toggle', false, { hint: 'The main button moves to the right one.', tap: true }),
     row('speed', 'Pointer speed', 'slider', 0.25, { min: -1, max: 1, step: 0.05 }),
-    row('accel', 'Acceleration', 'choice', 'default', { options: options('default', 'flat') }),
+    row('accel', 'Acceleration', 'choice', 'default', { options: [{ v: 'default', label: 'Default' }, { v: 'flat', label: 'Off (flat)' }] }),
     row('touchpad', 'Touchpad', 'info', 'mercy has no touchpad.'),
   ],
   keyboard: [
-    row('sources', 'Keyboard layouts', 'list', ['us', 'in+kan'], { options: [{ v: 'us', label: 'English (US)' }, { v: 'in+kan', label: 'Kannada (KaGaPa, phonetic) with a very long description' }] }),
+    // A PC offers every layout of xkb, so something is always left to add.
+    row('sources', 'Keyboard layouts', 'list', ['us', 'in+kan'], { options: [{ v: 'us', label: 'English (US)' }, { v: 'in+kan', label: 'Kannada (KaGaPa, phonetic) with a very long description' }, { v: 'de', label: 'German' }] }),
     row('per_window', 'A layout for each window', 'toggle', false),
     row('overview_key', 'Key that opens the overview', 'choice', 'Super', { options: options('Super') }),
     row('delay', 'Delay before repeating', 'slider', 500, { min: 100, max: 2000, step: 50, unit: 'ms' }),
@@ -20,7 +21,7 @@ export const panels = {
   ],
   region: [
     row('ntp', 'Set the clock by itself', 'toggle', true, { act: { id: 'sys.ntp', arg: 'on' } }),
-    row('time', 'Date and time', 'text', '2026-12-23T10:00', { hint: 'As 2026-12-23T10:00', act: { id: 'sys.time', arg: 'iso' } }),
+    row('time', 'Date and time', 'text', null, { absent: 'mercy sets its clock by itself.', hint: 'Type it as 2026-12-23T10:00.', act: { id: 'sys.time', arg: 'iso' } }),
     row('timezone', 'Time zone', 'text', 'America/Argentina/ComodRivadavia', { act: { id: 'sys.timezone', arg: 'zone' } }),
     row('autotz', 'Time zone by itself', 'toggle', false, { absent: 'A server keeps its time zone.' }),
     row('clock24', '24-hour clock', 'toggle', true),
@@ -36,7 +37,7 @@ export const panels = {
     row('style', 'Style', 'choice', 'prefer-dark', { options: [{ v: 'default', label: 'Light' }, { v: 'prefer-dark', label: 'Dark' }] }),
     row('wallpaper', 'Background picture', 'choice', '/usr/share/backgrounds/a-very-long-file-name-of-a-picture.png', { options: [{ v: '/usr/share/backgrounds/a-very-long-file-name-of-a-picture.png', label: 'a very long file name of a picture' }] }),
   ],
-  dock: [row('dock', 'Dock', 'toggle', true, { tap: true }), row('dock.side', 'Position', 'choice', 'LEFT', { options: options('LEFT') })],
+  dock: [row('dock', 'Dock', 'toggle', true, { tap: true }), row('dock.side', 'Position', 'choice', 'LEFT', { options: [{ v: 'LEFT', label: 'Left' }] })],
   multitasking: [row('ws.count', 'Number of workspaces', 'number', 4, { min: 1, max: 36 })],
   search: [row('search.folders', 'Folders that are searched', 'list', ['$HOME', '/a/very/long/folder/name/that/goes/on/and/on'])],
   accessibility: Array.from({ length: 30 }, (_, i) => row(`a.${i}`, i ? `Sticky keys: beep when a modifier is held, ${i}` : LONG, 'toggle', i % 2 === 0, { hint: 'Binds only apps that ask the portal.' })),
@@ -44,7 +45,7 @@ export const panels = {
     row('lock', 'Lock the screen by itself', 'toggle', false, { tap: true }),
     row('camera', 'Camera', 'toggle', true, { hint: 'Binds only apps that ask the portal.' }),
     row('history.clear', 'Clear the recent files', 'action', null, { tap: true }),
-    row('security', 'Device security', 'info', 'HSI:1!'),
+    row('security', 'Device security', 'info', 'Minimal protection (level 1), with warnings'),
   ],
   sharing: [row('name', 'Name of this PC', 'text', 'mercy', { act: { id: 'sys.hostname', arg: 'pretty' } }), row('rdp', 'Remote desktop', 'toggle', false, { act: { id: 'sys.sharing', arg: 'on', args: { service: 'rdp' } } })],
   color: [row('color.0', `Samsung Electric Company LS24C33xG with a long name: profile`, 'choice', '/p/1', { options: [{ v: '/p/1', label: 'Samsung Electric Company 24" (EDID profile)' }], act: { id: 'color.set', arg: 'profile', args: { device: '/d' } } }), row('color.calibrate', 'Calibrate or import a profile', 'info', 'Only a window on the PC can do this: use the live screen.')],
@@ -53,11 +54,21 @@ export const panels = {
   notifications: [
     row('dnd', 'Do not disturb', 'toggle', false), row('lockscreen', 'Show on the lock screen', 'toggle', true), row('sounds', 'System sounds', 'toggle', true),
     row('forward', 'Send notifications to your chat', 'toggle', false, { act: { id: 'notify.forward', arg: 'on' } }),
-    ...['enable', 'sound', 'banners', 'expand', 'lock', 'details'].map((part) => row(`app.org-gnome-nautilus.${part}`, `Files: ${part === 'enable' ? 'notifications' : part}`, 'toggle', true)),
+    // The agent's words for each part (`desktop/dynamic.py`).
+    ...[['enable', 'notifications'], ['sound', 'sound'], ['banners', 'pop-ups'], ['expand', 'shown in full'], ['lock', 'on the lock screen'], ['details', 'text on the lock screen']]
+      .map(([part, words]) => row(`app.org-gnome-nautilus.${part}`, `Files: ${words}`, 'toggle', true)),
     row('app.long.enable', `${LONG}: notifications`, 'toggle', true),
   ],
   apps: [row('default.browser', 'Web browser', 'choice', 'firefox_firefox.desktop', { options: [{ v: 'firefox_firefox.desktop', label: LONG }, { v: 'org.gnome.Calculator.desktop', label: 'Calculator' }], act: { id: 'apps.default', arg: 'id', args: { type: 'browser' } } })],
 };
+
+/** A panel as the PC `pc` sends it: the agent words what names a PC with its own name (`read_info.touchpad`, `read_system.hostname`). */
+export const rowsOf = (panel, pc) => (panels[panel] ?? []).map((one) => {
+  if (one.id === 'touchpad') return { ...one, value: `${pc} has no touchpad.` };
+  // Only a server keeps its time zone (`read_system.autotz`); mercy is a desktop and has the switch.
+  if (one.id === 'autotz' && pc === 'mercy') return { ...one, absent: undefined };
+  return one.id === 'name' ? { ...one, value: pc } : one;
+});
 
 const monitor = (connector, name, x, over = {}) => ({
   connector, vendor: 'V', product: name, serial: connector, name, mode: '1920x1080@60.000', x, y: 0, scale: 1, transform: 0, primary: false, enabled: true,
@@ -66,6 +77,20 @@ const monitor = (connector, name, x, over = {}) => ({
 export const displays = {
   serial: 1, layout_mode: 1, night: true, dnd: false, settings_rev: 'a',
   monitors: [monitor('HDMI-3', 'TCL with a very long name of a monitor', 0), monitor('DP-4', 'Samsung', 1920, { primary: true }), monitor('HDMI-2', 'LG', 3840), monitor('VGA-1', 'VGA', 0, { enabled: false })],
+};
+/** Two monitors one above the other: the box of the arrangement is then higher than wide. */
+export const stacked = { ...displays, monitors: [monitor('DP-1', 'Upper', 0, { primary: true }), monitor('DP-2', 'Lower', 0, { y: 1080 })] };
+/** A desk of an X server: one scale for all. The second monitor cannot have the scale 2. */
+export const pixels = {
+  ...displays, layout_mode: 2,
+  monitors: [monitor('DP-3', 'Samsung', 0, { primary: true, modes: [{ id: '1920x1080@60.000', w: 1920, h: 1080, hz: 60, scales: [1, 2] }] }),
+    monitor('VGA-4-1', 'VGA', 1920, { mode: '1024x768@60.004', modes: [{ id: '1024x768@60.004', w: 1024, h: 768, hz: 60.004, scales: [1] }] })],
+};
+export const mirrored = { ...displays, monitors: [monitor('DP-4', 'Samsung', 0, { primary: true }), monitor('HDMI-2', 'LG', 0, { mirror_of: 'DP-4' })] };
+/** Two monitors without a common size: neither can mirror the other. */
+export const unlike = {
+  ...displays,
+  monitors: [monitor('DP-1', 'Big', 0, { primary: true }), monitor('DP-2', 'Small', 1920, { mode: '800x600@60.000', modes: [{ id: '800x600@60.000', w: 800, h: 600, hz: 60, scales: [1] }] })],
 };
 export const apps = {
   rows: Array.from({ length: 30 }, (_, i) => ({ id: `org.example.app${i}.desktop`, name: i ? `App number ${i}` : LONG, running: i % 5 === 0, autostart: i % 3 === 0 })),

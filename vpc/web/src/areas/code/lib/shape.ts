@@ -1,5 +1,5 @@
 import { ChangeSet, Text } from '@codemirror/state';
-import { diff } from '@codemirror/merge';
+import { compare } from './compare.ts';
 
 /** What of a file is not in its lines: how they end, and the mark that may stand at the beginning. */
 export type Shape = { eol: '\n' | '\r\n'; bom: boolean };
@@ -20,7 +20,7 @@ export const give = (doc: Text, { eol, bom }: Shape): string => (bom ? '\ufeff' 
 
 /** What makes `next` out of `now`, in small pieces, so that the cursor, the folds and what he sees stay where they are. */
 export function changesTo(now: Text, next: Text): ChangeSet {
-  const parts = diff(now.toString(), next.toString(), { scanLimit: 500, timeout: 200 })
+  const parts = compare(now.toString(), next.toString(), 200)
     .map(({ fromA, toA, fromB, toB }) => ({ from: fromA, to: toA, insert: next.slice(fromB, toB) }));
   const set = ChangeSet.of(parts, now.length);
   return set.apply(now).eq(next) ? set : ChangeSet.of({ from: 0, to: now.length, insert: next }, now.length);

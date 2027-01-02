@@ -139,6 +139,20 @@ async def test_undo_at_once_also_before_it_holds(w):
 
 
 @change_test
+async def test_keep_comes_too_late_once_the_way_back_runs(w):
+    b = await w.browser(unlocked=True)
+    number = await begin(b)
+    w.later(1)
+    await b.until(state("pending"))
+    fake.broken["restore"] = 1
+    w.later(60)                                                 # nobody has tapped Keep
+    await eventually(lambda: not fake.broken["restore"])        # the first try has failed, the next is 10 s off
+    assert (await b.req("change.keep", id=number))["code"] == "not_found"
+    w.later(11)
+    await b.until(state("reverted"))
+
+
+@change_test
 async def test_a_crash_goes_back_at_the_next_start(w):
     b = await w.browser(unlocked=True)
     await begin(b)

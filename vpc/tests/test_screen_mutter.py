@@ -7,7 +7,7 @@ import subprocess
 import time
 
 import pytest
-from test_screen_world import PYTHON, Desktop, needs, until
+from test_screen_world import PYTHON, Desktop, awake, needs, until
 
 pytestmark = needs(PYTHON, "gnome-shell", "dbus-daemon", "pipewire", "wireplumber", "gdbus")
 FIELD, GROUND = (0.2, 0.02), (0.5, 0.5)
@@ -67,6 +67,8 @@ def test_picture_mouse_and_wheel(desk, window):
     assert (video["w"], video["h"], video["cursor"]) == (viewer.wide, viewer.high, "frame")
     assert video["codec"].startswith("avc1.") and viewer.pictures[0]["key"] == 1
     assert abs(viewer.seen(GROUND)[-1]["colours"][0][0] - LIGHT) < 8
+    # as `awake`, but a key would change the colour
+    until(lambda: (viewer.send("mv", x=0.4, y=0.5), time.sleep(0.3), window.lines(ev="move"))[-1], what="the mouse")
     at = viewer.send("mv", x=0.5, y=0.25)
     viewer.send("btn", b=0, down=True)
     viewer.send("btn", b=0, down=False)
@@ -90,6 +92,7 @@ def test_picture_mouse_and_wheel(desk, window):
 
 def test_keys_and_letters(desk, window):
     viewer = watching(desk, window)
+    awake(viewer, window)
     viewer.send("key", code="KeyA", down=True)
     until(lambda: text(window) == "a")
     assert [name for name, _ in keys(window) if name in ("Super_L", "Escape")] == []     # Deskflow is not here
@@ -124,6 +127,7 @@ def test_keys_and_letters(desk, window):
 @pytest.mark.parametrize("how", ["SIGTERM", "SIGKILL", "silence", "pause", "hold"])
 def test_nothing_stays_pressed(desk, window, how):
     viewer = watching(desk, window)
+    awake(viewer, window)
     viewer.send("mv", x=0.5, y=0.5)
     viewer.send("key", code="ShiftLeft", down=True)
     viewer.send("key", code="KeyA", down=True)
@@ -143,6 +147,8 @@ def test_nothing_stays_pressed(desk, window, how):
     other = watching(desk, window)
     time.sleep(3 if how == "silence" else 0.5)
     window.signal(signal.SIGUSR1)
+    until(lambda: text(window) == "", what="an empty field")
+    awake(other, window)
     other.send("key", code="KeyB", down=True)
     other.send("key", code="KeyB", down=False)
     until(lambda: text(window) == "b", what="a small b: no Shift is held any more")
@@ -154,10 +160,12 @@ def test_pause_resume_and_a_still_screen(desk):
     viewer = desk.viewer(monitor="Meta-1")
     viewer.picture()
     until(lambda: services.lines(call="Inhibit"))
-    time.sleep(2.5)                             # GNOME finishes painting
-    count = len(viewer.pictures)
-    time.sleep(1.5)
-    assert len(viewer.pictures) <= count + 1    # nothing moves, nothing is sent
+
+    def still():                                # GNOME finishes painting first, seconds later on a busy PC
+        count = len(viewer.pictures)
+        time.sleep(1.5)
+        return len(viewer.pictures) <= count + 1
+    until(still, 20, "a screen on which nothing moves and of which nothing is sent")
     viewer.send("pause")
     until(lambda: viewer.reports)
     until(lambda: services.lines(call="Uninhibit", args=[7]))
@@ -214,6 +222,20 @@ def test_several_viewers_at_once(desk, window):
     count = len(viewers[2].pictures)
     viewers[0].send("mv", x=0.4, y=0.6)
     until(lambda: len(viewers[2].pictures) > count, what="the pointer in the other picture")
+
+
+def test_on_wayland_our_own_input_is_nobody_at_the_desk(desk, window):
+    """There only the time since the last input is known, so each one we put in has to be written down."""
+    viewer = watching(desk, window, notice=True)
+    viewer.send("take_control")                 # GNOME has just started: the first shows that somebody was there
+    viewer.send("take_control")
+    until(lambda: viewer.of("presence") and not viewer.of("presence")[-1]["local_input"], 20, "an empty desk")
+    said = len(viewer.of("presence"))
+    awake(viewer, window)
+    viewer.send("text", s="mine")
+    until(lambda: text(window) == "mine", what="the text")
+    time.sleep(2.5)                             # GNOME is asked every second
+    assert len(viewer.of("presence")) == said
 
 
 def test_the_names_of_the_monitors(desk):

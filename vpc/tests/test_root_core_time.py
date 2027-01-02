@@ -2,6 +2,7 @@
 it. Nothing stays unlocked for it, nothing old is undone, and he gets in once the time is right."""
 
 import asyncio
+import json
 import types
 
 import pytest
@@ -33,7 +34,7 @@ def day(monkeypatch):
 
 
 def true(it, ago: float = 0) -> dict:
-    """What Telegram signs has the real time, whatever the PC thinks."""
+    """A proof dated `ago` before the PC's time of day, with its error."""
     return {"init_data": it.telegram.init_data(Clock(it.settings["clock"]).wall() - ago)}
 
 
@@ -169,7 +170,27 @@ async def test_and_not_after_the_next_start_either(lab, day):
         await it.admin("pair")
         await is_right(it, day)
         await boots(it, day, -30 * 86400)
-        await refused(phone.auth(**true(it, ago=30 * 86400)), "bad_init_data")
+        await refused(phone.auth(**true(it)), "bad_init_data")  # the PC is 30 days behind: a proof of 30 days ago
+
+
+@scenario
+async def test_what_root_at_the_pc_said_holds_after_the_next_start(lab, day):
+    """The clock was wrong ahead and is put back by hand; `vpc pair` says that the time of day is right."""
+    async with lab() as it:
+        phone = await it.ready()
+        day.off, day.synced = -MONTHS, False
+        await it.admin("pair")
+        saved = json.loads((it.core.config.state_dir / "state.json").read_text())
+        assert saved["lead"] > MONTHS - 60  # written at once: a power cut right after loses nothing
+        await it.again()
+        await phone.auth(**true(it))
+
+
+def test_a_time_server_is_believed_from_the_first_moment(day):
+    """Forty days off, and the clock is steered already: no waiting at the time written down."""
+    clock = Clock(synced=None)
+    clock.start(clock.wall() - 40 * 86400)
+    assert abs(clock.now() - clock.wall()) < 1
 
 
 @scenario

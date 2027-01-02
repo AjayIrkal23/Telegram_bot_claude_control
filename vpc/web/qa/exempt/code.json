@@ -1,0 +1,7 @@
+{
+  "src/areas/code/lib/drafts.ts#done/request.onerror[0]": "The browser calls it only when its own database fails, which a page cannot cause. A draft that is not kept is tested in src/areas/code/work/drafting.test.ts (drafts.broken).",
+  "src/areas/code/lib/drafts.ts#top/request.onerror[0]": "Called only when the browser cannot open the database. The page then keeps no draft and says so: src/areas/code/work/drafting.test.ts (drafts.broken).",
+  "src/areas/code/lib/drafts.ts#top/base.onclose[0]": "Called only when the browser closes the database by force (its storage is cleared or the disk fails). The next save opens it again, as after onversionchange, which a step of qa/steps/code.mjs reaches.",
+  "src/areas/code/lib/drafts.ts#top/change.onabort[0]": "Called only when a write of the database fails (no room left). The page then says that no draft is kept: src/areas/code/work/drafting.test.ts (drafts.broken).",
+  "src/areas/code/editor/tryout.ts#endsIn/worker.onerror[0]": "Called only when the worker that tries a regular expression cannot be loaded or crashes; a press cannot cause that. The pattern is then used untried, as where no worker can be made (endsIn in src/areas/code/editor/tryout.ts)."
+}

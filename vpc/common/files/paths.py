@@ -4,7 +4,7 @@ import errno
 import os
 import stat
 import unicodedata
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 
 from ..protocol import VpcError, b64u
 
@@ -19,11 +19,14 @@ _ERRORS = {errno.ENOENT: _GONE, errno.ENOTDIR: ("not_found", "That is not a fold
            errno.EROFS: ("refused", "That disk is read only.", "permission"),
            errno.EEXIST: _EXISTS, errno.ENOTEMPTY: _EXISTS, errno.EISDIR: _EXISTS,
            errno.ENOSPC: _FULL, errno.EDQUOT: _FULL,
+           errno.EFBIG: ("failed", "The file is too large for that disk.", ""),         # FAT and more than 4 GB
            errno.ELOOP: ("refused", "That is a link.", "link"),
            errno.ENAMETOOLONG: ("bad_args", "The name is too long.", "name")}
 
 
 def explain(error: OSError) -> VpcError:
+    if error.errno == errno.EINVAL and isinstance(error.filename, str):     # FAT and exFAT, for a name with : ? * < > |
+        return VpcError("failed", "That drive does not take such a name.", {"reason": "name"})
     code, message, reason = _ERRORS.get(error.errno, ("failed", error.strerror or "It did not work.", ""))
     return VpcError(code, message, {"reason": reason} if reason else {})
 
@@ -108,7 +111,7 @@ def noreplace(src_fd: int, src: str, dst_fd: int, dst: str) -> None:
 
 def like(fd: int, source: int, found: os.stat_result, strict: bool = False) -> None:
     """Give the new file the owner, mode and extended attributes of the one it stands for. strict: it replaces
-    that very file, so a change of its owner is refused."""
+    that very file, so a change of its owner is refused, and one of its group where the group has rights of its own."""
     mode = stat.S_IMODE(found.st_mode)
     try:
         os.fchown(fd, found.st_uid, found.st_gid)
@@ -116,17 +119,35 @@ def like(fd: int, source: int, found: os.stat_result, strict: bool = False) -> N
         if strict and found.st_uid != os.geteuid():
             raise VpcError("refused", "It belongs to somebody else; change it as root.",
                            {"reason": "permission"}) from None
+        if strict and (mode >> 3) & 7 != mode & 7:      # www-data could not read the page any more
+            raise VpcError("refused", "It belongs to a group that you are not in; change it as root.",
+                           {"reason": "permission"}) from None
         mode &= ~(stat.S_ISUID | stat.S_ISGID)          # as cp: not for another owner
     try:
         os.fchmod(fd, mode)
     except PermissionError:
         if strict:
             raise                   # a copy goes on without: FAT knows no modes
-    try:
+    with suppress(OSError):         # a file system without them
         for name in os.listxattr(source):
-            os.setxattr(fd, name, os.getxattr(source, name))
-    except OSError:
-        pass                        # a file system without them, or an attribute only root may set
+            with suppress(OSError):     # one that only root may set must not cost the others
+                os.setxattr(fd, name, os.getxattr(source, name))
+
+
+def keep_name(folder: int) -> None:
+    """A name that was just given or taken in this folder is on the disk too, before anybody hears "saved"."""
+    try:
+        os.fsync(folder)
+    except OSError as error:
+        if error.errno not in (errno.EINVAL, errno.ENOSYS, errno.EOPNOTSUPP, errno.EBADF):    # cannot: let be
+            raise
+
+
+def sync_disk(fd: int) -> None:
+    """All that was written to the drive that holds `fd` is on it (syncfs)."""
+    if _libc.syncfs(fd):
+        number = ctypes.get_errno()
+        raise OSError(number, os.strerror(number))
 
 
 def part_name(name: str, ending: str = "vpc-part") -> str:

@@ -67,9 +67,10 @@ async def screens(look: Look, row: Row, got: list) -> dict:
         return {"absent": f"{look.pc} does not have this setting."}
     value = "all" if everywhere["value"] else (one.get("value") or "primary")
     found = await connectors(look)
-    listed = [("all", "Every monitor")] + [(name, name) for name in found]
+    # "primary" always: the dock's own default has to be there to go back to
+    listed = [("all", "Every monitor"), ("primary", "The main monitor")] + [(name, name) for name in found]
     if value not in [v for v, _ in listed]:
-        listed.append((value, "The main monitor" if value == "primary" else value))
+        listed.append((value, value))
     return {"value": value, "options": options(listed)}
 
 

@@ -52,6 +52,7 @@ func TestCertificateFromTheAuthority(t *testing.T) {
 		"only TLS 1.3": {&tls.Config{ServerName: mercy, RootCAs: a.roots(), MinVersion: tls.VersionTLS13}, true},
 		"only TLS 1.2": {&tls.Config{ServerName: mercy, RootCAs: a.roots(), MaxVersion: tls.VersionTLS12}, false},
 		"another name": {&tls.Config{ServerName: "www." + mercy, InsecureSkipVerify: true}, false},
+		"the proof":    {&tls.Config{ServerName: mercy, InsecureSkipVerify: true, NextProtos: []string{"acme-tls/1"}}, false}, // the order is over
 	} {
 		if err := tls.Client(f.open("203.0.113.9:1"), tc.config).Handshake(); (err == nil) != tc.served {
 			t.Errorf("%s: %v", name, err)
@@ -98,10 +99,13 @@ func TestVisitorsWithoutACertificate(t *testing.T) {
 	d := p.run(t)
 	refused()
 	a.mu.Unlock()
-	for end := time.Now().Add(20 * time.Second); !strings.Contains(d.log.String(), "no certificate"); time.Sleep(100 * time.Millisecond) {
+	for end := time.Now().Add(20 * time.Second); !strings.Contains(d.log.String(), "no new certificate"); time.Sleep(100 * time.Millisecond) {
 		if time.Now().After(end) {
 			t.Fatalf("no word about the refusal: %s", d.log)
 		}
+	}
+	if !strings.Contains(d.log.String(), "next try in 4m0s") { // this one counts among the five an hour
+		t.Errorf("the pause after a failed check: %s", d.log)
 	}
 	before := a.count()
 	refused()

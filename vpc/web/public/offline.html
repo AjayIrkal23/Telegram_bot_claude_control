@@ -7,6 +7,7 @@
          %OTHERS%; the build (scripts/manifests.mjs) puts in the colours of styles/tokens.css. -->
     <meta http-equiv="refresh" content="10" />
     <title>Docketrun Assist</title>
+    <link rel="icon" type="image/svg+xml" href="/icons/favicon.svg" />
     <style>
       :root { color-scheme: light dark; %LIGHT% }
       @media (prefers-color-scheme: dark) { :root { %DARK% } }
@@ -19,19 +20,21 @@
       svg { width: 5rem; height: 5rem; }
       h1 { max-width: 100%; font-size: 1.5rem; line-height: 1.2; overflow-wrap: anywhere; text-wrap: balance; }
       p { max-width: 36ch; color: var(--hint); text-wrap: pretty; }
-      nav { display: grid; gap: .5rem; width: min(20rem, 100%); padding-top: .5rem; }
+      nav, nav span { display: grid; gap: .5rem; }
+      nav { width: min(20rem, 100%); padding-top: .5rem; }
       a { display: grid; place-content: center; min-height: 48px; padding: .5rem 1rem; border-radius: var(--corner); background: var(--soft); color: var(--text); font-weight: 600; text-decoration: none; }
       nav > a { background: var(--text); color: var(--page); }
       a:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
       [data-why='silent'] .no-network, [data-why='no-network'] .silent { display: none; }
-      @media (max-height: 480px) { svg { display: none; } nav { grid-auto-flow: column; width: auto; } }
+      @media (max-height: 480px) { svg { display: none; } nav, nav span { display: flex; flex-wrap: wrap; justify-content: center; } nav { width: 100%; } }
     </style>
   </head>
   <body data-why="%WHY%">
     <svg viewBox="0 0 512 512" aria-hidden="true"><rect width="512" height="512" rx="116" fill="#2E50A0"/><path fill="#fff" fill-rule="evenodd" transform="translate(97.28 97.28) scale(3.30667)" d="M13 12H53a36 36 0 0 1 0 72H13a6 6 0 0 1-6-6V18a6 6 0 0 1 6-6zM53 29a19 19 0 1 0 0 38a19 19 0 0 0 0-38z"/></svg>
     <h1 class="silent">%PC% does not answer</h1>
     <h1 class="no-network">This device has no network</h1>
-    <p class="silent">It may be off, at its disk password, or without a link. The chat in Telegram works meanwhile.</p>
+    <p class="silent">The chat in Telegram works meanwhile.</p>
+    <p class="silent">The PC may be off or at its disk password. The server in between, or the line at either end, may also be the reason.</p>
     <p>This page tries again by itself.</p>
     <nav><a href="">Try again</a><span class="silent">%OTHERS%</span></nav>
   </body>

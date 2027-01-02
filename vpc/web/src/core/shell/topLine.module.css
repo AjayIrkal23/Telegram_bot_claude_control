@@ -61,12 +61,13 @@
   flex: 1;
 }
 
+/* It gives way first where the line has little room. */
 .search {
   display: flex;
-  flex: none;
+  flex: 0 1 15rem;
   align-items: center;
   gap: var(--space-8);
-  width: 15rem;
+  min-width: 10rem;
   min-height: var(--target);
   margin: 0 var(--space-8);
   padding: 0 var(--space-12) 0 var(--space-8);
@@ -83,11 +84,13 @@
   font: 400 var(--size-note)/1 var(--font);
 }
 
-.both {
+.both,
+.others {
   display: flex;
 }
 
-.both > * {
+.both > *,
+.others > * {
   min-width: max(var(--target), 36px);
 }
 
@@ -101,7 +104,25 @@
   }
 }
 
-/* A tablet upright, or half a window: the search is only its sign. */
+/* A tablet on its side: beside "Unlock {pc}" the search is only its sign. */
+@container app (max-width: 72rem) {
+  .line:has(.parts):has([data-unlock]) .search {
+    flex: none;
+    justify-content: center;
+    width: max(var(--target), 36px);
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    background: none;
+  }
+
+  .line:has(.parts):has([data-unlock]) .search span,
+  .line:has(.parts):has([data-unlock]) .search kbd {
+    display: none;
+  }
+}
+
+/* A tablet upright, or half a window: it is that always. */
 @container app (max-width: 62.5rem) {
   .line {
     padding: 0 var(--space-4);
@@ -121,8 +142,10 @@
   }
 
   .search {
+    flex: none;
     justify-content: center;
     width: max(var(--target), 36px);
+    min-width: 0;
     margin: 0;
     padding: 0;
     background: none;
@@ -134,7 +157,7 @@
   }
 }
 
-/* While the PC is locked, "Unlock mercy" needs the room of a word: the signs say which PC is which, and the button names the one that is open. */
+/* While the PC is locked, "Unlock {pc}" needsthe room of a word: the signs say which PC is which, and the button names the one that is open. */
 @container app (max-width: 54rem) {
   .line:has(.parts):has([data-unlock]) .home span,
   .line:has(.parts):has([data-unlock]) .names button:not(.home) > span:last-child {
@@ -156,6 +179,10 @@
   .line:has(.parts) .home svg {
     margin-right: 0;
   }
+
+  .line:has(.parts):has([data-unlock]) .both {
+    display: none;
+  }
 }
 
 @container app (max-width: 42rem) {
@@ -164,6 +191,13 @@
   }
 
   .line:has(.parts) .both {
+    display: none;
+  }
+}
+
+/* The page below says which PC is locked. */
+@container app (max-width: 40rem) {
+  .line:has(.parts) [data-unlock] span span {
     display: none;
   }
 }

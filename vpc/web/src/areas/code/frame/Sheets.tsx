@@ -1,6 +1,6 @@
 import { selectAll } from '@codemirror/commands';
 import { indentUnit } from '@codemirror/language';
-import { IconClearAll, IconClipboard, IconCopy, IconCut, IconGitCompare, IconHash, IconKeyboard, IconSelectAll, IconTextDecrease, IconTextIncrease } from '@tabler/icons-react';
+import { IconTextDecrease, IconTextIncrease } from '@tabler/icons-react';
 import { useState } from 'react';
 import { Button, Choice, isPhone, Row, Section, Sheet, toast, Toggle, useSystem } from '../../../core/index.ts';
 import { copy, cut, paste } from '../editor/clipboard.ts';
@@ -12,7 +12,7 @@ import type { Desk } from '../work/desk.ts';
 import type { OpenFile } from '../work/file.ts';
 import { save } from '../work/versions.ts';
 import css from './frame.module.css';
-import { keysOf, UNITS } from './texts.ts';
+import { keysOf, unitsFor } from './texts.ts';
 
 /** A tab with something unsaved is closed only after this. */
 export function CloseSheet({ desk, file, onClose }: { desk: Desk; file: OpenFile; onClose: () => void }) {
@@ -38,12 +38,12 @@ export function CloseSheet({ desk, file, onClose }: { desk: Desk; file: OpenFile
 
 export function LineSheet({ file, onClose }: { file: OpenFile; onClose: () => void }) {
   const [text, setText] = useState('');
-  const place = placeIn(text);
+  const place = placeIn(text.replace('.', ':'));                  // the number keys of a phone have a point and no colon
   const { lines } = file.state.doc;
   return (
     <Sheet open onClose={onClose} title="Go to line">
       <form className={css.line} onSubmit={(event) => { event.preventDefault(); if (!place) return; onClose(); requestAnimationFrame(() => { if (file.view) { goTo(file.view, place); file.view.focus(); } }); }}>
-        <input data-autofocus value={text} inputMode="decimal" autoComplete="off" aria-label={`Line, 1 to ${lines}`} placeholder={`1 to ${lines}, or 42:7`} onChange={({ target }) => setText(target.value)} />
+        <input data-autofocus value={text} inputMode="decimal" autoComplete="off" aria-label={`Line, 1 to ${lines}`} placeholder={isPhone ? `1 to ${lines}` : `1 to ${lines}, or 42:7`} onChange={({ target }) => setText(target.value)} />
         <Button submit kind="primary" disabled={!place}>Go</Button>
       </form>
     </Sheet>
@@ -68,21 +68,26 @@ export function MoreSheet({ work, onClose }: { work: Work; onClose: () => void }
   const now = () => kept.font ?? (parseFloat(getComputedStyle(view?.dom ?? document.body).fontSize) || 13);
   const size = (step: number) => () => desk.set({ font: Math.min(FONTS.most, Math.max(FONTS.least, Math.round(now()) + step)) });
   const wrap = kept.wrap ?? isPhone;
+  const clear = async () => {
+    if (!await desk.drafts.clear()) { toast('Nothing was cleared. A file with unsaved text could not be opened.', 'warn', desk.pc); return; }
+    toast('Cleared the drafts.');
+    onClose();
+  };
   return (
     <Sheet open onClose={onClose} title="Editor">
       {view && file && (
         <>
           <div className={css.four}>
-            {!view.state.readOnly && <Button icon={IconCut} onClick={then(() => cut(view))}>Cut</Button>}
-            <Button icon={IconCopy} onClick={then(() => copy(view))}>Copy</Button>
-            {!view.state.readOnly && <Button icon={IconClipboard} onClick={then(() => paste(view))}>Paste</Button>}
-            <Button icon={IconSelectAll} onClick={then(() => { selectAll(view); view.focus(); })}>Select all</Button>
+            {!view.state.readOnly && <Button onClick={then(() => cut(view))}>Cut</Button>}
+            <Button onClick={then(() => copy(view))}>Copy</Button>
+            {!view.state.readOnly && <Button onClick={then(() => paste(view))}>Paste</Button>}
+            <Button onClick={then(() => { selectAll(view); view.focus(); })}>Select all</Button>
           </div>
           <Section>
-            <Row icon={IconHash} title="Go to line" onClick={() => ask({ kind: 'line' })} />
-            {git?.root && !file.root && <Row icon={IconGitCompare} title="What changed since the last commit" onClick={then(() => setDiff({ path: file.path, base: 'head' }))} />}
+            <Row title="Go to line" onClick={() => ask({ kind: 'line' })} />
+            {git?.root && !file.root && <Row title="What changed since the last commit" onClick={then(() => setDiff({ path: file.path, base: 'head' }))} />}
             <Choice label="Language" value={file.language} options={NAMES.map((name) => ({ v: name, label: name }))} onChange={(name) => desk.speak(file, name)} />
-            <Choice label="Indentation" value={file.state.facet(indentUnit)} options={UNITS} onChange={(unit) => desk.step(file, unit)} />
+            <Choice label="Indentation" value={file.state.facet(indentUnit)} options={unitsFor(file.state)} onChange={(unit) => desk.step(file, unit)} />
           </Section>
         </>
       )}
@@ -92,8 +97,8 @@ export function MoreSheet({ work, onClose }: { work: Work; onClose: () => void }
         <Row title="Size of the type" note={kept.font ? `${kept.font} px` : 'As usual'} end={(
           <span className={css.sizes}><Button kind="plain" icon={IconTextDecrease} label="Smaller" onClick={size(-1)} /><Button kind="plain" icon={IconTextIncrease} label="Larger" onClick={size(1)} /></span>
         )} />
-        <Row icon={IconKeyboard} title="Keys" onClick={() => ask({ kind: 'help' })} />
-        {!desk.drafts.guest && <Row icon={IconClearAll} title="Clear drafts" note="Unsaved text that this device keeps for a crash. What is open stays open." onClick={async () => { await desk.drafts.clear(); toast('Cleared the drafts.'); onClose(); }} />}
+        <Row title="Keys" onClick={() => ask({ kind: 'help' })} />
+        {!desk.drafts.guest && <Row title="Clear drafts" note="Unsaved text that this device keeps for a crash. What is open stays open." onClick={clear} />}
       </Section>
     </Sheet>
   );

@@ -1,6 +1,8 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { VpcError } from '../net/error.ts';
 import { canInstall, catchInstall, installWay } from '../shell/install.ts';
+import { getConfig, startApp } from '../state/app.ts';
 import { holdPage } from '../state/hold.ts';
 import { replace } from '../state/nav.ts';
 import { renderApp, renderArea } from '../testing.tsx';
@@ -97,6 +99,20 @@ test('notifications on an iPhone need the installed app, and a browser without t
   expect(screen.getByText('This browser has none')).toBeTruthy();
 });
 
+test('an iPhone inside another app has no three steps above, so it is sent to Safari', () => {
+  client(IPHONE.replace(' Safari/604.1', ''));
+  renderArea(<Notifications />);
+  expect(screen.getByText('An iPhone or iPad gives notifications to installed apps only. Open pc.docketrun.in in Safari first.')).toBeTruthy();
+});
+
+test.each([
+  ['an iPad', MAC, 5, 'tablet'], ['a tablet with Android', ANDROID.replace(' Mobile', ''), 5, 'tablet'], ['a phone', ANDROID, 5, 'phone'], ['a computer', DESK, 0, 'computer'],
+])('%s is called what it is', (_, agent, touch, name) => {
+  client(agent, { touch });
+  renderArea(<Notifications />);
+  expect(screen.getByText(`Notifications on this ${name}`)).toBeTruthy();
+});
+
 // --- what the app offers by itself
 
 const offer = (name: string) => screen.queryByRole('dialog', { name });
@@ -127,6 +143,25 @@ test('installing is offered once, and never again after "Not now"', async () => 
   expect(offer(INSTALL)).toBeNull();
 });
 
+test('the offer closes by itself when the app was installed from the browser\'s own menu', async () => {
+  const { links } = await unlockedIn(ANDROID);
+  canInstall.set(true);
+  await next(links.mercy);
+  expect(offer(INSTALL)).not.toBeNull();
+  await act(async () => { window.dispatchEvent(new Event('appinstalled')); });
+  await waitFor(() => expect(offer(INSTALL)).toBeNull());
+});
+
+test('no sheet lies over "This app", which shows the same: it comes the next time, elsewhere', async () => {
+  const { links } = await unlockedIn(IPHONE);
+  await act(async () => replace(['mercy', 'settings', 'app']));
+  await next(links.mercy);
+  expect(offer(INSTALL)).toBeNull();
+  await act(async () => replace([]));
+  await next(links.mercy);
+  expect(offer(INSTALL)).not.toBeNull();
+});
+
 test('the installed app asks for notifications once and switches them on for every PC that is unlocked', async () => {
   const { links, browser, pcs } = await unlockedIn(ANDROID, { standalone: true });
   await act(async () => links.girni.set({ unlocked: false }));
@@ -140,6 +175,37 @@ test('the installed app asks for notifications once and switches them on for eve
   pcs.mercy.kinds = null;
   await next(links.mercy);
   expect(offer(NOTIFY)).toBeNull();
+});
+
+test('with one PC the question about notifications names it', async () => {
+  const { links } = await unlockedIn(ANDROID, { standalone: true });
+  startApp(getConfig(), [links.mercy], []);
+  await next(links.mercy);
+  expect(screen.getByText('Shall mercy tell you here when a job has ended or somebody wants in?')).toBeTruthy();
+});
+
+test('the offer goes on to the next PC when one of them refuses, and says so for that one', async () => {
+  const { links, pcs } = await unlockedIn(ANDROID, { standalone: true });
+  const { act: real } = pcs.mercy;
+  pcs.mercy.act = async (id, args, secret) => {
+    if (id === 'push.set') throw new VpcError('refused', 'This browser uses a push service that mercy does not know.');
+    return real(id, args, secret);
+  };
+  await next(links.mercy);
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Switch on' })); });
+  await waitFor(() => expect(pcs.girni.endpoint).toBeTruthy());
+  expect(await screen.findByText('This browser uses a push service that mercy does not know.')).toBeTruthy();
+  expect(await screen.findByText(/^Switched on\./)).toBeTruthy();
+});
+
+test.each(['default', 'denied'] as const)('the browser\'s answer "%s" to the offer is not passed over in silence: it does not come again', async (answer) => {
+  const { links, browser, pcs } = await unlockedIn(ANDROID, { standalone: true });
+  browser.answer = answer;
+  await next(links.mercy);
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Switch on' })); });
+  expect(await screen.findByText('Not switched on. Later you find it under Settings, This app.')).toBeTruthy();
+  await waitFor(() => expect(offer(NOTIFY)).toBeNull());
+  expect(pcs.mercy.endpoint).toBeNull();
 });
 
 test('one opening brings one offer: none after the passkey, none over a terminal, none only for today, none after a lock', async () => {

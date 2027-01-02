@@ -29,13 +29,20 @@ export function VirtualList<T>({ items, rowHeight: usual, render, keyOf, label, 
     atEnd.current = scrollTop + clientHeight >= scrollHeight - usual * scale;
     setView({ top: scrollTop, height: clientHeight || 600, scale });
   };
+  const toEnd = () => { if (box.current) box.current.scrollTop = box.current.scrollHeight; };
+  const following = useRef(follow);
+  following.current = follow;
   useEffect(() => {
-    look();
-    const watch = new ResizeObserver(look);
+    const resized = () => {
+      if (following.current && atEnd.current) toEnd();       // before the look: a box that got lower, by the keyboard, is not at its end any more
+      look();
+    };
+    resized();
+    const watch = new ResizeObserver(resized);
     watch.observe(box.current!);
     return () => watch.disconnect();
   }, []);
-  useEffect(() => { if (follow && atEnd.current && box.current) box.current.scrollTop = box.current.scrollHeight; }, [items, follow]);
+  useEffect(() => { if (follow && atEnd.current) toEnd(); }, [items, follow, rowHeight]);
   const from = Math.max(0, Math.floor(view.top / rowHeight) - AROUND);
   const to = Math.min(items.length, Math.ceil((view.top + view.height) / rowHeight) + AROUND);
   return (
@@ -71,6 +78,7 @@ export function KeyRow({ keys, onKey, label = 'Keys' }: { keys: Key[]; onKey: (i
   const press = (key: Key) => { haptic('light'); onKey(key.id); };
   const hold = (key: Key) => {
     if (!key.repeat) return;
+    stop();                                    // of two that are held only the last goes on, else the first would do so for ever
     press(key);
     const again = () => { onKey(key.id); timer.current = window.setTimeout(again, REPEAT_MS); };
     timer.current = window.setTimeout(again, REPEAT_AFTER_MS);
@@ -96,7 +104,7 @@ export function KeyRow({ keys, onKey, label = 'Keys' }: { keys: Key[]; onKey: (i
 export function QrCode({ text, size = 200, label = 'QR code' }: { text: string; size?: number; label?: string }) {
   const { path, count } = useMemo(() => {
     const code = qrcode(0, 'M');
-    code.addData(text);
+    code.addData(String.fromCharCode(...new TextEncoder().encode(text)));        // it keeps one byte of each character; phones read UTF-8
     code.make();
     const count = code.getModuleCount();
     let path = '';

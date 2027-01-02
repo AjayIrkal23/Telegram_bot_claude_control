@@ -26,7 +26,8 @@ def verify(init_data: object, config, now: float, max_age: int) -> int:
         fields.pop("hash", None)
         text = "WebAppData\n" + "\n".join(f"{key}={fields[key]}" for key in sorted(fields))
         key = Ed25519PublicKey.from_public_bytes(bytes.fromhex(config.telegram_key))
-        if not any(_fits(key, signature, f"{bot}:{text}".encode()) for bot in config.bot_ids):
+        bots = (*config.bot_ids, *config.peer_bots())      # a page of another PC's bot speaks to this one too (27.7)
+        if not any(_fits(key, signature, f"{bot}:{text}".encode()) for bot in bots):
             raise bad
         when, user = fields["auth_date"], json.loads(fields["user"])["id"]
         if not (when.isascii() and when.isdigit()) or type(user) is not int:
@@ -34,7 +35,9 @@ def verify(init_data: object, config, now: float, max_age: int) -> int:
         age = now - int(when)
     except (ValueError, KeyError, TypeError, RecursionError):
         raise bad from None
-    if not -AHEAD <= age <= max_age:
+    if age < -AHEAD:
+        raise VpcError("bad_init_data", "The clock of this PC is behind. Set it right, then open the app again.")
+    if age > max_age:
         raise VpcError("bad_init_data", "The app has been open too long. Close it and open it again from the bot.")
     if user not in config.owner_ids:
         raise VpcError("not_owner", "This PC does not belong to that Telegram account.")

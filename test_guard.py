@@ -1,5 +1,7 @@
 """Face Guard: the page in the panel, the fg:* buttons of the daemon's own alerts, and the client (fake daemon, no network)."""
 import asyncio
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import httpx
 import pytest
@@ -134,7 +136,7 @@ def test_a_daemon_that_is_down(two, monkeypatch):
         assert chat.labels() == ["↻ Try again", "‹ mercy"]
         ident = alert(chat)
         await chat.press("fg:lock", ident)
-        assert chat.text(chat.last) == "Face Guard daemon unreachable: All connection attempts failed"
+        assert chat.text(chat.last) == "✕ Face Guard does not answer: All connection attempts failed"
 
     asyncio.run(run())
 
@@ -155,7 +157,12 @@ def test_learning_buttons_approve_or_forget_the_view_then_drop_the_buttons(two, 
             assert calls == [] and len(chat.messages) == sent + 1
         daemon(monkeypatch, fail="not waiting for approval (HTTP 409)")
         await chat.press("fg:ok:0123456789ab", alert(chat))
-        assert chat.text(chat.last) == "⚠️ Face Guard: not waiting for approval (HTTP 409)"
+        assert chat.text(chat.last) == "✕ Face Guard: not waiting for approval (HTTP 409)"      # DESIGN.md: no emoji
+        daemon(monkeypatch, {"ok": True})
+        await chat.press("fg:ok:0123456789ab", alert(chat))
+        assert chat.text(chat.last).startswith("✓ Learned.")
+        await chat.press("fg:no:0123456789ab", alert(chat))
+        assert chat.text(chat.last).startswith("✕ Forgotten.")
 
     asyncio.run(run())
 
@@ -173,6 +180,41 @@ def test_a_stranger_reaches_no_daemon(two, monkeypatch):
         assert calls == []
 
     asyncio.run(run())
+
+
+def test_what_a_daemon_says_wrongly_is_shown_not_thrown():
+    text = face_guard.status_text({"state": "locked", "reason": "r" * 5000, "since": 1e20, "override_until": "soon",
+                                   "camera": "broken", "faces": [1, {"name": 7, "score": "high"}, *[{"name": "x"}] * 40]})
+    assert "● <b>Locked</b>" in text and "Camera: ?" in text and "7 (0.00)" in text and "more" in text and len(text) < 1000
+    assert "Faces: none" in face_guard.status_text({"state": "locked", "faces": 3})
+
+
+def test_the_client_goes_straight_to_the_daemon_whatever_proxy_is_set(monkeypatch):
+    class Daemon(BaseHTTPRequestHandler):
+        def do_GET(self):
+            body = b'{"state": "locked"}'
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *args):
+            pass
+
+    with ThreadingHTTPServer(("127.0.0.1", 0), Daemon) as server:
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        for name in ("HTTP_PROXY", "http_proxy", "ALL_PROXY", "all_proxy"):
+            monkeypatch.setenv(name, "http://127.0.0.1:1")                 # a proxy that is not there
+        monkeypatch.delenv("NO_PROXY", raising=False)
+        monkeypatch.delenv("no_proxy", raising=False)
+        monkeypatch.setattr(face_guard, "URL", f"http://127.0.0.1:{server.server_address[1]}")
+        try:
+            assert asyncio.run(face_guard.call("GET", "/api/status")) == {"state": "locked"}
+        finally:
+            server.shutdown()
+    monkeypatch.setattr(face_guard, "URL", "http://[not an address")
+    with pytest.raises(face_guard.Unreachable):
+        asyncio.run(face_guard.call("GET", "/api/status"))
 
 
 def test_the_client_sends_its_header_and_maps_failures(monkeypatch):

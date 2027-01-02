@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, inject, test, vi } from 'vitest';
+import { startApp } from '../state/app.ts';
 import { fakeNet, paired } from '../testing/fakeNet.ts';
 import { forgetKept } from './forget.ts';
 
@@ -26,6 +27,20 @@ test('everything that is kept for a PC goes, also of an area that nobody told th
   expect(left(localStorage)).toEqual(['another-app:mercy', 'vpc-sent-to', 'vpc-term:font', `vpc.seen.${girni.host}`, ...PLACES.map((place) => `${place}girni`)].sort());
   expect(left(sessionStorage)).toEqual(['vpc-claude-login:girni']);
   expect(JSON.parse(localStorage.getItem('vpc-sent-to')!)).toEqual({ folders: { girni: ['/data'] } });
+});
+
+test('a PC whose name is the end of another one\'s name takes nothing of that one along', async () => {
+  const pcs = [{ ...mercy, name: 'pc', host: 'pc.example.org' }, { ...girni, name: 'office-pc', host: 'office-pc.example.org' }];
+  startApp({ pc: 'pc', build: '', bot: '', caa: true, pcs }, [], []);
+  const deleteDatabase = vi.fn();
+  vi.stubGlobal('indexedDB', { deleteDatabase, databases: async () => [{ name: 'vpc-drafts-pc' }, { name: 'vpc-drafts-office-pc' }] });
+  for (const { name } of pcs) localStorage.setItem(`vpc-code:${name}`, '{"files":["/a"]}');
+  forgetKept(pcs[0]);
+  await vi.waitFor(() => expect(deleteDatabase.mock.calls).toEqual([['vpc-drafts-pc']]));
+  expect(left(localStorage)).toEqual(['vpc-code:office-pc']);
+  localStorage.setItem('vpc-code-office-pc', '1');
+  forgetKept(pcs[0]);
+  expect(left(localStorage)).toEqual(['vpc-code-office-pc', 'vpc-code:office-pc']);
 });
 
 test('what a closing page still writes goes as well', async () => {

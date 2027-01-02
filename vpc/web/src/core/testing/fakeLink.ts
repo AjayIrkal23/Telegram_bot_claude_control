@@ -60,6 +60,7 @@ export class FakeLink implements Link {
     entry.state = this.#read(key.split(' ')[0], entry.state);
     entry.listeners.forEach((listener) => listener());
   }
+  readAnew = (): void => { this.#topics.forEach((_, key) => this.#again(key)); };
 
   #read(topic: string, old?: TopicState): TopicState {
     const given = this.#options.topics?.[topic];
@@ -92,13 +93,16 @@ export class FakeLink implements Link {
   }
   setPin = () => this.unlock();
   passkeyOptions = () => Promise.reject(new VpcError('not_supported', 'No passkey in tests'));
-  passkeyRegister = async () => {};
-  pair = async () => {};
+  // With the types of the link, so that a test can put one in their place that looks at what it is given.
+  pair: Link['pair'] = async () => {};
   probe = async () => true;
-  askByNumber = async () => {};
+  signIn: Link['signIn'] = async () => {};
+  offer: Link['offer'] = async () => {};
+  loginPass: Link['loginPass'] = () => Promise.reject(new VpcError('not_shown', 'No pass in tests'));
+  askByNumber: Link['askByNumber'] = async () => {};
   cancelNumber = () => {};
   active = () => {};
   answered = () => this.set({ ask: null });
-  retry = () => {};
+  retry = async () => {};
   reopen = () => {};
 }

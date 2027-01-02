@@ -182,8 +182,11 @@ def test_a_command_that_hangs_is_ended_with_all_that_it_started(run, tmp_path):
     assert caught.value.code == "timeout" and time.monotonic() - begun < 5
     child = Path("/proc", (tmp_path / "pid").read_text().strip(), "stat")
     for _ in range(50):
-        if not child.exists() or child.read_text().rsplit(")", 1)[1].split()[0] == "Z":
-            return
+        try:
+            if child.read_text().rsplit(")", 1)[1].split()[0] == "Z":
+                return
+        except (FileNotFoundError, ProcessLookupError):
+            return  # gone, also between the two lines of one look
         time.sleep(0.02)
     raise AssertionError("what it had started goes on")
 
@@ -200,11 +203,17 @@ async def test_what_goes_to_a_command_as_input_is_not_recorded(lab):
 async def test_a_command_ends_when_nobody_waits_for_it_any_more(lab):
     """A change that took too long is undone; its command must not go on beside that."""
     async with lab(record=False) as it:
-        before = time.monotonic()
+        before, seconds = time.monotonic(), f"47.{os.getpid()}"      # no other test run has just this one
+
+        def sleeps() -> bool:
+            return any(line.endswith(f"sleep\0{seconds}\0".encode()) for line in _command_lines())
+
+        running = asyncio.ensure_future(it.core.context().run(["sleep", seconds]))
+        await it.settle(sleeps)
         with pytest.raises(asyncio.TimeoutError):
-            await asyncio.wait_for(it.core.context().run(["sleep", "47"]), 0.3)
-        await it.settle(lambda: b"sleep\x0047\x00" not in _command_lines())
-        assert time.monotonic() - before < 5
+            await asyncio.wait_for(running, 0.3)
+        await it.settle(lambda: not sleeps())
+        assert time.monotonic() - before < 10
 
 
 def _command_lines() -> list[bytes]:

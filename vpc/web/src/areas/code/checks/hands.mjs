@@ -110,6 +110,67 @@ export async function changed(dist) {
   await close();
 }
 
+/** An expression that never comes to an end must not hold the page (editor/guard.ts), also when the line on which it has none comes later. */
+export async function expression(dist) {
+  const [ENDLESS, WORDS] = ['(\\w+\\s?)+$', '// the words of a comment go on and on and on until the end!'];
+  const start = async (text, value) => {
+    const window_ = await open(dist, { size: DESK, text });
+    const { page } = window_;
+    await page.getByRole('button', { name: /^Find in this file/ }).click();
+    await button(page, 'Replace and more').click();
+    await button(page, 'Regular expression').click();
+    await page.getByLabel('Find', { exact: true }).click();
+    await page.keyboard.type(value);
+    const says = (what) => page.getByRole('search').getByText(what, { exact: true }).waitFor({ timeout: 8000 }).then(() => true, () => false);
+    const answers = () => Promise.race([page.evaluate(() => true), new Promise((done) => { setTimeout(done, 5000, false); })]);
+    return { ...window_, says, answers };
+  };
+
+  const typed = await start(`const a = 1;\n${WORDS}\n`, ENDLESS);
+  const late = await typed.says('Too slow');
+  await typed.page.keyboard.press('Control+A');
+  await typed.page.keyboard.type('o[n] ');
+  const found = await typed.says('1 of 3');
+  say(late && found && !typed.problems.length, 'an expression without an end says so, and the page goes on', [late, found, ...typed.problems.slice(0, 2)].join(' | '));
+  await typed.close();
+
+  const later = await start('one two\nthree\n', ENDLESS);
+  const accepted = await later.says('1 of 1');
+  await later.page.locator('.cm-line').nth(1).click();
+  await later.page.keyboard.press('End');
+  await later.page.evaluate(() => {
+    window.bare = 0;
+    const look = () => { if (!document.querySelector('.cm-searchMatch')) window.bare += 1; window.requestAnimationFrame(look); };
+    look();
+  });
+  await later.page.keyboard.type(' and four five six', { delay: 40 });
+  await later.page.waitForTimeout(200);
+  const bare = await later.page.evaluate(() => window.bare);
+  say(accepted && bare === 0, 'the marks stay while he writes beside an expression', `${bare} frames without a mark`);
+  await later.save();                                                                      // Claude's text is taken only where nothing of his own waits
+  later.disk.write(AT, `${WORDS}\n`);
+  const slow = await later.says('Too slow');
+  say(slow && await later.answers(), 'an accepted one is held back when Claude writes such a line, and the page goes on', String(slow));
+  await later.close();
+
+  const marked = await start(`${ENDLESS}\n${WORDS}\n`, 'words');
+  await marked.page.locator('.cm-line').first().click();
+  await marked.page.keyboard.press('Home');
+  await marked.page.keyboard.press('Shift+End');
+  await marked.page.keyboard.press('Control+f');
+  const once = await marked.says('1 of 1');
+  say(once && await marked.answers(), 'Ctrl F on such an expression looks for its signs, and the page goes on', String(once));
+  await marked.close();
+}
+
+/** A line far to the right keeps room for its text on a phone. */
+export async function deep(dist) {
+  const { page, close } = await open(dist, { text: [4, 24, 64].map((blanks) => `${' '.repeat(blanks)}call("a line that stands far to the right, and goes on");`).join('\n') });
+  const rows = await page.locator('.cm-line').evaluateAll((all) => all.map((one) => Math.round(one.getBoundingClientRect().height / parseFloat(getComputedStyle(one).lineHeight))));
+  say(rows[0] === 2 && rows[2] <= 4, 'a line far to the right is not pressed into a few signs', `rows ${rows.join(', ')}`);
+  await close();
+}
+
 /** With the keyboard open: header, text and signs stand above it, and a tap on a button of the page is not lost when the keyboard goes. */
 export async function above(dist) {
   const { page, cdp, disk, close } = await open(dist);

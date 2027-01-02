@@ -2,6 +2,7 @@
 so one that arrived damaged never takes the place of another."""
 
 import asyncio
+import contextlib
 import os
 
 from aiohttp import web
@@ -10,14 +11,13 @@ from ..common.files import Upload
 from ..common.protocol import VpcError
 from .dispatch import Dispatch
 from .env import finished, in_thread
-from .roottransfer import send_on
+from .roottransfer import drop, send_on
 from .transferbook import drop_part, id_of
-from .transfersum import SHAPE, Sum
+from .transfersum import SHAPE, Sum, kept
 
 STALL = 60  # seconds without a byte
 LATER = "later"  # the page is still counting: the file waits whole, but without its name
 PATIENCE = 60  # seconds for the rest of a sum in one request; then the page asks again
-SUMS = 32  # that are kept for uploads which may go on
 
 
 async def pieces(request):
@@ -30,6 +30,14 @@ async def pieces(request):
         if not data:
             return
         yield data
+
+
+def leave(part: Upload) -> None:
+    """What has come stays, and the next try goes on there. An empty part file stays nowhere: often no row knows it."""
+    if part.folder >= 0 and not part.offset:
+        with contextlib.suppress(OSError):
+            os.unlink(part.part, dir_fd=part.folder)
+    part.close()
 
 
 def damaged() -> VpcError:
@@ -56,29 +64,38 @@ class Up:
             token,
         )
         self.row: dict | None = None
+        self.saved = False  # it has its name, also when nobody is there any more to hear it
 
     async def run(self) -> dict:
         """What the page hears: {"saved"} or {"offset"}. A refusal is raised."""
         try:
             offset, want = asked(self.request)
             answer = await (self._root(offset, want) if self.token.root else self._save(offset, want))
-        except (VpcError, OSError, ValueError) as error:
-            known = error if isinstance(error, VpcError) else VpcError("failed", "")
-            self._ended("failed", known.extra.get("reason") or known.code)
+        except Exception as error:  # any: a row that nobody ends would say for ever that it runs
+            code = (error.extra.get("reason") or error.code) if isinstance(error, VpcError) else "failed"
+            self._ended("failed", code)     # only the row: `transfer._work` words the error for the page
             raise
         except asyncio.CancelledError:
-            self._ended("waiting")
+            if self.saved:  # the line broke while it was written onto the disk
+                self._ended("done")
+                self.app.spawn(self._log())
+            else:
+                self._ended("waiting")
             raise
         if "saved" in answer:
             self._ended("done")
-            if not self.token.root:  # of root vpc-root writes the line itself
-                await self.token.ctx.root.log("use", Dispatch.detail(self.token.ctx))
+            await self._log()
         else:
             self._ended("waiting")
         return answer
 
+    async def _log(self) -> None:
+        if not self.token.root:  # of root vpc-root writes the line itself
+            await self.token.ctx.root.log("use", Dispatch.detail(self.token.ctx))
+
     def _ended(self, state: str, code: str | None = None) -> None:
-        if not self.row or self.row["state"] != "running":  # he may have stopped it
+        # One that he has stopped stays so, unless it was too late for that and the file is there.
+        if not self.row or (self.row["state"] != "running" and state != "done"):
             return
         if self.token.copy:
             self.transfers.copied.ended(self.row, self.token, state)
@@ -93,11 +110,11 @@ class Up:
             part = await finished(opening)
         except asyncio.CancelledError:
             if not opening.exception():
-                opening.result().close()  # else its lock would stay
+                leave(opening.result())  # else its lock would stay
             raise
         folder, place = os.path.dirname(part.path), os.path.join(os.path.dirname(part.path), part.part)
         try:
-            total, key = self._sum(part)
+            total, key = kept(self.transfers.sums, part)
             if self.token.copy:
                 self.row = self.transfers.copied.begin(self.token, part, folder)
             else:
@@ -110,7 +127,7 @@ class Up:
                     device=self.token.label,
                     done=part.offset,
                 )
-            self.token.row = self.row
+            self.token.row, self.row["_device"] = self.row, self.token.ctx.device
             self.row["parts"] = [one for one in self.row["parts"] if one != place] + [place]
             if offset != part.offset:
                 return {"offset": part.offset}
@@ -134,12 +151,16 @@ class Up:
                     forget()
                     await in_thread(drop_part, place)
                     raise damaged()
-            answer = await in_thread(part.finish)
-            if "saved" in answer:
-                forget()
-            return answer
+            finishing = asyncio.ensure_future(asyncio.to_thread(part.finish))
+            try:
+                return await finished(finishing)  # writing a large file onto the disk takes seconds
+            finally:
+                if finishing.done() and not finishing.exception() and "saved" in finishing.result():
+                    self.saved = True
+                    forget()
+                    self.transfers.saved(self.token, part.size, want, finishing.result())
         finally:
-            part.close()  # what has come stays, and the next try goes on there
+            leave(part)
 
     def _move(self, done: int) -> None:
         if self.token.copy:
@@ -147,26 +168,16 @@ class Up:
         else:
             self.book.move(self.row, done)
 
-    def _sum(self, part: Upload) -> tuple[Sum, tuple]:
-        """What an earlier try has counted of this very part file is still true: only we write into it."""
-        sums, found = self.transfers.sums, os.fstat(part.fd)
-        key = (found.st_dev, found.st_ino, part.part)
-        total = sums.pop(key, None)
-        if total is None or total.at > part.offset:
-            total = Sum()
-        sums[key] = total
-        while len(sums) > SUMS:
-            del sums[next(iter(sums))]
-        return total, key
-
-    # as root: vpc-root writes, and does not know sums. The agent counts what it hands on, and holds the last piece back
-    # until it fits; a file of which a part came in an earlier request cannot be compared, and the answer says so.
+    # as root: vpc-root writes, and compares what lies on its disk with the sum. The agent also counts a file that comes
+    # in one go and holds its last piece back until the sum fits.
 
     async def _root(self, offset: int, want: str | None) -> dict:
         folder, name, whole, _ = about = tuple(self.token.about.values())
         self.row = self.token.row = self.book.begin(
-            id_of(*about), "up", name, folder, whole, device=self.token.label, done=offset, root=True
+            id_of(*about), "up", name, folder, whole, device=self.token.label, done=offset, root=True,
+            as_root=self.token.about,
         )
+        self.row["_device"] = self.token.ctx.device
         total = Sum()
 
         async def passing():
@@ -182,9 +193,15 @@ class Up:
                     raise damaged()
                 yield held
 
-        answer = await send_on(self.app.root, self.token, offset, passing())
+        try:
+            answer = await send_on(self.app.root, self.token, offset, passing(), None if want == LATER else want)
+        except VpcError as error:
+            if error.extra.get("reason") == "sum":  # held back by us, what came before the last piece is still there
+                await drop(self.app, self.token.ctx.sid, self.token.about)
+            raise
         if "saved" in answer:
-            self.row["checked"] = bool(want and want != LATER and offset == 0 and total.at == whole)
+            seen = bool(want and want != LATER and offset == 0 and total.at == whole)
+            self.row["checked"] = bool(answer.get("checked")) or seen
             if want:
                 answer["checked"] = self.row["checked"]
         return answer

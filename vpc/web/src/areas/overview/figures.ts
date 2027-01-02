@@ -10,6 +10,9 @@ export const diskPct = ({ used, total, avail }: Disk): number => {
 export const degrees = (value: number | null | undefined): string => (value === null || value === undefined ? '—' : `${Math.round(value)} °C`);
 export const percent = (value: number | null | undefined): string => (value === null || value === undefined ? '—' : `${Math.round(value)} %`);
 
+/** A line of several things: what the PC did not send falls away. */
+export const parts = (...texts: (string | null | undefined)[]): string => texts.filter(Boolean).join(', ');
+
 /** "14 of 30 GB": the unit once. */
 export function usedOf(used: number, total: number): string {
   const [whole, unit] = formatBytes(total).split(' ');

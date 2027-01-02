@@ -17,9 +17,12 @@ export type LineEvents = {
 const OPEN = 1;
 const QUIET_MS = 800;
 const LOOK_MS = 200;
-const AFTER_LOSS_MS = 2000;           // longer than the way through the server, so that no answer to the old offer comes later
+const AFTER_LOSS_MS = [2000, 10_000, 60_000];     // the first is longer than the way through the server, so that no answer to the old offer comes later
 const AFTER_FAILURE_MS = [10_000, 60_000];
+const STEADY_MS = 30_000;             // it has stood for so long: it is a good path, and its loss the first one
 const FULL = 2000;                    // bytes that wait: positions then wait too, and only the newest goes
+const LARGEST = 20_000;               // characters of up to three bytes: the direct path breaks on a message of more than 64 KiB
+const LONG_MS = 2000;                 // what is longer is on its way for so much longer
 
 /**
  * One viewer's line to the PC: the socket, and beside it the direct path as soon as there is one. Every message takes one of them, so it
@@ -40,7 +43,9 @@ export class Line {
   #last = -Infinity;
   #look = 0;
   #retry = 0;
-  #failures = 0;
+  #failures = 0;                      // it did not open
+  #losses = 0;                        // it opened, and was gone again soon
+  #openedAt = 0;
 
   constructor(socket: Socket, on: LineEvents, make: ((on: DirectEvents) => Direct) | null, held: () => boolean) {
     [this.#socket, this.#on, this.#make, this.#held] = [socket, on, make, held];
@@ -54,8 +59,18 @@ export class Line {
 
   /** Everything but positions and acknowledgements. */
   send(message: ToPc): void {
+    const text = JSON.stringify(message);
+    if (this.#input === 'direct' && text.length > LARGEST) {       // a long paste; what he does next may not overtake it
+      this.#input = 'relay';
+      this.#write(message);
+      this.#last += LONG_MS;
+      this.#consider();
+      return;
+    }
     if (this.#input === 'direct') {
-      if (this.#try((direct) => direct.send(JSON.stringify(message)))) return;
+      const sent = this.#try((direct) => direct.send(text));
+      // A phone that is put away may freeze before the direct path has sent: these two also take the socket, and twice is once for the PC.
+      if (sent && message.t !== 'pause' && message.t !== 'resume') return;
       if (message.t === 'btn' || message.t === 'key') return;     // `cut` has let go of everything: nothing may go down after it
     }
     this.#write(message);
@@ -89,7 +104,7 @@ export class Line {
 
   #write(message: ToPc): void {
     if (this.#socket.readyState !== OPEN) return;
-    this.#last = performance.now();
+    this.#last = Math.max(this.#last, performance.now());
     this.#socket.send(JSON.stringify(message));
   }
 
@@ -129,7 +144,7 @@ export class Line {
     let mine: Direct | null = null;
     const events: DirectEvents = {
       signal: (fields) => { if (this.#socket.readyState === OPEN) this.#socket.send(JSON.stringify({ t: 'rtc', ...fields })); },
-      opened: () => { this.#failures = 0; this.#consider(); this.#tell(); },
+      opened: () => { this.#failures = 0; this.#openedAt = performance.now(); this.#consider(); this.#tell(); },
       message: (text) => this.#heard(text, false),
       part: (buffer) => { const whole = joiner.add(buffer); if (whole) this.#on.media('direct', whole); },
       gone: () => { if (this.#direct === mine) this.#lost(); },
@@ -141,7 +156,7 @@ export class Line {
     clearTimeout(this.#look);
     if (this.#input === 'direct' || !this.#confirmed || !this.#direct?.ready) return;
     const wait = this.#last + QUIET_MS - performance.now();
-    if (wait > 0 || this.#held()) this.#look = window.setTimeout(() => this.#consider(), Math.max(wait, LOOK_MS));
+    if (wait > 0 || this.#socket.bufferedAmount || this.#held()) this.#look = window.setTimeout(() => this.#consider(), Math.max(wait, LOOK_MS));
     else this.#input = 'direct';
   }
 
@@ -157,7 +172,9 @@ export class Line {
     direct?.close();
     this.#tell();
     if (carried) this.#on.cut();
-    const wait = stood ? AFTER_LOSS_MS : AFTER_FAILURE_MS[this.#failures++];
+    // A network that lets the path open and then carries no picture: every new try would cost him seconds of a picture that stands still.
+    if (stood && performance.now() - this.#openedAt > STEADY_MS) this.#losses = 0;
+    const wait = stood ? AFTER_LOSS_MS[this.#losses++] : AFTER_FAILURE_MS[this.#failures++];
     clearTimeout(this.#retry);
     if (this.#make && wait) this.#retry = window.setTimeout(() => this.#offer(), wait);
   }

@@ -16,14 +16,18 @@ export function LineField({ stage, text, setText, name, disabled, onSent, onKeys
 }) {
   const own = useRef<HTMLTextAreaElement | null>(null);
   useLayoutEffect(() => {
-    const field = own.current!;
-    field.style.height = 'auto';
-    const line = parseFloat(getComputedStyle(field).lineHeight) || 20;
-    field.style.height = `${Math.min(field.scrollHeight, line * MOST_LINES + field.offsetHeight - field.clientHeight + line)}px`;
+    const fit = () => {
+      const field = own.current!;
+      field.style.height = 'auto';
+      const line = parseFloat(getComputedStyle(field).lineHeight) || 20;
+      field.style.height = `${Math.min(field.scrollHeight, line * MOST_LINES + field.offsetHeight - field.clientHeight + line)}px`;
+    };
+    fit();
+    window.addEventListener('resize', fit);                 // turned, the same words need another number of lines
+    return () => window.removeEventListener('resize', fit);
   }, [text]);
   const send = () => {
-    if (disabled) return;
-    stage?.line(text);
+    if (disabled || !stage?.line(text)) return;            // the connection may have gone a moment ago: then his words stay
     onSent(text);
     setText('');
     own.current?.focus();

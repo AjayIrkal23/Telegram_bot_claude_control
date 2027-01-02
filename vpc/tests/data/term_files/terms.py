@@ -22,7 +22,8 @@ def own_shell(monkeypatch, tmp_path):
     home = tmp_path / "home"
     home.mkdir()
     env = {"HOME": str(home), "SHELL": "/bin/bash", "LANG": "C.UTF-8", "PATH": "/usr/bin:/bin", "TERM": "tmux-256color",
-           "COLORTERM": "truecolor", "XDG_RUNTIME_DIR": f"/run/user/{os.getuid()}"}
+           "COLORTERM": "truecolor", "XDG_RUNTIME_DIR": f"/run/user/{os.getuid()}",
+           "DISPLAY": ":1"}                         # a guess of the login, which what the desktop says goes over
     monkeypatch.setattr(sessions, "login_env", lambda: dict(env))
     own = f"vpct-{uuid.uuid4().hex[:8]}"            # never sessions.SOCKET at the end: that may be his real one again
     monkeypatch.setattr(sessions, "SOCKET", own)
@@ -83,6 +84,14 @@ async def rows(w) -> list[dict]:
     """The topic `terms`, read anew."""
     w.terms._seen = (-1e9, [])
     return (await w.app.topics.read_once("terms"))["rows"]
+
+
+async def in_front(w, term: str, command: str, seconds: float = 20) -> None:
+    """Waits until this program runs in it."""
+    end = asyncio.get_running_loop().time() + seconds
+    while (now := next(row["command"] for row in await rows(w) if row["id"] == term)) != command:
+        assert asyncio.get_running_loop().time() < end, f"{now} and not {command}"
+        await asyncio.sleep(0.05)
 
 
 class View:

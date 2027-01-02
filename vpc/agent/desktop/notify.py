@@ -1,16 +1,22 @@
 """Notifications of the desktop: sending one to it, and reading what it shows. The monitor runs only while he forwards
 them to the chat or a phone wants them (contracts 19.6), and not otherwise."""
 import asyncio
+import html
 import json
 import logging
+import re
 import weakref
 
 from ...common.protocol import APP_NAME
 from .. import env as programs
 from ..context import VpcError
+from . import follow
 
 log = logging.getLogger("vpc.agent")
 LOOK = 30                                       # seconds between two questions whether a phone wants them
+LINE = 1 << 23                                  # bytes: a picture in a notification comes as numbers, 256 x 256 as 1 MB
+_MARKUP = re.compile(r"</?[biu]>|&(amp|quot|apos|lt|gt);")          # all that GNOME reads as markup in a text
+_SIGNS = {None: "", "amp": "&", "quot": '"', "apos": "'", "lt": "<", "gt": ">"}
 _MONITOR = ["busctl", "--user", "monitor", "--json=short",
             "--match", "type='method_call',interface='org.freedesktop.Notifications',member='Notify'",
             "--match", "type='method_call',interface='org.gtk.Notifications',member='AddNotification'"]
@@ -27,6 +33,7 @@ def read_line(line: bytes) -> tuple[str, str, str] | None:
             app, _, _, title, body, _, hints, _ = data
             if "x-shell-sender-pid" in hints:
                 return None
+            body = _MARKUP.sub(lambda found: _SIGNS[found[1]], str(body))
         elif message.get("member") == "AddNotification":
             app, _, about = data
             title, body = (about.get(name, {}).get("data", "") for name in ("title", "body"))
@@ -70,7 +77,7 @@ class Watcher:
         if wanted and not running:
             self.proc = await programs.start(_MONITOR, await self.app.ctx.env(), stdin=asyncio.subprocess.DEVNULL,
                                              stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL,
-                                             limit=1 << 20)
+                                             limit=LINE)
             self.app.spawn(self._read(self.proc))
         elif not wanted and running:
             await self.stop()
@@ -111,7 +118,9 @@ async def teardown(app) -> None:
 
 
 async def send(ctx, args: dict) -> None:
-    rc, _, err = await ctx.run(["notify-send", "-a", APP_NAME, "--", args["title"], args["text"]], env=await ctx.env(),
+    # GNOME reads the text as markup, and notify-send reads \n and \101 in it as in a C program; the title is plain
+    text = html.escape(args["text"], quote=False).replace("\\", "\\\\")
+    rc, _, err = await ctx.run(["notify-send", "-a", APP_NAME, "--", args["title"], text], env=await ctx.env(),
                                timeout=10)
     if rc != 0:
         raise VpcError("failed", err.strip()[:200] or f"Nobody is logged in at {ctx.pc}.")
@@ -121,6 +130,7 @@ async def forward(ctx, args: dict) -> None:
     if ctx.app.shared:
         raise VpcError("refused", f"Colleagues use {ctx.pc}, whose messages would go with yours.")
     ctx.prefs["notify.forward"] = args["on"]
+    follow.of(ctx.app).heard({"from": "forward"})       # his other devices have the page open too
     watcher = _watchers.get(ctx.app)
     if watcher:
         watcher.poke.set()

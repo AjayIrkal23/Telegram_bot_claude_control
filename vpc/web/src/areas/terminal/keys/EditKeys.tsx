@@ -1,4 +1,4 @@
-import { IconArrowDown, IconArrowUp, IconPlus, IconTrash } from '@tabler/icons-react';
+import { IconArrowDown, IconArrowUp, IconTrash } from '@tabler/icons-react';
 import { useState } from 'react';
 import { Button, Section, Segmented, Sheet } from '../../../core/index.ts';
 import { useKeyRow } from '../lib/kept.ts';
@@ -21,8 +21,10 @@ export function EditKeys({ open, onClose }: { open: boolean; onClose: () => void
   const addText = () => { const own = ownText(typed); if (typeof own === 'string') setWrong(own); else add(own.id); };
   const there = new Set([...pages.first, ...pages.second]);
   const other = page === 'first' ? '2nd page' : '1st page';
+  // At the end of what scrolls, not at the foot of the sheet: there it stood over the keys to add.
+  const reset = <Button onClick={() => { setWrong(''); setPages(null); }}>Back to the first order</Button>;
   return (
-    <Sheet open={open} onClose={onClose} title="Key row" actions={<Button onClick={() => { setWrong(''); setPages(null); }}>Back to the first order</Button>}>
+    <Sheet open={open} onClose={onClose} title="Key row">
       <Segmented label="Page" value={page} onChange={setPage} options={[{ v: 'first', label: '1st page' }, { v: 'second', label: '2nd page' }]} />
       <ul className={css.list}>
         {pages[page].map((id, at) => {
@@ -46,12 +48,13 @@ export function EditKeys({ open, onClose }: { open: boolean; onClose: () => void
           ))}
         </div>
         <form className={css.own} onSubmit={(event) => { event.preventDefault(); addText(); }}>
-          <input value={typed} onChange={(event) => setTyped(event.target.value)} placeholder="A text of your own" aria-label="A text of your own" autoComplete="off" autoCapitalize="off"
+          <input value={typed} onChange={(event) => setTyped(event.target.value)} placeholder="Own text" aria-label="A text of your own" autoComplete="off" autoCapitalize="off"
             autoCorrect="off" spellCheck={false} />
-          <Button submit icon={IconPlus}>Add</Button>
+          <Button submit>Add</Button>
         </form>
         {wrong && <p role="alert" className={css.wrong}>{wrong}</p>}
       </Section>
+      <div className={css.reset}>{reset}</div>
     </Sheet>
   );
 }

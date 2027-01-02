@@ -26,7 +26,8 @@ async def _locked(rctx) -> list[dict]:
                 continue
             block, drive_path = _plain(faces, "Block"), _plain(faces, "Block")["Drive"]
             drive = _plain(objects.get(drive_path, {}), "Drive")
-            own = drive.get("Removable") or drive.get("ConnectionBus") == "usb"
+            # as the agent counts it, which shows the button (agent/devices/drives.py)
+            own = drive.get("Removable") or drive.get("MediaRemovable") or drive.get("ConnectionBus") == "usb"
             names = {path.rsplit("/", 1)[1], drive_path.rsplit("/", 1)[1], block["Id"], block["IdUUID"]} - {""}
             found.append({"names": names, "device": bytes(block["Device"]).rstrip(b"\0").decode(),
                           "ours": bool(own and not block["HintSystem"] and not block["HintIgnore"]),
@@ -51,6 +52,10 @@ async def unlock(rctx, args: dict, secret: dict) -> None:
     device = closed[0]["device"]
     if not re.fullmatch(r"/dev/[A-Za-z0-9_/.-]+", device):
         raise VpcError("failed", "The list of drives cannot be read.")
-    await out(rctx, ["udisksctl", "unlock", "--no-user-interaction", "--key-file=/dev/stdin",
-                     f"--block-device={device}"], input=passphrase,
-              said="That is not the passphrase, or the drive cannot be read.")
+    # as the user: a stick that root has opened, udisks lets him neither eject nor lock without the administrator. The
+    # `cat` because he cannot open the pipe of root again as /dev/stdin
+    user, uid = rctx.config.user, rctx.config.uid
+    await out(rctx, ["/usr/sbin/runuser", "-u", user, "--", "/usr/bin/env", "-i", "PATH=/usr/bin",
+                     f"XDG_RUNTIME_DIR=/run/user/{uid}", "systemd-run", "--user", "--wait", "--pipe", "--collect", "-q",
+                     "sh", "-c", 'cat | udisksctl unlock --no-user-interaction --key-file=/dev/stdin --block-device="$1"',
+                     "sh", device], input=passphrase, said="That is not the passphrase, or the drive cannot be read.")

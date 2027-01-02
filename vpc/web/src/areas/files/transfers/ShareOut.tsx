@@ -6,7 +6,7 @@ import { Bar } from './Bar.tsx';
 import { actOn, VpcError } from './lib/core.ts';
 import { canShare, share } from './lib/device.ts';
 import { sumOf } from './lib/sum.ts';
-import { sizes } from './lib/words.ts';
+import { files as count, sizes } from './lib/words.ts';
 import css from './transfers.module.css';
 
 /** All of it lies in the memory of the page before the system takes it over. */
@@ -64,10 +64,12 @@ export function ShareOut({ items, root, onClose }: { items: Item[]; root: boolea
   const hand = async () => {
     try { await share(files!); onClose(); } catch (failed) { if ((failed as DOMException).name !== 'AbortError') setError('This device did not take them. Download them instead.'); }
   };
+  // A name that would not fit into the title stands whole below it.
+  const listed = items.length > 1 || brief(items[0].name) !== items[0].name;
   return (
-    <Sheet open onClose={onClose} title={items.length === 1 ? `Share ${brief(items[0].name)}` : `Share ${items.length} files`} pc={pc.name}
+    <Sheet open onClose={onClose} title={listed ? `Share ${count(items.length)}` : `Share ${items[0].name}`} pc={pc.name}
       actions={error && !files ? <Button kind="primary" onClick={() => setRound(round + 1)}>Try again</Button> : <Button kind="primary" disabled={!files} onClick={hand}>Share…</Button>}>
-      {items.length > 1 && <ul className={css.names}>{items.slice(0, 5).map(({ name, ref }) => <li key={ref.b ?? ref.path}>{name}</li>)}{items.length > 5 && <li>{`and ${items.length - 5} more`}</li>}</ul>}
+      {listed && <ul className={css.names}>{items.slice(0, 5).map(({ name, ref }) => <li key={ref.b ?? ref.path}>{name}</li>)}{items.length > 5 && <li>{`and ${items.length - 5} more`}</li>}</ul>}
       {!files && !error && <Bar part={size ? Math.min(1, came / size) : 1} label="On the way to this device" />}
       <p className={css.says} role={error ? 'alert' : undefined}>{error || (files ? `${formatBytes(size)}, ready` : sizes(came, size))}</p>
     </Sheet>

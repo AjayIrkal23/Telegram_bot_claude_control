@@ -15,9 +15,10 @@ export function pauseAll(): void {
 }
 export function goOnAll(): void {
   resume(ids());
-  queue.get().copies.filter(({ state }) => state === 'paused').forEach(({ id }) => resumeCopy(id));
+  // With the row of now, not the one that was drawn: what arrived since then is not asked about again.
+  queue.get().copies.filter(({ state }) => state === 'paused').forEach((copy) => resumeCopy(copy.id, rowNow(copy)));
 }
 export function retryAll(): void {
   retry(queue.get().items.filter(({ state }) => state === 'failed').map(({ id }) => id));
-  queue.get().copies.filter(({ state }) => state === 'failed').forEach(({ id }) => resumeCopy(id));
+  queue.get().copies.filter(({ state }) => state === 'failed').forEach((copy) => resumeCopy(copy.id, rowNow(copy)));
 }

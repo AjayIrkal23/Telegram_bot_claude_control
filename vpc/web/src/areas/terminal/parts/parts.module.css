@@ -1,12 +1,13 @@
 /* The bar above the picture */
 .bar {
   position: relative;
+  z-index: 3;                            /* its buttons lie over the edge of a split, which takes hold beside its line too */
   display: flex;
   flex: none;
   align-items: center;
   gap: var(--space-2);
   min-height: var(--target);
-  padding: 0 var(--space-4) 0 var(--space-12);
+  padding: var(--space-4) var(--space-4) var(--space-4) var(--space-12);      /* above and below: on a computer its two lines are as tall as its buttons */
 }
 
 .bar > button:first-child {
@@ -18,34 +19,24 @@
   margin-right: var(--space-8);
 }
 
-/* As root: the striped edge that everything dangerous wears */
-.bar[data-root]::before {
-  position: absolute;
-  inset: 0 0 auto;
-  height: var(--rail);
-  background: repeating-linear-gradient(-45deg, var(--danger) 0 6px, transparent 6px 12px);
-  content: '';
-}
-
 .names {
   flex: 1;
   min-width: 0;
 }
 
 .title {
-  display: flex;
-  align-items: center;
-  gap: var(--space-8);
-  min-width: 0;
+  overflow: hidden;
   font-size: var(--size-label);
   font-weight: 700;
   line-height: 1.25;
-}
-
-.title > span:first-child {
-  overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* As root: said in words, in the colour of what is dangerous */
+.whose {
+  color: var(--danger);
+  font-weight: 600;
 }
 
 .runs {
@@ -90,6 +81,11 @@
   font-size: var(--size-note);
 }
 
+/* The end is what he reads: this one takes its own room and covers no line. */
+.strip[data-ended] {
+  position: static;
+}
+
 /* Sheets */
 .paste {
   width: 100%;
@@ -104,6 +100,11 @@
   resize: vertical;
 }
 
+.paste::placeholder {
+  color: var(--hint);
+  opacity: 1;
+}
+
 .note {
   margin-top: var(--space-8);
   color: var(--hint);
@@ -112,7 +113,7 @@
 
 .wrong {
   margin-top: var(--space-8);
-  color: var(--danger);
+  color: var(--warn);
   font-size: var(--size-note);
 }
 

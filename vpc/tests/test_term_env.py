@@ -11,7 +11,8 @@ import sessions
 
 
 def as_it_was(command: list[str]) -> list[str]:
-    """sessions.in_login_shell as it stood on 23 December, before its environment became a function of its own."""
+    """sessions.in_login_shell as it stood on 23 December, before its environment became a function of its own, and
+    with what was added since: the display of a desktop on X11, whose key the login screen keeps (girni)."""
     env = {k: os.environ[k] for k in ("HOME", "USER", "LOGNAME", "LANG") if k in os.environ}
     env["SHELL"] = os.environ.get("SHELL") or pwd.getpwuid(os.getuid()).pw_shell or "/bin/sh"
     runtime = Path(f"/run/user/{os.getuid()}")
@@ -25,6 +26,11 @@ def as_it_was(command: list[str]) -> list[str]:
                 env["DISPLAY"] = ":0"
                 if auth := sorted(runtime.glob(".mutter-Xwaylandauth.*")):
                     env["XAUTHORITY"] = str(auth[-1])
+        elif (key := runtime / "gdm" / "Xauthority").exists():
+            own = [int(one.name[1:]) for one in Path("/tmp/.X11-unix").glob("X*")
+                   if one.name[1:].isdigit() and one.stat().st_uid == os.getuid()]
+            if own:
+                env |= {"DISPLAY": f":{min(own)}", "XAUTHORITY": str(key)}
     env |= {"TERM": "tmux-256color", "COLORTERM": "truecolor", "PATH": sessions._base_path()}
     return ["env", "-i", *(f"{k}={v}" for k, v in env.items()), env["SHELL"], "-lic", shlex.join(command)]
 

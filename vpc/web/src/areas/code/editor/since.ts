@@ -1,6 +1,7 @@
 import { Chunk } from '@codemirror/merge';
 import { RangeSet, StateEffect, StateField, type EditorState, type Extension, type Range, type Text } from '@codemirror/state';
 import { gutterLineClass, GutterMarker, ViewPlugin, type EditorView, type ViewUpdate } from '@codemirror/view';
+import { within } from '../lib/compare.ts';
 
 /** A mark beside each line that is not as in the last commit. It is worked out after he has stopped typing: in a large file it takes too long for every key. */
 
@@ -10,7 +11,7 @@ const found = StateEffect.define<RangeSet<GutterMarker>>();
 
 const PAUSE_MS = 400;
 const MOST = 5000;
-const QUICK = { scanLimit: 200, timeout: 60 };
+const QUICK = within(60);
 
 class Mark extends GutterMarker {
   elementClass: string;
@@ -54,11 +55,12 @@ const field = StateField.define<{ old: Text | null; marks: RangeSet<GutterMarker
 const looking = ViewPlugin.fromClass(class {
   timer = 0;
   view: EditorView;
-  constructor(view: EditorView) { this.view = view; this.soon(); }
+  // Nobody types in a view that has just come, back from a difference or another tab: its marks are there at once.
+  constructor(view: EditorView) { this.view = view; this.soon(0); }
   update({ docChanged, transactions }: ViewUpdate) {
     if (docChanged || transactions.some(({ effects }) => effects.some((effect) => effect.is(committed)))) this.soon();
   }
-  soon() { clearTimeout(this.timer); this.timer = window.setTimeout(() => this.look(), PAUSE_MS); }
+  soon(after = PAUSE_MS) { clearTimeout(this.timer); this.timer = window.setTimeout(() => this.look(), after); }
   look() {
     const { doc } = this.view.state;
     const { old } = this.view.state.field(field);

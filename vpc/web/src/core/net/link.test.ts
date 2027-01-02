@@ -38,6 +38,14 @@ test('pairs with a code, pins the key of the PC and unlocks with the PIN on the 
   expect(net.pcs.mercy.heard[0].init_data).toBe('signed-by-telegram');
 });
 
+test('a long name of this device is cut between two characters, never through one', async () => {
+  const net = await fakeNet({ mercy: { code: SECRET } });
+  const link = net.link('mercy');
+  await link.connect();
+  await link.pair(code(SECRET), `${'x'.repeat(39)}😀 and more`);
+  expect([...net.pcs.mercy.devices.values()].map(({ label }) => label)).toEqual([`${'x'.repeat(39)}😀`]);
+});
+
 test('a wrong code says what the PC says, and the device stays unknown', async () => {
   const net = await fakeNet({ mercy: { code: SECRET } });
   const link = net.link('mercy');

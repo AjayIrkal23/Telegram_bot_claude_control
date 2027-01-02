@@ -42,9 +42,11 @@ class Line:
         self.cert, self.target = cert, target  # target: the socket of the other PC's agent
         self.breaks: list[int] = []  # after so many bytes of a request the line breaks, one for each
         self.spoil: list[int] = []  # in which byte of a request one bit turns over
+        self.lost = 0  # so many answers "saved" do not get through: the line breaks in their place
         self.answer: bytes | None = None  # what it says by itself, in place of the other PC
         self.heard: list[bytes] = []  # the first lines of what came, in full
         self.slow = 0.0  # seconds for each piece
+        self.after: tuple | None = None  # (bytes of a request, what happens then, once)
         self.open: set = set()
 
     async def start(self, port: int = 0) -> "Line":
@@ -91,6 +93,9 @@ class Line:
         while data := await reader.read(65536):
             if self.slow:
                 await asyncio.sleep(self.slow)
+            if self.after and passed >= self.after[0]:
+                (_, happens), self.after = self.after, None
+                happens()
             if spoil is not None and passed <= spoil < passed + len(data):
                 at = spoil - passed
                 data = data[:at] + bytes([data[at] ^ 1]) + data[at + 1 :]
@@ -105,9 +110,11 @@ class Line:
             await there.drain()
         there.close()
 
-    @staticmethod
-    async def _back(back, writer) -> None:
+    async def _back(self, back, writer) -> None:
         while data := await back.read(65536):
+            if self.lost and b'"saved"' in data:
+                self.lost -= 1
+                raise ConnectionResetError
             writer.write(data)
             await writer.drain()
         writer.close()

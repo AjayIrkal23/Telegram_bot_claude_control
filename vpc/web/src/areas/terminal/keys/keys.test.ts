@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Pc } from '../../../core/index.ts';
 import { systemOf } from '../../../core/system.ts';
-import { EVERYWHERE, forgetTyped, lastTyped, placeFor, projectOf, readCommands, remember, withCommand } from '../commands/commands.ts';
+import { asksSecret, EVERYWHERE, forgetTyped, lastTyped, placeFor, projectOf, readCommands, remember, withCommand } from '../commands/commands.ts';
 import { added, bytesOf, keyOf, MORE, moved, ownText, readPages, USUAL } from './keys.ts';
 
 const none = { ctrl: false, alt: false };
@@ -60,6 +60,15 @@ describe('saved commands', () => {
     expect(withCommand(Array.from({ length: 40 }, () => list[0]), { name: 'x', text: 'y' })).toMatch(/40/);
     expect(readCommands([{ name: 'a', text: 'b' }, { name: 5 }, null, 'x', { name: 'a', text: '' }])).toEqual([{ name: 'a', text: 'b' }]);
     expect(readCommands('nonsense')).toEqual([]);
+  });
+
+  it('know a question for something secret, also one that breaks over the rows of a phone or holds an address', () => {
+    for (const screen of [
+      '[sudo] password for mercy: ', "Password for 'https://x@github.com': ", 'Enter passphrase for key \'/home/mercy/.ssh/i\nd_ed25519\': ', 'Verification code:\n\n', 'Enter PIN:',
+    ]) expect([screen, asksSecret(screen)]).toEqual([screen, true]);
+    for (const screen of ['', 'mercy$ ', 'passwd: password updated successfully\nmercy$ ', 'Password:\nwrong\nmercy@mercy:~\nmercy$ ', 'Shopping list: ']) {
+      expect([screen, asksSecret(screen)]).toEqual([screen, false]);
+    }
   });
 
   it('the last typed ones are twenty, each once', () => {

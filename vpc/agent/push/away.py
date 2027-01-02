@@ -1,10 +1,9 @@
 """Another PC of the list does not answer any more. Its page is asked on the way that his phone takes too."""
 import asyncio
-import json
 import ssl
 import time
 
-from ...common.protect import PCS
+from ...common import pcs
 
 EVERY, PATIENCE = 60, 15
 LOOKS = 5                               # so many in a row, a minute apart: a PC that slept wakes up without a network
@@ -35,7 +34,6 @@ class Away:
     def __init__(self, watch):
         self.watch, self.app = watch, watch.app
         self.addr = (self.app.config.get("front") or {}).get("addr")
-        self.others = {pc["name"]: pc["host"] for pc in json.loads(PCS.read_text()) if pc["name"] != self.app.pc}
         self._heard: dict[str, float] = {}      # when each has answered last
         self._silent: dict[str, int] = {}       # looks in a row without an answer
 
@@ -48,13 +46,15 @@ class Away:
             self.watch.saved["away"] = {}
 
     async def look(self) -> None:
-        for name, host in self.others.items() if self.addr else ():
+        # read anew each time: a PC may have joined, left or been taken out of the setup for a while (27.4)
+        others = {p.name: p.host for p in pcs.known(self.app.pc) if p.host and not p.away}
+        for name, host in others.items() if self.addr else ():
             if await answers(self.addr, host):
                 self._heard[name], self._silent[name] = self.app.clock.now(), 0
                 await self._back(name)
             elif name in self._heard or name in self._gone():
                 self._silent[name] = self._silent.get(name, 0) + 1
-                await self._still_away(name)
+                await self._still_away(name, host)
 
     def _gone(self) -> dict:
         """saved["away"]: {name: {"since", "told"}} of those that are silent now."""
@@ -71,13 +71,15 @@ class Away:
             return
         self._note(name, None)
 
-    async def _still_away(self, name: str) -> None:
+    async def _still_away(self, name: str, host: str) -> None:
         entry = self._gone().get(name)
         if not entry:
             entry = {"since": self._heard[name], "told": False}
             self._note(name, entry)
         if entry["told"] or self._silent[name] < LOOKS or not await answers(self.addr, self.app.config["host"]):
             return                      # when our own page is out of reach too, it is the server or our line
+        if await answers(self.addr, host):
+            return                      # the line came back between the two questions; the next look sees it
         self._note(name, {**entry, "told": True})
         time.tzset()                    # he may have changed the time zone since we were started
         since = time.strftime("%H:%M", time.localtime(entry["since"]))

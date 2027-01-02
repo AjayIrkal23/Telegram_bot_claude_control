@@ -1,0 +1,13 @@
+#!/bin/sh
+# An older build is refused: it might not read the settings of a newer one. The way back is `vpc setup --back`.
+set -u
+SETUP=/etc/vpc/setup.json
+case "${1:-}" in install | upgrade) ;; *) exit 0 ;; esac
+[ -f "$SETUP" ] || exit 0
+have=$(sed -n 's/.*"build": *"\([0-9.-]*\)".*/\1/p' "$SETUP" | head -n 1)
+[ -n "$have" ] || exit 0
+if dpkg --compare-versions "@version@" lt "$(echo "$have" | tr - .)"; then
+    echo "Version @version@ is older than the installed one. To go back: sudo vpc setup --back." >&2
+    exit 1
+fi
+exit 0

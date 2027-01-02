@@ -1,11 +1,13 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Button, Empty, Loading, requestUnlock, Screen, useLink, useLinkState, usePc, useTopic } from '../../core/index.ts';
+import { NoAnswer } from '../overview/Unread.tsx';
 import { placeIn } from './editor/commands.ts';
 import { Held } from './frame/Held.tsx';
 import { Workbench } from './frame/Workbench.tsx';
 import { useDesk } from './hooks/useDesk.ts';
 import { useHeld } from './hooks/useLock.ts';
 import { openDesk } from './work/desk.ts';
+import { answers } from './work/versions.ts';
 
 /**
  * `[pc, 'files', 'code', path?, line?, 'root'?]`: a file, or the folder of a project (contracts 17). An address counts once: whoever comes back to it finds the page as he
@@ -18,7 +20,7 @@ export default function CodePage({ rest: [path, line, who] }: { rest: string[] }
   return (
     <Screen fill>
       {unlocked ? <Opened key={name} pc={name} path={path} line={line} root={who === 'root'} />
-        : held ? <Held key={held.key} desk={openDesk(name)!} file={held} /> : <Locked pc={name} waits={state === 'connecting' || state === 'offline'} />}
+        : held ? <Held key={held.key} desk={openDesk(name)!} file={held} /> : state === 'offline' ? <NoAnswer /> : <Locked pc={name} waits={state === 'connecting'} />}
     </Screen>
   );
 }
@@ -38,13 +40,22 @@ function Locked({ pc, waits }: { pc: string; waits: boolean }) {
 
 function Opened({ pc, path, line, root }: { pc: string; path?: string; line?: string; root: boolean }) {
   const desk = useDesk(pc);
+  const { state } = useLinkState();
+  // Until the address is taken the start page does not stand there: for one frame it would, and ask the PC for its folders.
+  const [coming, setComing] = useState(() => Boolean(path) && history.state?.codeSeen !== path);
   useEffect(() => {
+    setComing(false);
     if (!path || history.state?.codeSeen === path) return;
     const seen = (codeSeen?: string) => history.replaceState({ ...history.state, codeSeen }, '');
     seen(path);
     desk.arrive(path, { root, place: placeIn(line ?? '') ?? undefined }).catch(() => seen());        // locked in this very moment: it counts again after the unlock
   }, [desk, path, line, root]);
   // A draft can bring back a tab that this device had forgotten, so the drafts are asked first.
-  useEffect(() => { void desk.ready.then(() => { for (const file of [desk.active, desk.second]) if (file?.phase === 'waiting') void desk.read(file); }); }, [desk]);
-  return <Workbench desk={desk} />;
+  useEffect(() => {
+    void desk.ready.then(() => {
+      if (state === 'ready') answers(desk);
+      for (const file of [desk.active, desk.second]) if (file?.phase === 'waiting') void desk.read(file);
+    });
+  }, [desk, state]);
+  return <Workbench desk={desk} coming={coming} />;
 }

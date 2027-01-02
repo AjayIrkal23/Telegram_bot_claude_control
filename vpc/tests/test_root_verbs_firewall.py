@@ -90,6 +90,15 @@ async def test_status_while_it_is_on(lab):
 
 
 @scenario
+async def test_loopback_written_as_ipv6_is_not_for_other_pcs(lab):
+    """Java programs listen on [::ffff:127.0.0.1]; Python before 3.13 does not call that loopback."""
+    ss = 'tcp LISTEN 0 50 [::ffff:127.0.0.1]:6942 *:* users:(("java",pid=5,fd=9))\n'
+    ss += 'tcp LISTEN 0 50 [::ffff:192.168.29.133]:8099 *:* users:(("java",pid=5,fd=10))\n'
+    async with lab(answers=pc(ss=ss)) as it:
+        assert [row["port"] for row in (await it.verb("net.firewall.status"))["would_close"]] == [8099]
+
+
+@scenario
 async def test_a_firewall_that_says_nothing(lab):
     async with lab(answers=pc("ERROR: problem running iptables\n")) as it:
         for act, args in (

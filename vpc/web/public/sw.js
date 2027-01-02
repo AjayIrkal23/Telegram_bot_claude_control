@@ -132,13 +132,25 @@ async function show(data) {
   });
 }
 
+/** Whether the page in this window has taken the message. The offline page has no script, and one that is just loading does not listen yet. */
+const heard = (client, message, patience) => new Promise((done) => {
+  const { port1, port2 } = new MessageChannel();
+  port1.onmessage = () => done(true);
+  setTimeout(() => done(false), patience);
+  client.postMessage(message, [port2]);
+});
+
 /** Goes to the page in the window that is open, without loading it anew; without one it opens a window. */
 async function open(to) {
   const all = await windows();
   const best = all.find(({ focused }) => focused) ?? all.find(({ visibilityState }) => visibilityState === 'visible') ?? all[0];
   if (!best) return self.clients.openWindow(to);
-  best.postMessage({ t: 'open', to });
-  return best.focus();
+  // A tap permits one step for about a second: to the front, or a new window. Only the worker of the PC that serves the page may also
+  // move the window, so another one waits for the answer first. It cannot do so for a window in the back, which may sleep until it is in front.
+  const answer = heard(best, { t: 'open', to }, OTHER ? 800 : 3000);
+  if (OTHER && best.visibilityState === 'visible' && !await answer) return self.clients.openWindow(to);
+  await best.focus().catch(() => {});
+  return OTHER || await answer ? undefined : best.navigate(to).catch(() => {});
 }
 
 self.addEventListener('push', (event) => event.waitUntil(show(event.data)));

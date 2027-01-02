@@ -1,0 +1,5 @@
+{
+  "src/areas/files/transfers/inbox/db.ts#change/action.onabort[0]": "Only the browser ends a change of its database, when the disk is full: no press and no script of a page does. It is the same function as action.onerror, and `sharedFiles` gives no files then (inbox/db.ts).",
+  "src/areas/files/transfers/queue/put.ts#put/request.ontimeout[0]": "No timeout is set on this request, so it cannot fire. It is the same function as onerror and onabort (queue/put.ts, `broken`).",
+  "src/areas/files/transfers/queue/put.ts#put/request.upload.onprogress[0]": "The harness answers every request through a route (scripts/stage.mjs), and Chrome tells no upload progress of such a request, so no step can make it fire. It only moves the bar of one file (queue/put.ts, `sent`)."
+}

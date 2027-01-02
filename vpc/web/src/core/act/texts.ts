@@ -18,7 +18,7 @@ const put = (text: string, values: Record<string, unknown>): string =>
 /** A text of the registry with its places filled: first what the page gives, then the arguments, then the PC's name. */
 export function fill(text: string, pc: Pc, args: Record<string, unknown> = {}, vars: Record<string, string> = {}): string {
   const filled = put(text, { pc: pc.name, ...args, ...vars });
-  if (filled.startsWith(pc.name)) return filled;                 // a name stays as it is written
+  if (filled.startsWith(pc.name) || text.trim().startsWith('{name}')) return filled;      // a name stays as it is written
   return filled.charAt(0).toUpperCase() + filled.slice(1);
 }
 
@@ -39,8 +39,8 @@ export function questionFor(meta: ActionMeta, pc: Pc, args: Record<string, unkno
   return { title: `${does}?`, does, text: [others, rest].filter(Boolean).join(' ') };
 }
 
-/** "Hold to restart girni". What does not begin with a verb is said after a colon. */
-export const holdText = (does: string): string => (/^[A-Z][a-z]+ /.test(does) ? `Hold to ${does.charAt(0).toLowerCase()}${does.slice(1)}` : `Hold: ${does}`);
+/** "Hold to restart studio".What does not begin with a verb is said after a colon. */
+export const holdText = (does: string): string => (/^(?!Is )[A-Z][a-z]+ /.test(does) ? `Hold to ${does.charAt(0).toLowerCase()}${does.slice(1)}` : `Hold: ${does}`);
 
 /** Whether this call asks first, and how (contracts 10.1, `ask` and `ask_if`). */
 export function askFor(meta: ActionMeta, pc: Pc, args: Record<string, unknown>): '' | 'tap' | 'hold' {
@@ -55,7 +55,7 @@ const ABSENT: Record<string, string> = {
   wifi: '{pc} has no Wi-Fi card.',
   bluetooth: '{pc} has no Bluetooth adapter.',
   camera: '{pc} has no camera.',
-  sound_out: '{pc} has no sound output.',
+  sound_out: '{pc} has no sound card.',
   desktop: 'Nobody is logged in at {pc}, so there is no desktop.',
   docker: 'Docker does not run on {pc}.',
   pm2: 'pm2 does not run on {pc}.',
@@ -68,13 +68,15 @@ const ABSENT: Record<string, string> = {
   own: 'Not on {pc}: other people work there.',
   wake: '{pc} cannot switch on another PC.',
   rtc: '{pc} has no direct way for the picture.',
+  gnome: '{pc} has no desktop.',
+  printing: '{pc} has no print service.',
 };
 
 /** The same in the few words that stand at the right end of a row. */
 const BRIEF: Record<string, string> = {
-  wifi: 'No Wi-Fi card', bluetooth: 'No adapter', camera: 'No camera', sound_out: 'No sound output', desktop: 'Nobody is logged in', docker: 'Docker does not run',
+  wifi: 'No Wi-Fi card', bluetooth: 'No adapter', camera: 'No camera', sound_out: 'No sound card',desktop: 'Nobody is logged in', docker: 'Docker does not run',
   pm2: 'pm2 does not run', claude: 'No bot there', warp: 'No WARP', face_guard: 'No Face Guard', extension: 'After the next log-out', mutter: 'Another desktop',
-  x11: 'Another desktop', own: 'Other people work there', wake: 'Cannot wake another', rtc: 'No direct way',
+  x11: 'Another desktop', own: 'Other people work there', wake: 'Cannot wake another', rtc: 'No direct way', gnome: 'No desktop', printing: 'No print service',
 };
 
 type Caps = Record<string, boolean | string | string[]>;

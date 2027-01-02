@@ -30,6 +30,13 @@ async function open() {
 }
 const mouse = { mouse: true };
 
+test('a press on a key of the panel does not take the keyboard away from the PC', async () => {
+  await open();
+  const press = new MouseEvent('pointerdown', { bubbles: true, cancelable: true });
+  screen.getByRole('button', { name: 'Alt+Tab' }).dispatchEvent(press);
+  expect(press.defaultPrevented).toBe(true);
+});
+
 test('it goes with the mouse from 240 to 480 px, also when something else is drawn meanwhile, and stays where it was put', async () => {
   const { edge, width, unmount } = await open();
   expect(width()).toBe('312px');
@@ -59,6 +66,13 @@ test('a double click goes back to the default, and the arrow keys move it', asyn
   expect(width()).toBe('312px');
 });
 
+test('the words over the picture go while a sheet is open, or they show through it as a grey smudge', async () => {
+  await open();
+  expect(await screen.findByRole('button', { name: 'Click to control mercy' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Paste to mercy' }));
+  expect(screen.queryByText('Click to control mercy')).toBeNull();
+});
+
 test('keys go to the PC only while the picture has the focus, and the badge says which', async () => {
   await open();
   expect(await screen.findByText('Keyboard stays here')).toBeTruthy();
@@ -69,6 +83,7 @@ test('keys go to the PC only while the picture has the focus, and the badge says
   const field = screen.getByLabelText('Keyboard of mercy');
   fireEvent.keyDown(field, { key: 'a', code: 'KeyA' });
   expect(last().sent.at(-1)).toEqual({ t: 'key', code: 'KeyA', down: true });
+  expect(await screen.findByText('Ctrl+Alt+Shift takes the keyboard back.')).toBeTruthy();      // or nobody without a mouse gets out
   act(() => field.blur());
   expect(last().sent.at(-1)).toEqual({ t: 'release' });
   expect(await screen.findByText('Keyboard stays here')).toBeTruthy();

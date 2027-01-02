@@ -65,10 +65,16 @@ class Look:
         return self.view(folder, rows.index((name, False)) // PAGE if there else 0)
 
     def _places(self) -> dict[str, str]:
-        found = {"Home": str(Path.home()), "Downloads": str(chatfiles.downloads()),
-                 "From Telegram": chatfiles.folders()[chatfiles.FIRST],
-                 **{os.path.basename(root): root for root in self.config.get("projects_roots") or []}}
-        return {path: label for label, path in found.items() if os.path.isdir(path)}
+        """path -> label. Two folders of the same name are two places, and are told apart by where they lie."""
+        roots = [root.rstrip("/") or "/" for root in self.config.get("projects_roots") or []]
+        places: dict[str, str] = {}
+        for label, path in (("Home", str(Path.home())), ("Downloads", str(chatfiles.downloads())),
+                            ("From Telegram", chatfiles.folders()[chatfiles.FIRST]),
+                            *((os.path.basename(root) or root, root) for root in roots)):
+            if path not in places and os.path.isdir(path):
+                above = os.path.basename(os.path.dirname(path))         # never the whole path: this goes to Telegram
+                places[path] = f"{label} ({above})" if label in places.values() else label
+        return places
 
 
 def _inside(folder: str) -> list[tuple[str, bool]]:

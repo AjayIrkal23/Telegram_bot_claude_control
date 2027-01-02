@@ -21,6 +21,11 @@
   resize: none;
 }
 
+.line textarea::placeholder {
+  color: var(--hint);
+  opacity: 1;
+}
+
 /* It has the keyboard and is not seen. */
 .keys {
   position: absolute;

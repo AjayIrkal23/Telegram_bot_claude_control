@@ -7,8 +7,8 @@ import type { Copy, Policy, Row, Source } from '../types.ts';
 import { insist } from './pause.ts';
 import { roomFor } from './room.ts';
 import { followRows } from './rows.ts';
+import { decideFor, take } from './sources.ts';
 import { copyUnderWay, getCopy, newId, setCopy, setQueue } from './store.ts';
-import { nextName } from './taken.ts';
 
 /** `MOST` of `vpc/agent/transfercopy.py`, and how many files go into one request: their addresses stand in it. */
 export const MOST = 2000;
@@ -22,62 +22,70 @@ const SIDE_BY_SIDE = 8;
  */
 export function copyTo(entries: Entry[], from: string, to: string, dir: Ref): number {
   const id = newId();
-  const copy: Copy = { id, from, to, dir, source: { path: pathsOf(from).folder(entries[0].ref.path) }, state: 'reads', note: '', files: [], size: 0, left: [], order: [], rows: [] };
+  const copy: Copy = { id, from, to, dir, source: { path: pathsOf(from).folder(entries[0].ref.path) }, state: 'reads', note: '', files: [], left: [], order: [], rows: [] };
   setQueue(({ copies }) => ({ copies: [...copies, copy] }));
   unprepared.set(id, entries);
-  void prepare(id, entries);
+  void prepare(id, entries, begin(id));
   return id;
 }
 
 /** What he chose, as long as there is no room or a folder is missing over there: "Try again" begins with it. */
 const unprepared = new Map<number, Entry[]>();
 
-const over = (id: number) => () => !['reads', 'taken'].includes(getCopy(id)?.state ?? '');
-const teller = (id: number, pc: string) => (why: 'again' | 'locked' | null) => setCopy(id, { note: why === 'locked' ? `Waits until ${pc} is unlocked` : why ? 'Waits for the line' : '' });
+/** Each run of a copy has its number: "Try again" after "Stop" begins one while the one before may still wait for an answer. A run that is over writes nothing. */
+const runs = new Map<number, number>();
+type Over = () => boolean;
+function begin(id: number): Over {
+  const run = (runs.get(id) ?? 0) + 1;
+  runs.set(id, run);
+  return () => runs.get(id) !== run || !['reads', 'taken'].includes(getCopy(id)?.state ?? '');
+}
+const teller = (id: number, pc: string, over: Over) => (why: 'again' | 'locked' | null) => { if (!over()) setCopy(id, { note: why === 'locked' ? `Waits until ${pc} is unlocked` : why ? 'Waits for the line' : '' }); };
 
 /** Asks in groups, so that a folder with a thousand files does not send a thousand questions at once. */
 async function inGroups<T>(list: T[], work: (one_: T) => Promise<unknown>): Promise<void> {
   for (let at = 0; at < list.length; at += SIDE_BY_SIDE) await Promise.all(list.slice(at, at + SIDE_BY_SIDE).map(work));
 }
 
-async function prepare(id: number, entries: Entry[]): Promise<void> {
+async function prepare(id: number, entries: Entry[], over: Over): Promise<void> {
   const { from, to, dir } = getCopy(id)!;
   try {
-    const { files, folders, left } = await read(id, entries, from, dir, to);
-    if (over(id)()) return;
+    const { files, folders, left } = await read(id, entries, from, dir, to, over);
+    if (over()) return;
     const size = files.reduce((sum, file) => sum + file.size, 0);
-    setCopy(id, { files, size, left });
+    setCopy(id, { files, left });
     if (files.length + folders.length > MOST) { setCopy(id, { state: 'failed', note: `More than ${MOST} files and folders. Choose a part of them, or make a zip of the folder first.` }); return; }
-    const full = await insist(to, () => roomFor({ pc: to, dir, root: false, size, batch: id }), over(id), teller(id, to));
+    const full = await insist(to, () => roomFor({ pc: to, dir, root: false, size, batch: id }), over, teller(id, to, over));
+    if (over()) return;
     if (full) { setCopy(id, { state: 'full', note: full }); return; }
     for (const folder of folders) {
-      await insist(to, () => actOn(to, 'files.mkdir', one('path', folder)).catch((error) => { if (reasonOf(error) !== 'exists') throw error; }), over(id), teller(id, to));
+      await insist(to, () => actOn(to, 'files.mkdir', one('path', folder)).catch((error) => { if (reasonOf(error) !== 'exists') throw error; }), over, teller(id, to, over));
     }
-    if (over(id)()) return;
+    if (over()) return;
     unprepared.delete(id);
-    await handOver(id);
-  } catch (error) { fail(id, error); }
+    await handOver(id, over);
+  } catch (error) { fail(id, over, error); }
 }
 
-function fail(id: number, error: unknown): void {
-  if (getCopy(id)?.state === 'stopped') return;
+function fail(id: number, over: Over, error: unknown): void {
+  if (over()) return;                       // stopped, or a newer run: this one does not say "failed" either
   setCopy(id, { state: 'failed', note: error instanceof VpcError && error.msg ? error.msg : 'The line broke before all of it was handed over.' });
 }
 
 /** Everything that lies in the folders, page by page. A link is left out and named: what it leads to may lie anywhere. */
-async function read(id: number, entries: Entry[], from: string, dir: Ref, to: string): Promise<{ files: Source[]; folders: Ref[]; left: Copy['left'] }> {
+async function read(id: number, entries: Entry[], from: string, dir: Ref, to: string, over: Over): Promise<{ files: Source[]; folders: Ref[]; left: Copy['left'] }> {
   const [files, folders, left]: [Source[], Ref[], Copy['left']] = [[], [], []];
   const [here, there] = [pathsOf(from), pathsOf(to)];
   const walk = async (list: Entry[], into: Ref): Promise<void> => {
     for (const { ref, name, type, size, mtime } of list) {
-      if (over(id)() || files.length + folders.length > MOST) return;
+      if (over() || files.length + folders.length > MOST) return;
       const as = fitName(name, there);
       if (type === 'file') files.push({ ref, name, size, mtime: Math.max(0, Math.round(mtime * 1000)), dir: into, as, replace: false });
       else if (type === 'dir') {
         const inside = within(into, { name: as }, there);
         folders.push(inside);
         for (let page = 0, total = 1; page * 200 < total && files.length + folders.length <= MOST; page += 1) {
-          const listing: Listing | null = await insist(from, () => actOn(from, 'files.list', { ...one('path', ref), hidden: true, sort: 'name', desc: false, page }), over(id), teller(id, from));
+          const listing: Listing | null = await insist(from, () => actOn(from, 'files.list', { ...one('path', ref), hidden: true, sort: 'name', desc: false, page }), over, teller(id, from, over));
           if (!listing) return;
           total = listing.total;
           await walk(itemsOf(listing, here), inside);
@@ -90,28 +98,30 @@ async function read(id: number, entries: Entry[], from: string, dir: Ref, to: st
 }
 
 /** An address for each file that is not there yet, then all of them to the source. A name that is taken over there is asked about once, before anything leaves. */
-async function handOver(id: number): Promise<void> {
+async function handOver(id: number, over: Over): Promise<void> {
   const { from, to, files } = getCopy(id)!;
   const up = new Map<Source, string>();
   const ask = async (file: Source): Promise<void> => {
     const policy = getCopy(id)?.policy;
-    if (file.there || over(id)()) return;
+    if (file.there || over()) return;
     try {
-      const answer = await insist(to, () => actOn(to, 'files.upload', { ...one('dir', file.dir), name: file.as, size: file.size, mtime: file.mtime, overwrite: file.replace }), over(id), teller(id, to));
+      const answer = await insist(to, () => actOn(to, 'files.upload', { ...one('dir', file.dir), name: file.as, size: file.size, mtime: file.mtime, overwrite: file.replace }), over, teller(id, to, over));
+      if (over()) return;                   // the files are those of the newer run too
       if (answer) up.set(file, String(answer.url).replace(/^\/up\//, ''));
       delete file.code;
     } catch (error) {
+      if (over()) return;
       if (reasonOf(error) !== 'exists') throw error;
       if (!policy) { file.code = 'exists'; return; }
-      decideFor(file, policy);
+      decideFor(file, policy, files);
       if (!file.there) await ask(file);
     }
   };
   await inGroups(files, ask);
-  if (over(id)()) return;
+  if (over()) return;
   if (files.some(({ code }) => code === 'exists')) { setCopy(id, { state: 'taken', files: [...files] }); return; }
   const going = files.filter((file) => up.has(file));
-  if (!going.length) { setCopy(id, { state: 'done', files: [...files], note: files.length ? 'Nothing had to be copied.' : '' }); return; }
+  if (!going.length) { setCopy(id, { state: 'done', files: [...files], note: '' }); return; }
   // The PC takes the plain names of a request first, then those that are no text.
   const order = [...going.filter(({ ref }) => !ref.b), ...going.filter(({ ref }) => ref.b)];
   const all = order.reduce((sum, { size }) => sum + size, 0);
@@ -120,14 +130,17 @@ async function handOver(id: number): Promise<void> {
   setCopy(id, { row, rows: [...getCopy(id)!.rows, row], order: order.map((file) => files.indexOf(file)) });
   for (let at = 0; at < order.length; at += AT_ONCE) {
     const some = order.slice(at, at + AT_ONCE);
-    let tries = 0;
+    let [tries, asked] = [0, false];
     const answer = await insist(from, async () => {
       tries += 1;
       const { url: path } = await actOn(from, 'files.download', many(some.map(({ ref }) => ref)));
+      if (over()) return null;              // stopped while the address was on its way: the source is told nothing
       const query = new URLSearchParams({ to, copy: row, up: some.map((file) => up.get(file)).join('.'), of: String(order.length), at: String(at), all: String(all) });
+      asked = true;
       return tellSource(`${url(from, path)}?${query}`).catch((error) => { if (tries > 1 && reasonOf(error) === 'not_found') return true; throw error; });
-    }, over(id), teller(id, from));
-    if (!answer) return;
+    }, over, teller(id, from, over));
+    // Stopped while the source was being told, answered or not: the stop may have come there before the copy did, so it is told once more.
+    if (!answer || over()) { if (asked) endRow({ id, from, to }, row); return; }
   }
   setCopy(id, { state: 'runs', files: [...files] });
   watchCopy(id);
@@ -141,55 +154,59 @@ async function tellSource(address: string): Promise<true> {
   throw new VpcError(said?.code ?? 'failed', said?.msg ?? '', said?.extra ?? {});
 }
 
-function decideFor(file: Source, policy: Policy): void {
-  delete file.code;
-  if (policy === 'both') file.as = nextName(file.as);
-  else if (policy === 'replace') file.replace = true;
-  else file.there = true;                   // his word: it stays as it is over there
-}
-
 /** After "Keep both", "Replace" or "Skip". */
 export function answerCopy(id: number, policy: Policy): void {
   const copy = getCopy(id);
   if (copy?.state !== 'taken') return;
-  copy.files.filter(({ code }) => code === 'exists').forEach((file) => decideFor(file, policy));
+  copy.files.filter(({ code }) => code === 'exists').forEach((file) => decideFor(file, policy, copy.files));
   setCopy(id, { state: 'reads', policy });
-  void handOver(id).catch((error) => fail(id, error));
+  const over = begin(id);
+  void handOver(id, over).catch((error) => fail(id, over, error));
 }
+
+type Why = 'again' | 'locked' | null;
+/** Tells a PC to end a row, as often as it takes: with a broken line it would else go on by itself. Done when the PC has it, or says no. */
+const endOn = (pc: string, row: string, tell: (why: Why) => void = () => {}): Promise<unknown> =>
+  insist(pc, () => actOn(pc, 'transfers.cancel', { id: row }), () => false, tell).catch(() => tell(null));
+
+/** While the source has not heard of it, the copy goes on there: the card says that instead of "Stopped" or "Paused". */
+const unheard = (id: number, pc: string, word: string) => (why: Why) => {
+  if (['stopped', 'paused'].includes(getCopy(id)?.state ?? '')) setCopy(id, { unheard: why ? `${word} when ${pc} ${why === 'locked' ? 'is unlocked' : 'answers'}` : '' });
+};
 
 /** The source ends it; what the target has of the file that was on its way goes too. */
 export function stopCopy(id: number): void {
   const copy = getCopy(id);
   if (!copy || !copyUnderWay(copy)) return;
-  setCopy(id, { state: 'stopped', note: '' });
+  setCopy(id, { state: 'stopped', note: '', unheard: '', part: 0 });
   copy.rows.forEach((row) => endRow(copy, row));
 }
-const endRow = ({ from, to }: Copy, row: string): void => {
-  void actOn(from, 'transfers.cancel', { id: row }).catch(() => {}).then(() => actOn(to, 'transfers.cancel', { id: row })).catch(() => {});
+const endRow = ({ id, from, to }: Pick<Copy, 'id' | 'from' | 'to'>, row: string): void => {
+  let there: Promise<unknown> | undefined;
+  const target = () => { there ??= endOn(to, row); };
+  const say = unheard(id, from, 'Stops');
+  // With the source away the target is told at once: it takes nothing more then.
+  void endOn(from, row, (why) => { say(why); if (why) target(); }).then(target);
 };
 
 /** Pausing ends it on the PCs; what has come of a file stays there, and going on begins with it. */
 export function pauseCopy(id: number, row: Row | undefined): void {
   const copy = getCopy(id);
   if (copy?.state !== 'runs') return;
-  take(copy, row);
-  setCopy(id, { state: 'paused' });
-  void actOn(copy.from, 'transfers.cancel', { id: copy.row }).catch(() => {});
+  setCopy(id, { state: 'paused', unheard: '', part: take(copy, row, Math.max(row?.done ?? 0, copy.part ?? 0)), now: row?.now ?? copy.now });
+  void endOn(copy.from, copy.row!, unheard(id, copy.from, 'Pauses'));
 }
 /** After a pause or a failure: only what is not there yet. */
 export function resumeCopy(id: number, row?: Row): void {
   const copy = getCopy(id);
   if (!copy || copy.state === 'runs' || copy.state === 'done') return;
-  if (copy.row && row) take(copy, row);
-  setCopy(id, { state: 'reads', note: '', row: undefined, order: [] });
+  const part = take(copy, row);
+  // Why the last try failed is no longer true from here on, also before the PC has answered.
+  copy.files.forEach((file) => { delete file.code; });
+  setCopy(id, { state: 'reads', note: '', row: undefined, order: [], part, files: [...copy.files] });
   const entries = unprepared.get(id);
-  void (entries ? prepare(id, entries) : handOver(id).catch((error) => fail(id, error)));
-}
-
-/** The PC says with one bit for each file which of them are there. */
-function take({ files, order }: Copy, row: Row | undefined): void {
-  const over_ = BigInt(`0x${row?.over || 0}`);
-  order.forEach((index, n) => { if ((over_ >> BigInt(n)) & 1n) files[index].there = true; });
+  const over = begin(id);
+  void (entries ? prepare(id, entries, over) : handOver(id, over).catch((error) => fail(id, over, error)));
 }
 
 /** When the row of the source has ended, so has the copy. One that is not in its list any more was cleared away on another device: it was over by then. */
@@ -200,13 +217,17 @@ function watchCopy(id: number): void {
     const copy = getCopy(id);
     const row = rows.find((one_) => one_.id === number);
     if (row) seen = true;
-    if (copy?.state !== 'runs' || copy.row !== number) { end(); return; }
+    if ((copy?.state !== 'runs' && copy?.state !== 'paused') || copy.row !== number) { end(); return; }
     if (row?.state === 'running' || !(row || seen)) return;
     end();
-    if (!row) { setCopy(id, { state: 'failed', note: 'unknown' }); return; }
-    take(copy, row);
-    row.left?.forEach(([n, code]) => { const file = copy.files[copy.order[n]]; if (file) file.code = code; });
-    setCopy(id, { state: row.state === 'done' ? 'done' : row.state === 'cancelled' ? 'stopped' : 'failed', note: row.code ?? '', files: [...copy.files] });
+    // Paused: what arrived before the source stopped is not asked about again, also when no page shows its list any more.
+    const part = take(copy, row);
+    // With all of it there nothing is left to go on with or to try again, whatever the source calls it.
+    const all = row?.state === 'done' || copy.files.every(({ there }) => there);
+    if (copy.state === 'paused' && !all) { setCopy(id, { part, files: [...copy.files] }); return; }
+    if (!row && !all) { setCopy(id, { state: 'failed', note: 'unknown', part: 0 }); return; }
+    row?.left?.forEach(([n, code]) => { const file = copy.files[copy.order[n]]; if (file && !file.there) file.code = code; });
+    setCopy(id, { state: all ? 'done' : row?.state === 'cancelled' ? 'stopped' : 'failed', note: all ? '' : row?.code ?? '', part: 0, files: [...copy.files] });
     copied.forEach((tell) => tell(copy));
   });
 }

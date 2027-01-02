@@ -35,14 +35,17 @@ export function Editor({ desk, file, focused, onTyping }: { desk: Desk; file: Op
     if (focused && !isPhone) file.view!.focus();
   }, [file]);
   usePinch(host, (px, done) => {
-    if (done) { host.current!.style.removeProperty('--code-size'); desk.set({ font: px }); } else { host.current!.style.setProperty('--code-size', `${px}px`); file.view?.requestMeasure(); }
+    // It stays set afterwards: React would not write it again when he ends at the size at which he began.
+    host.current!.style.setProperty('--code-size', `${px}px`);
+    if (done) desk.set({ font: px }); else file.view?.requestMeasure();
   });
   const finder = desk.finders.get(file);
   return (
     <>
       <div ref={host} className={css.host} data-sideways data-cut style={font ? { '--code-size': `${font}px` } as React.CSSProperties : undefined}
-        onFocus={({ target }) => { if (target.closest('.cm-content')) onTyping('text'); else if (target.matches('input')) onTyping('field'); }} onBlur={() => onTyping(null)} />
-      {finder && file.view && createPortal(<FindBar key={file.key} view={file.view} moved={desk.moved} />, finder)}
+        onFocus={({ target }) => { if (target.closest('.cm-content')) onTyping('text'); }} onBlur={() => onTyping(null)} />
+      {/* React hands the events of a portal to whoever wrote it, not to the box around it on the screen: the bar tells of its fields itself. */}
+      {finder && file.view && createPortal(<FindBar key={file.key} view={file.view} moved={desk.moved} onTyping={onTyping} />, finder)}
     </>
   );
 }

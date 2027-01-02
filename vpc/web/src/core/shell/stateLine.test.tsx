@@ -7,6 +7,7 @@ import { renderApp } from '../testing.tsx';
 import { topics } from '../testing/fixtures.ts';
 import type { AreaDef } from '../types/area.ts';
 import type { LinkState } from '../types/link.ts';
+import { newBuild } from './newBuild.ts';
 import { locksOf } from './StateLine.tsx';
 
 const NOW = 1_900_000_000_000;
@@ -44,12 +45,40 @@ test('the line at the top leads to every PC and part, and the time below locks a
   expect(links.mercy.ran.map(({ id }) => id)).not.toContain('auth.lock');
 });
 
+test('the line at the foot says of a silent PC what its page says: one time, and why', async () => {
+  const { links } = renderApp(['girni', 'overview'], { areas });
+  const foot = () => screen.getAllByRole('contentinfo')[0]!.textContent;       // the second is the end of the sheet about the new version
+  const page = () => screen.getByRole('main').textContent;
+  // Off already when the app was opened: the page heard of it an hour ago, and found out just now that it does not answer.
+  const seen = new Date();
+  seen.setHours(0, 1, 0, 0);
+  await act(async () => { links.girni.set({ state: 'offline', lastSeen: seen.getTime(), offlineSince: seen.getTime() + 86_000_000 }); });
+  expect(foot()).toContain('girni does not answer since 00:01');
+  expect(page()).toContain('Last seen at 00:01.');
+  // Yesterday is not today.
+  await act(async () => { links.girni.set({ lastSeen: new Date(2026, 0, 3, 14, 5).getTime() }); });
+  expect(foot()).toMatch(/girni does not answer since 3 Jan.*, 14:05/);
+  expect(page()).toMatch(/Last seen 3 Jan.*, 14:05\./);
+  await act(async () => { links.girni.set({ changes: [{ id: 'c', kind: 'timed', what: 'Wi-Fi off', net: true, state: 'pending', endsAt: Date.now() + 60_000 }] as never }); });
+  expect(foot()).toContain('girni is offline on purpose');
+  expect(foot()).not.toContain('does not answer');
+  await act(async () => { links.girni.set({ changes: [], outdated: 'pc' }); });
+  expect(foot()).toContain('girni and this page do not fit');
+  expect(page()).toContain('girni and this page do not fit');
+  await act(async () => { links.girni.set({ outdated: 'app' }); newBuild.set({ build: '2099-01-01.1', what: [] }); });
+  expect(foot()).toContain('This page is too old for girni');
+  expect(page()).toContain('This page is too old for girni.');
+  await act(async () => { newBuild.set(null); });
+});
+
 test('the overview of a PC that does not answer shows what it said last and nothing that can be switched', async () => {
-  const { links } = renderApp(['girni', 'overview'], { areas, topics: topics(false) });
+  const { links } = renderApp(['girni', 'overview'], { areas, topics: topics(true) });          // the one with graphics
   expect(screen.getByText('switches')).toBeTruthy();
   await act(async () => { links.girni.tell('live', new VpcError('offline', '')); links.girni.set({ state: 'offline', lastSeen: Date.now() }); });
   expect(screen.getByRole('heading', { name: 'girni does not answer' })).toBeTruthy();
-  expect(screen.getByRole('heading', { name: /^Load at \d\d:\d\d$/ })).toBeTruthy();
+  const last = screen.getByRole('heading', { name: /^Load at \d\d:\d\d$/ }).parentElement!;
+  // Graphics stands where it stands on the overview of a PC that answers, not at the end.
+  expect([...last.querySelectorAll('[data-cut]')].map((one) => one.textContent).slice(0, 4)).toEqual(['CPU', 'Memory', 'Graphics', 'Temperature']);
   expect(screen.queryByText('switches')).toBeNull();
   await act(async () => links.girni.set({ state: 'ready' }));
   expect(screen.getByText('switches')).toBeTruthy();

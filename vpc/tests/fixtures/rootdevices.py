@@ -26,11 +26,11 @@ PIN = "482913"
 
 
 class Browser:
-    """fixtures/browser.mjs: signs, seals and opens as the app does."""
+    """fixtures/browser.mjs: signs, seals and opens as the app does. appcrypto.mjs does it with the app's own code."""
 
-    def __init__(self):
+    def __init__(self, script: str = "browser.mjs"):
         self.child = subprocess.Popen(
-            [shutil.which("node"), str(Path(__file__).with_name("browser.mjs"))],
+            [shutil.which("node"), str(Path(__file__).with_name(script))],
             text=True,
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
@@ -104,7 +104,7 @@ class Phone:
         self.lab, self.name, self.tg, self.platform = lab, name, tg, platform
         self.origin = f"https://{HOSTS[page]}"
         self.device, self.sid, self.seq, self.number = "", "", 0, 1_766_000_000_000
-        self.addr = "203.0.113.7"
+        self.addr, self.epoch = "203.0.113.7", ""
 
     def _who(self, **more) -> dict:
         if self.tg:
@@ -141,6 +141,7 @@ class Phone:
         }
         answer = await self.lab.op("auth", **{**given, **more})
         self.sid, self.seq, self.device = answer["sid"], 0, answer["device"]["id"]
+        self.epoch = answer["epoch"]
         return answer
 
     def seal(self, **plain) -> dict:
@@ -156,7 +157,9 @@ class Phone:
     async def unlock(self, **proof) -> dict:
         proof = proof or {"pin": PIN}
         self.sealed = self.seal(**proof)
-        return await self.lab.op("unlock", sid=self.sid, seal=self.sealed)
+        answer = await self.lab.op("unlock", sid=self.sid, seal=self.sealed)
+        self.epoch = answer.get("epoch", self.epoch)
+        return answer
 
     def signed(self, act: str, args: dict | None = None, seal: dict | None = None, **more) -> dict:
         """The fields of the op `act`, signed. more: other values in the body."""
@@ -164,6 +167,7 @@ class Phone:
         body = {
             "sid": self.sid,
             "seq": self.seq,
+            "epoch": self.epoch,
             "act": act,
             "args": args or {},
             **({"seal": seal} if seal else {}),

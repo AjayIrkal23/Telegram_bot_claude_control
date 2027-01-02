@@ -18,8 +18,8 @@ async def _nobody_at_work(rctx) -> None:
         rows = json.loads((await rctx.run(INHIBITORS, timeout=10))[1])["data"][0]
         at_work = [str(who) for what, who, _, mode, uid, _ in rows
                    if "shutdown" in what.split(":") and mode == "block" and uid == 0]
-    except (ValueError, KeyError, IndexError, TypeError, AttributeError):
-        return                                  # logind does not say: no reason to keep him from restarting
+    except (VpcError, ValueError, KeyError, IndexError, TypeError, AttributeError):
+        return                                  # logind does not say, or hangs: no reason to keep him from restarting
     if at_work:
         raise VpcError("busy", f"{at_work[0][:60]} is at work and must not be cut off. Try again when it is done.")
 

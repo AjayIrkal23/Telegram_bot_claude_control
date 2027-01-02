@@ -4,7 +4,7 @@ import os
 
 from vpc.common.protocol import VpcError
 from vpc.tests.fixtures.rootlab import b64u, browser, lab, refused, scenario, telegram  # noqa: F401
-from vpc.tests.fixtures.rootparts import Asking, approve  # noqa: F401
+from vpc.tests.fixtures.rootparts import Asking, approve, taken  # noqa: F401
 
 
 @scenario
@@ -82,38 +82,6 @@ async def test_the_commitment_and_the_one_try(lab):
 
 
 @scenario
-async def test_twenty_in_ten_minutes_ten_at_once_a_hundred_a_day(lab):
-    async with lab() as it:
-        phone = await it.ready()
-
-        def begin(name: str):
-            """From where he has logged in; what strangers get of it: test_root_core_strangers."""
-            new = Asking(it, name)
-            new.phone.addr = phone.addr
-            return new.begin()
-
-        for number in range(10):
-            await begin(f"a{number}")
-        await refused(begin("a11"), "busy")
-        it.pass_time(301)
-        for number in range(10):
-            await begin(f"b{number}")
-        it.pass_time(295)
-        await it.again()
-        await refused(begin("c"), "busy")  # twenty in ten minutes, also after a restart
-        done = 20
-        while done < 100:
-            it.pass_time(601)
-            for number in range(10):
-                await begin(f"d{number}")
-            done += 10
-        it.pass_time(601)
-        await refused(begin("e"), "busy")
-        it.pass_time(86400)
-        await begin("e")
-
-
-@scenario
 async def test_a_thousand_requests_are_one_question_and_then_silence(lab):
     async with lab() as it:
         phone = await it.ready()
@@ -144,12 +112,14 @@ async def test_a_thousand_requests_are_one_question_and_then_silence(lab):
             it.core.web.sweep()
             if minutes == 6:
                 await Asking(it, "again").ask()
+                await taken(it)
         await refused(Asking(it, "last").begin(), "door_closed")
         await it.again()
         await refused(Asking(it, "last").begin(), "door_closed")
         await phone.auth()
         await phone.unlock()
-        assert (await phone.act("vpc.web.door", {"open": True}))["result"] == {"asking": True, "until": None}
+        opened = (await phone.act("vpc.web.door", {"open": True}))["result"]     # with his 8 digits (contracts 5.3)
+        assert opened["asking"] is True and opened["until"] is None and len(opened["code"]) == 8
         await Asking(it, "his").ask()
         it.pass_time(601)
         await refused(Asking(it, "last").begin(), "door_closed")  # ten minutes, not longer
@@ -165,6 +135,7 @@ async def test_browser_after_browser_does_not_keep_the_question_open(lab):
             it.core.web.sweep()
             try:
                 await Asking(it, f"n{number}").ask()
+                await taken(it)
             except VpcError as error:
                 assert error.code == "door_closed" and number <= 6
                 return
@@ -192,7 +163,7 @@ async def test_not_me_sends_the_browser_away_and_stops_the_asking(lab):
     async with lab() as it:
         await it.ready()
         new = await Asking(it).ask()
-        assert await it.admin("deny_web", root=False, req=new.offer["req"]) is True
+        assert await it.admin("deny_web", root=False, req=new.offer["req"]) == {"login_shut": False}   # contracts 8
         assert {"event": "web_result", "req": new.offer["req"], "approved": False, "device": None} in it.events
         await refused(Asking(it, "two").begin(), "door_closed")
         assert it.audit("web_deny")

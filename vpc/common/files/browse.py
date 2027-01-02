@@ -14,6 +14,7 @@ from functools import lru_cache
 from ..protocol import VpcError, b64u
 from .paths import absolute, errors, kind, named, shown
 
+mimetypes.add_type("image/webp", ".webp")           # Python up to 3.10 does not know it
 PAGE = 200
 LIMIT = 262144
 # what a save leaves beside a file when somebody else wrote at the same moment, or when it was cut (change.py)
@@ -38,7 +39,14 @@ def _group(gid: int) -> str:
 
 def _facts(found: os.stat_result) -> dict:
     return {"type": kind(found.st_mode), "size": found.st_size, "mtime": int(found.st_mtime),
-            "mode": f"{st_mode.S_IMODE(found.st_mode):04o}", "owner": _owner(found.st_uid)}
+            "mode": f"{st_mode.S_IMODE(found.st_mode):04o}", "owner": _owner(found.st_uid) if found.st_uid >= 0 else ""}
+
+
+def _unknown(entry: os.DirEntry) -> os.stat_result:
+    """A dead mount, or one that is closed to us: nothing is known but its kind, which the folder itself holds."""
+    mode = (st_mode.S_IFLNK if entry.is_symlink() else st_mode.S_IFDIR if entry.is_dir(follow_symlinks=False)
+            else st_mode.S_IFREG)
+    return os.stat_result((mode, 0, 0, 0, -1, -1, 0, 0, 0, 0))
 
 
 def _title(when: float) -> str:
@@ -58,6 +66,10 @@ def list_dir(path: str, hidden: bool = False, sort: str = "name", desc: bool = F
                     rows.append((entry.name, entry.stat(follow_symlinks=False)))
                 except FileNotFoundError:
                     pass                    # gone while we looked
+                except OSError:
+                    if not os.access(path, os.X_OK):        # the folder itself is closed: say that
+                        raise
+                    rows.append((entry.name, _unknown(entry)))
     key = {"name": lambda r: (r[0].casefold(), r[0]), "size": lambda r: r[1].st_size,
            "mtime": lambda r: r[1].st_mtime}[sort]
     rows.sort(key=key, reverse=desc)
@@ -106,18 +118,29 @@ def _text(data: bytes, from_start: bool, to_end: bool) -> str | None:
         return None
 
 
+def _piece(fd: int, offset: int, limit: int) -> tuple[bytes, bool]:
+    """(what is there, was that all of it). A file of /proc gives a few KB at a time, however much is asked for."""
+    data = bytearray()
+    while len(data) <= limit and (more := os.pread(fd, limit + 1 - len(data), offset + len(data))):
+        data += more
+    return bytes(data[:limit]), len(data) <= limit
+
+
 def read(path: str, offset: int = 0, limit: int = LIMIT, tail: bool = False) -> dict:
     absolute(path)
+    refused = VpcError("refused", "That is not a normal file.")
     with errors():
-        fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK | os.O_CLOEXEC)
+        # looked at first: opening a device can act on it (/dev/watchdog restarts the PC once it is closed again)
+        if not st_mode.S_ISREG(os.stat(path).st_mode):
+            raise refused
+        fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK | os.O_NOCTTY | os.O_CLOEXEC)
         try:
             found = os.fstat(fd)
             if not st_mode.S_ISREG(found.st_mode):
-                raise VpcError("refused", "That is not a normal file.")
+                raise refused
             limit = max(1, min(limit, LIMIT))
             offset = max(0, found.st_size - limit) if tail else max(0, offset)
-            data = os.pread(fd, limit, offset)
-            to_end = not os.pread(fd, 1, offset + len(data))
+            data, to_end = _piece(fd, offset, limit)
         finally:
             os.close(fd)
     text = _text(data, offset == 0, to_end)

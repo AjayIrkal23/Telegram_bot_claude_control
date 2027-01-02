@@ -1,0 +1,9 @@
+{
+  "src/areas/terminal/input/KeysField.tsx#KeysField/textarea.onInput[0]": "The field only takes the phone's keyboard and is hidden from view (class keys), so no finger presses it. src/areas/terminal/phone.test.tsx \"writes key by key what its keyboard made of a word\" types into it.",
+  "src/areas/terminal/input/KeysField.tsx#KeysField/textarea.onKeyDown[0]": "The same hidden field: keys of a keyboard reach it, no press does. src/areas/terminal/phone.test.tsx \"writes key by key what its keyboard made of a word\" presses Tab and Ctrl+C in it.",
+  "src/areas/terminal/input/KeysField.tsx#KeysField/textarea.onCompositionStart[0]": "Only a phone keyboard that builds a word starts a composition; no press does. src/areas/terminal/phone.test.tsx \"writes key by key what its keyboard made of a word\" runs it.",
+  "src/areas/terminal/input/KeysField.tsx#KeysField/textarea.onCompositionEnd[0]": "Only a phone keyboard that builds a word ends a composition; no press does. src/areas/terminal/phone.test.tsx \"writes key by key what its keyboard made of a word\" runs it.",
+  "src/areas/terminal/history/History.tsx#History/div.onWheel[0]": "A turn of the mouse wheel past the end, which no press is. src/areas/terminal/check.mjs turns it in a real browser: \"and at its end goes back to the terminal\".",
+  "src/areas/terminal/desk/Edge.tsx#Edge/div.onPointerCancel[0]": "Only the system takes a pointer away (a gesture of the phone, a call). It runs the same function as letting go (onPointerUp), which every drag of the edge runs.",
+  "src/areas/terminal/keys/KeyBar.tsx#KeyBar/div.onPointerCancelCapture[0]": "Only the system takes a finger away (a gesture of the phone, a call). It runs the same function as letting go (onPointerUpCapture), which every tap on the key row runs."
+}

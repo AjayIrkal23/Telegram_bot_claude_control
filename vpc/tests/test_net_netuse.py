@@ -111,6 +111,15 @@ def test_only_sockets_that_cross_the_line_count_and_containers_have_their_rows(t
                              "down_bps": (20000 - 6000 - 4000 - 6000) / 2}
 
 
+def test_a_container_that_uses_the_network_of_another_has_no_row_of_its_own(tmp_path, monkeypatch):
+    shared = tmp_path / "cg" / f"docker-{'c' * 64}.scope"
+    shared.mkdir(parents=True)
+    (shared / "cgroup.procs").write_text("7\n")                    # in the network of `web`: the same figures
+    sidecar = ("c" * 64, "sidecar", "container:" + "b" * 64)
+    data = measure(tmp_path, monkeypatch, docker=[*DOCKER, sidecar])
+    assert {a["name"] for a in data["apps"]} == {"claude", "web", "host-one"}
+
+
 def test_other_is_never_below_0_when_containers_talk_to_each_other(tmp_path, monkeypatch):
     data = measure(tmp_path, monkeypatch, port_later=(1500, 1100))
     assert data["other"] == {"up_bps": 0, "down_bps": 0}
@@ -130,6 +139,54 @@ def test_names_come_from_the_container_the_process_the_app_or_the_service():
     assert netuse.label("", "/system.slice/ollama.service", {}) == ("ollama", "service")
     assert netuse.needs_program(TERMINAL) and netuse.needs_program("/system.slice/ollama.service")
     assert not netuse.needs_program(HOST_SCOPE) and not netuse.needs_program("/a/app-gnome-x-1.scope")
+
+
+def test_a_name_with_other_letters_is_read_as_it_was_written():
+    assert netuse.label("", "/a/app-gnome-caf\\xc3\\xa9\\x2dbar-7.scope", {}) == ("café-bar", "app")
+
+
+def test_a_program_in_a_group_that_is_not_known_yet_gets_its_name_as_soon_as_the_group_is(tmp_path, monkeypatch):
+    """A new terminal has a group of its own, and the groups are walked every ten seconds at most."""
+    world(tmp_path, monkeypatch, [])
+    held(tmp_path, monkeypatch)
+    now = [0.0]
+    use = netuse.Use(clock=lambda: now[0])
+    use.groups.path(1)                                          # walked just now, before the terminal was opened
+    tab = tmp_path / "groups" / "user.slice" / "vte-spawn-8a1b.scope"
+    tab.mkdir()
+    (tab / "cgroup.procs").write_text("109\n")
+    one = {"sk": "s", "peer": ipaddress.ip_address("1.1.1.1"), "sent": 1, "received": 1, "inode": 109,
+           "group": os.stat(tab).st_ino}
+    monkeypatch.setattr(netuse.sockdiag, "dump", lambda: [dict(one)])
+
+    def name():
+        return use._sample([], set(), [])["sockets"]["s"][0][0]
+    assert name() == "unknown"
+    now[0] = 10.0
+    assert name() == "curl"
+
+
+def test_a_docker_that_answers_late_does_not_lower_the_first_figures(tmp_path, monkeypatch):
+    stats, _ = world(tmp_path, monkeypatch, [])
+    now = [0.0]
+
+    def carried(rx):
+        (stats / "rx_bytes").write_text(str(rx))
+        (stats / "tx_bytes").write_text("0")
+
+    def docker():
+        now[0] += 3.0
+        return []
+
+    async def sleep(seconds):
+        now[0] += seconds
+        carried(8000)
+    carried(0)
+    monkeypatch.setattr(netuse, "_docker", docker)
+    monkeypatch.setattr(netuse.sockdiag, "dump", lambda: [])
+    ctx = FakeCtx(runs=[(["ip", "-j", "addr"], "[]")])
+    answer = asyncio.run(netuse.Use(clock=lambda: now[0], sleep=sleep).read(ctx, {}))
+    assert answer["other"]["down_bps"] == 8000                  # in the one second between the two samples
 
 
 def test_the_first_reading_waits_a_second_for_two_samples(tmp_path, monkeypatch):

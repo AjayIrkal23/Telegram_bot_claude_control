@@ -1,11 +1,10 @@
 """The rows of contracts 10.5: every id is there with a backend or an action of the registry, and every row that can be
 written is written once and read back, through the real gsettings helper into a private keyfile and against a fake PC.
-`settings.list`, `.index`, `.set` and `.reset` answer in the shapes of contracts 10.3."""
-import asyncio
+`.list` and `.index` answer in the shapes of contracts 10.3."""
 import json
 
 import pytest
-from data.desktop.machine import Machine
+from data.desktop.listing import gnome_has, listed, machine, one, run, set_  # noqa: F401  (machine is a fixture)
 from data.desktop.private import keyfile
 
 from vpc.agent.areas import settings, settings_rows
@@ -45,32 +44,6 @@ PANELS = ["displays", "power", "multitasking", "appearance", "dock", "mouse", "k
           "notifications", "search", "apps", "region", "users", "accounts", "color", "sharing", "about"]
 
 
-@pytest.fixture
-def machine(tmp_path, monkeypatch):
-    made = Machine(tmp_path)
-    made.install(monkeypatch)
-    pictures = tmp_path / "data" / "backgrounds"
-    pictures.mkdir(parents=True)
-    (pictures / "own_one.png").write_bytes(b"x")
-    return made
-
-
-def run(work):
-    return asyncio.run(work)
-
-
-async def listed(machine, panel):
-    return await settings.listing(machine.ctx, {"panel": panel})
-
-
-async def one(machine, panel, row_id):
-    return next(r for r in await listed(machine, panel) if r["id"] == row_id)
-
-
-def set_(machine, row_id, value):
-    return settings.set_(machine.ctx, {"id": row_id, "value": json.dumps(value)})
-
-
 def test_every_row_of_the_contract_is_there_once():
     assert sorted(r.id for r in settings_rows.ROWS) == sorted(IDS)
     assert settings_rows.HANDLERS == {}
@@ -89,7 +62,7 @@ def test_every_row_has_a_backend_or_an_action_of_the_registry():
     assert {r.panel for r in settings_rows.ROWS} == set(PANELS)
 
 
-def test_lists_every_panel_in_the_shape_of_the_contract(machine):
+def test_lists_every_panel_in_the_shape_of_the_contract(machine):  # noqa: F811
     async def all_of_them():
         for panel in PANELS:
             rows = await listed(machine, panel)
@@ -103,12 +76,43 @@ def test_lists_every_panel_in_the_shape_of_the_contract(machine):
     run(all_of_them())
 
 
-def test_what_this_pc_lacks_is_grey_with_the_reason(machine):
+def test_one_row_that_cannot_be_read_does_not_take_the_panel_with_it(machine, monkeypatch):  # noqa: F811
+    async def broken(look, row, got):
+        raise VpcError("timeout", "fwupdmgr took too long.")
+    monkeypatch.setitem(settings.READERS, "security", broken)
+    rows = {r["id"]: r for r in run(listed(machine, "privacy"))}
+    assert rows["security"]["absent"] == "This cannot be read on mercy right now." and rows["security"]["value"] is None
+    assert rows["lock"]["value"] in (True, False) and "absent" not in rows["lock"]
+
+
+def test_a_list_row_offers_its_own_words_and_takes_no_other():
+    row = next(r for r in settings_rows.ROWS if r.id == "breaks.selected")
+    view = read.generic(row, [{"ok": True, "value": ["movement"], "type": "as"}])
+    assert [o["v"] for o in view["options"]] == ["eyesight", "movement"]
+
+
+def accent_row() -> str:
+    """GNOME 47 on has an accent colour of its own; before that the theme's colour stands for it."""
+    return "accent" if gnome_has("org.gnome.desktop.interface", "accent-color") else "accent.g"
+
+
+def test_what_this_pc_lacks_is_grey_with_the_reason(machine):  # noqa: F811
     async def look():
         assert (await one(machine, "power", "suspend.ac"))["absent"] == "Suspend is switched off on mercy."
         assert "Wayland" in (await one(machine, "displays", "frac"))["absent"]
         assert (await one(machine, "displays", "brightness"))["value"].startswith("Needs ddcutil")
-        assert [r for r in await listed(machine, "appearance") if r["id"] == "accent.g"] == []
+        ids = {r["id"] for r in await listed(machine, "appearance")}
+        assert ids & {"accent", "accent.g"} == {accent_row()}
+    run(look())
+
+
+def test_the_date_and_time_cannot_be_typed_while_the_clock_sets_itself(machine):  # noqa: F811
+    async def look():
+        row = await one(machine, "region", "time")
+        assert row["absent"] == "mercy sets its clock by itself." and row["value"] is None
+        machine.answers.append((["timedatectl", "show", "-p", "NTP", "--value"], (0, "no\n", "")))
+        row = await one(machine, "region", "time")
+        assert "absent" not in row and row["value"]
     run(look())
 
 
@@ -139,7 +143,7 @@ def writable(row):
     return not row.get("absent") and not row.get("act") and row["kind"] != "info"
 
 
-def test_every_row_that_can_be_written_is_written_once_and_read_back(machine, monkeypatch):
+def test_every_row_that_can_be_written_is_written_once_and_read_back(machine, monkeypatch):  # noqa: F811
     changed = []
 
     async def guard(ctx, kind, what, seconds, save, apply, restore, keep=None):
@@ -167,14 +171,17 @@ def test_every_row_that_can_be_written_is_written_once_and_read_back(machine, mo
                 written.append(row["id"])
         return written
     written = run(sweep())
-    assert {"night.on", "a.motion", "ws.count", "sources", "custom", "wallpaper", "style", "accent", "dock.screens",
-            "dock.autohide", "pinned", "formats", "trash.empty", "history.clear", "insights", "night.pause",
-            "icons", "dnd", "search.folders", "clock24", "xwayland.scale"} <= set(written)
+    here = {accent_row()}
+    if gnome_has("org.gnome.mutter.wayland", "xwayland-scaling-factor"):
+        here.add("xwayland.scale")
+    assert here | {"night.on", "a.motion", "ws.count", "sources", "custom", "wallpaper", "style", "dock.screens",
+                   "dock.autohide", "pinned", "formats", "trash.empty", "history.clear", "insights", "night.pause",
+                   "icons", "dnd", "search.folders", "clock24"} <= set(written)
     assert len(written) > 120
     assert "text-scaling-factor" in keyfile(machine.tmp).read_text()
 
 
-def test_a_way_back_of_a_rev_row_puts_the_old_value_back(machine, monkeypatch):
+def test_a_way_back_of_a_rev_row_puts_the_old_value_back(machine, monkeypatch):  # noqa: F811
     saved = []
 
     async def guard(ctx, kind, what, seconds, save, apply, restore, keep=None):
@@ -195,7 +202,7 @@ def test_a_way_back_of_a_rev_row_puts_the_old_value_back(machine, monkeypatch):
     run(go())
 
 
-def test_shortcuts_and_the_notifications_of_apps_are_rows_too(machine):
+def test_shortcuts_and_the_notifications_of_apps_are_rows_too(machine):  # noqa: F811
     async def go():
         await set_dynamic()
         rows = await listed(machine, "keyboard")
@@ -220,7 +227,7 @@ def test_shortcuts_and_the_notifications_of_apps_are_rows_too(machine):
     run(go())
 
 
-def test_the_index_knows_every_row_by_the_words_he_would_use(machine):
+def test_the_index_knows_every_row_by_the_words_he_would_use(machine):  # noqa: F811
     rows = run(settings.index(machine.ctx, {}))
     assert all(set(r) == {"id", "label", "panel", "words"} for r in rows)
     found = {r["id"]: r["words"] for r in rows}
@@ -229,55 +236,3 @@ def test_the_index_knows_every_row_by_the_words_he_would_use(machine):
     for word, row_id in (("blue light", "night.on"), ("dark mode", "style"), ("screen blank", "blank"),
                          ("sensitivity", "speed"), ("quiet", "dnd"), ("wallpaper", "wallpaper")):
         assert word in found[row_id].lower(), word
-
-
-def test_reset_goes_back_to_the_default_and_refuses_what_has_none(machine):
-    async def go():
-        await set_(machine, "ws.count", 9)
-        await settings.reset(machine.ctx, {"id": "ws.count"})
-        assert (await one(machine, "multitasking", "ws.count"))["value"] == 4
-        for row_id in ("power.mode", "trash.empty", "accounts"):
-            with pytest.raises(VpcError) as error:
-                await settings.reset(machine.ctx, {"id": row_id})
-            assert error.value.code == "bad_args", row_id
-    run(go())
-
-
-@pytest.mark.parametrize("row_id,value,code", [
-    ("no.such.row", True, "not_found"), ("a.motion", "yes", "bad_args"), ("a.motion", 1, "bad_args"),
-    ("ws.count", 99, "bad_args"), ("ws.count", 0, "bad_args"), ("ws.count", 2.5, "bad_args"),
-    ("speed", float("inf"), "bad_args"), ("speed", -2, "bad_args"),
-    ("style", "neon", "bad_args"), ("pinned", ["evil.desktop"], "bad_args"), ("pinned", "x", "bad_args"),
-    ("a.cross.color", "red; rm", "bad_args"), ("power.mode", "performance", "bad_args"),
-    ("accounts", "x", "bad_args"), ("trash.empty", False, "bad_args"), ("suspend.ac", "nothing", "not_supported"),
-    ("custom", [{"name": "a", "command": "b\nc", "binding": ""}], "bad_args"),
-    ("custom", [{"name": "a", "command": "b", "binding": "x y"}], "bad_args"),
-])
-def test_settings_set_takes_only_a_row_of_the_list_and_a_value_of_its_kind(machine, row_id, value, code):
-    with pytest.raises(VpcError) as error:
-        run(set_(machine, row_id, value))
-    assert error.value.code == code
-
-
-def test_a_value_that_is_no_json_is_refused(machine):
-    with pytest.raises(VpcError) as error:
-        run(settings.set_(machine.ctx, {"id": "a.motion", "value": "{"}))
-    assert error.value.code == "bad_args"
-
-
-def test_a_value_that_the_pc_does_not_keep_is_said(machine, monkeypatch):
-    async def refuses(ctx, ops, env=None):
-        return [{"ok": True, "value": True, "type": "b", "user": False, "writable": True} for _ in ops]
-    monkeypatch.setattr(write.gs, "batch", refuses)
-
-    with pytest.raises(VpcError, match="did not keep"):
-        run(set_(machine, "a.motion", False))
-
-
-def test_every_call_reads_again_so_a_change_at_the_pc_shows(machine):
-    async def go():
-        assert (await one(machine, "mouse", "natural"))["value"] is False
-        await read.gs.batch(machine.ctx, [{"op": "write", "schema": "org.gnome.desktop.peripherals.mouse",
-                                           "key": "natural-scroll", "value": True}])
-        assert (await one(machine, "mouse", "natural"))["value"] is True
-    run(go())

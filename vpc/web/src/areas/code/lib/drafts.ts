@@ -6,7 +6,8 @@ export interface Drafts {
   all(): Promise<Map<string, Draft>>;
   /** false: this browser keeps nothing. */
   put(path: string, draft: Draft): Promise<boolean>;
-  drop(path: string): Promise<void>;
+  /** Only while it is still this text: a second window may have written since. */
+  drop(path: string, text: string): Promise<void>;
   clear(): Promise<void>;
 }
 
@@ -67,6 +68,9 @@ export class DraftStore implements Drafts {
   }
 
   put = (path: string, draft: Draft): Promise<boolean> => this.#next(async (store) => { await done(store.put(draft, path)); return true; }, 'readwrite', false);
-  drop = (path: string): Promise<void> => this.#next<void>(async (store) => { await done(store.delete(path)); }, 'readwrite', undefined);
+  // Read and deleted in one transaction: another window cannot write in between.
+  drop = (path: string, text: string): Promise<void> => this.#next<void>(async (store) => {
+    if ((await done(store.get(path) as IDBRequest<Draft | undefined>))?.text === text) await done(store.delete(path));
+  }, 'readwrite', undefined);
   clear = (): Promise<void> => this.#next<void>(async (store) => { await done(store.clear()); }, 'readwrite', undefined);
 }

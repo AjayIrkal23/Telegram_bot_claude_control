@@ -82,6 +82,13 @@
   }
 }
 
+/* Around the grip: a frame around all that a finger may touch lies across the picture and against the controls. A system with
+   forced colours draws the transparent one. */
 .edge:focus-visible {
-  outline-offset: -2px;
+  outline: 2px solid transparent;
+}
+
+.edge:focus-visible > span {
+  outline: 2px solid var(--line);
+  outline-offset: 2px;
 }

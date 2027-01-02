@@ -24,7 +24,9 @@ OLD, APART, LIST_WAIT = 5.0, 1.0, 10.0   # LIST_WAIT: containers and own address
 
 
 def _unescape(text: str) -> str:
-    return re.sub(r"\\x([0-9a-f]{2})", lambda hit: chr(int(hit[1], 16)), text)
+    """systemd writes each byte of another letter by itself: `\\xc3\\xa9` is one é."""
+    return re.sub(r"(?:\\x[0-9a-f]{2})+",
+                  lambda hit: bytes.fromhex(hit[0].replace("\\x", "")).decode("utf-8", "replace"), text)
 
 
 def label(name: str, cgroup: str, containers: dict[str, str]) -> tuple[str, str]:
@@ -112,13 +114,15 @@ class Use:
         wanted: dict[str, set[int]] = {}
         for one in crossing:
             one["cgroup"] = self.groups.path(one["group"])
-            if one["inode"] and needs_program(one["cgroup"]):
+            # a group that is not known yet (a new terminal) waits: each socket is looked for only once
+            if one["inode"] and one["cgroup"] and needs_program(one["cgroup"]):
                 wanted.setdefault(one["cgroup"], set()).add(one["inode"])
         self.owners.find(wanted, {s["inode"] for s in every})
         names = {ident: name for ident, name, _ in containers}
         found = {s["sk"]: (label(self.owners.names.get(s["inode"], ""), s["cgroup"], names), s["sent"], s["received"])
                  for s in crossing}
-        apart = {name: namespace(ident) for ident, name, mode in containers if mode != "host"}
+        apart = {name: namespace(ident) for ident, name, mode in containers
+                 if mode != "host" and not mode.startswith("container:")}     # its figures are the other one's
         total = counters.counters()
         return {"sockets": found, "containers": {name: now for name, now in apart.items() if now},
                 "ports": (sum(rx for rx, _ in total.values()), sum(tx for _, tx in total.values()))}
@@ -161,7 +165,8 @@ class Use:
     async def read(self, ctx, args: dict) -> dict:
         async with self.lock:
             if self.last is None or self.clock() - self.last[0] > OLD:
-                self.last = (self.clock(), await self.take(ctx))
+                first = await self.take(ctx)
+                self.last = (self.clock(), first)           # after it, for Docker may take seconds to answer
                 await self.sleep(APART)
             sample, at = await self.take(ctx), self.clock()
             answer = self.figure(self.last[1], sample, max(at - self.last[0], 0.001))

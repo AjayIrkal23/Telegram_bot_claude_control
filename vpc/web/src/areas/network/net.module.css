@@ -1,9 +1,10 @@
 /* What the network pages have beside the kit. Colours, corners and times are the tokens of the core. */
+/* Rows stand at the edge of the column, so nothing here has a side padding of its own. */
 .buttons {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-8);
-  padding: var(--space-12) var(--space-16);
+  padding: var(--space-12) 0;
 }
 
 .buttons > * {
@@ -14,20 +15,55 @@
   margin-top: var(--space-20);
 }
 
-.above {
+/* Four choices: with a large font on a narrow phone the kit's room beside each word is more than the window has. */
+.four button[role='tab'] {
+  padding: 0 var(--space-8);
+}
+
+/* Rows of a list in which some end in a button and some do not: all are as high as one whose button has the room that the kit gives it.
+   With a large font three buttons leave no room for the words before them: then they stand below. */
+.apart [data-card] > * {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.apart [data-card] > * > :first-child {
+  flex-basis: 8rem;
+  min-height: calc(var(--target) + 2 * var(--space-4));
+}
+
+/* The note below keeps its distance from the last row, as the rows keep theirs; a list that ends in "Show all" has it already. */
+.apart [data-card]:not(:has(> .buttons)) + p {
+  padding-top: var(--space-8);
+}
+
+.above,
+.failed:not(:empty) {
   margin-bottom: var(--space-20);
 }
 
 .note {
-  padding: var(--space-8) var(--space-16) 0;
+  padding: var(--space-8) 0 0;
   color: var(--hint);
   font-size: var(--size-note);
   overflow-wrap: anywhere;
 }
 
+.whose {
+  padding-bottom: var(--space-12);
+  overflow-wrap: anywhere;
+}
+
+/* A line of its own in the foot of a sheet, above its button. */
+.whole {
+  flex-basis: 100%;
+}
+
+/* `wrong` is what failed, `warn` what he should know before he goes on: both need him, and neither is what the red of the app says. */
+.wrong,
 .warn {
-  padding: var(--space-12) var(--space-16);
-  color: var(--danger);
+  padding: var(--space-12) 0;
+  color: var(--warn);
   font-size: var(--size-note);
   overflow-wrap: anywhere;
 }
@@ -62,41 +98,91 @@
 }
 
 .pad {
-  padding: var(--space-8) var(--space-16);
+  padding: var(--space-8) 0;
+}
+
+/* The fields of the kit among those of a sheet: the same label, and a value that is longer than its field ends in points. */
+.fields form > label {
+  color: var(--text);
+  font-size: inherit;
+}
+
+.fields input {
+  text-overflow: ellipsis;
+}
+
+.held {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+/* The first row may be marked, and its ground began at the button above it. */
+.list {
+  margin-top: var(--space-8);
+}
+
+/* An answer that names what he typed, which may be a host name of 253 letters. */
+.said {
+  overflow-wrap: anywhere;
+}
+
+.mono {
+  font-family: var(--mono);
+  font-size: var(--size-mono);
 }
 
 .stale {
   color: var(--hint);
 }
 
-.figure {
-  font-size: var(--size-figure);
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
+/* The ring of the kit's buttons, for a choice that the PC has not confirmed. */
+.ring {
+  width: 16px;
+  height: 16px;
+  border: 2px solid currentcolor;
+  border-top-color: transparent;
+  border-radius: 50%;
+  animation: spin var(--spin) linear infinite;
 }
 
-.gauge {
+/* A weak signal is a dot; the faint fan behind it says what the dot is. */
+.signal {
   display: grid;
-  justify-items: center;
-  gap: var(--space-8);
-  padding: var(--space-20) var(--space-16);
-  text-align: center;
 }
 
-.figures {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-8);
-  padding: var(--space-8) 0;
+.signal > * {
+  grid-area: 1 / 1;
+}
+
+.signal > :first-child {
+  opacity: 0.25;
 }
 
 .spark {
   width: 100%;
-  padding: 0 var(--space-16) var(--space-8);
+  padding: 0 0 var(--space-8);
 }
 
 .table {
   overflow-x: auto;
+}
+
+/* What goes on beyond the right edge fades out there until he has pushed the table to its end. One that fits has nothing to push and
+   no fade, and a browser without this cuts as before. */
+@supports (animation-timeline: scroll()) {
+  .table {
+    animation: beyond linear;
+    animation-timeline: scroll(self inline);
+  }
+}
+
+@keyframes beyond {
+  from,
+  90% {
+    mask-image: linear-gradient(to left, transparent, #000 3rem);
+  }
 }
 
 .table table {
@@ -108,7 +194,6 @@
 .table th,
 .table td {
   padding: var(--space-8) var(--space-12);
-  border-bottom: var(--hairline);
   text-align: left;
   white-space: nowrap;
 }
@@ -116,6 +201,11 @@
 .table th {
   color: var(--hint);
   font-weight: 600;
+}
+
+.table th:first-child,
+.table td:first-child {
+  padding-left: 0;
 }
 
 .password {

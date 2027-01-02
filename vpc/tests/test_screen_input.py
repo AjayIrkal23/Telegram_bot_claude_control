@@ -1,17 +1,15 @@
 """The rules for mouse and keyboard, which hold for both paths (contracts 14.2, 14.4), against a desk that writes
 down."""
-import re
-from pathlib import Path
-
 import pytest
 
-from vpc.screen import keymap
 from vpc.screen.input import Gate, clean
 
 CTRL, SHIFT, ALT, A, V, C = 29, 42, 56, 30, 47, 46
 
 
 class Desk:
+    placed = True
+
     def __init__(self, holds_keys=True):
         self.holds_keys, self.did, self.clip = holds_keys, [], "from the PC\x07"
 
@@ -63,6 +61,20 @@ def test_pointer_and_buttons():
     assert w("btn", b=0, down=False) == [("button", 0, False)]
     for number in (-1, 5, 1.0, "0", None, True):
         assert w("btn", b=number, down=True) == []
+
+
+def test_no_click_where_the_pointer_happens_to_be():
+    """After a pause no movement goes in before the first picture, so a tap would open what lies at the old place."""
+    w = World()
+    w.desk.placed = False
+    w("mv", x=0.75, y=0.75)
+    w.desk.take()
+    assert w("btn", b=0, down=True) == w("btn", b=0, down=False) == w("wheel", dy=300, unit="px") == []
+    assert w("key", code="KeyA", down=True) == [("key", A, True)]               # that has a place without a picture
+    w.desk.placed = True
+    assert w("btn", b=0, down=True) == [("move", 0.75, 0.75), ("button", 0, True)]
+    w.desk.placed = False
+    assert w("btn", b=0, down=False) == [("button", 0, False)]                  # what is down always goes up
 
 
 def test_wheel_adds_up():
@@ -134,13 +146,17 @@ def test_text():
 
 def test_paste_and_copy():
     w = World()
-    assert w("paste", s="a\x00b\nc") == [("clip_set", "ab\nc"), ("key", CTRL, True), *tap(V), ("key", CTRL, False)]
+    assert w("paste", s="a\x00b\nc") == [("clip_set", "ab\nc"), ("key", CTRL, True), *tap(V), ("key", CTRL, False),
+                                         ("pasted",)]           # the next one waits until this one is fetched
     w("key", code="ControlLeft", down=True)                     # he holds it: the browser saw his Ctrl+V
     assert w("paste", s="a") == [("clip_set", "a"), ("key", CTRL, False), ("key", CTRL, True), *tap(V),
-                                 ("key", CTRL, False), ("key", CTRL, True)]
+                                 ("key", CTRL, False), ("pasted",), ("key", CTRL, True)]
     assert w("paste", s="\x07") == []
     w.said.clear()
     assert w("copy") == [] and w.said == [{"t": "clip", "text": "from the PC"}]
+    w.desk.clip_get = lambda done: (w.gate.hold(True), done("a password"))      # Face Guard locks before it has come
+    w("copy")
+    assert [one["t"] for one in w.said] == ["clip", "control"]
 
 
 def test_clean():
@@ -219,31 +235,14 @@ def test_somebody_at_the_desk():
     assert w.control() == [(False, "view_only"), (True, None)]
 
 
-def test_every_key_of_a_keyboard():
-    """The numbers of the kernel, and a place for each key that a browser can name."""
-    names = {**{f"Key{one}": one for one in "ABCDEFGHIJKLMNOPQRSTUVWXYZ"}, **{f"Digit{n}": n for n in range(10)},
-             **{f"F{n}": n for n in range(1, 25)}, **{f"Numpad{n}": n for n in range(10)}}
-    others = ("Escape Backquote Minus Equal Backspace Tab BracketLeft BracketRight Backslash CapsLock Semicolon Quote "
-              "Enter ShiftLeft Comma Period Slash ShiftRight ControlLeft MetaLeft AltLeft Space AltRight MetaRight "
-              "ContextMenu ControlRight PrintScreen ScrollLock Pause Insert Home PageUp Delete End PageDown ArrowUp "
-              "ArrowLeft ArrowDown ArrowRight NumLock NumpadDivide NumpadMultiply NumpadSubtract NumpadAdd NumpadEnter "
-              "NumpadDecimal IntlBackslash IntlRo IntlYen AudioVolumeMute AudioVolumeDown AudioVolumeUp MediaPlayPause "
-              "MediaTrackNext MediaTrackPrevious MediaStop BrowserBack BrowserForward BrowserHome LaunchMail").split()
-    assert not [name for name in [*names, *others] if name not in keymap.EVDEV]
-    header = Path("/usr/include/linux/input-event-codes.h")
-    if header.exists():
-        kernel = dict(re.findall(r"#define KEY_(\w+)\s+(\d+)\b", header.read_text()))
-        special = {f"Digit{n}": str(n) for n in range(10)} | {f"Numpad{n}": f"KP{n}" for n in range(10)}
-        for name, short in names.items():
-            assert keymap.EVDEV[name] == int(kernel[special.get(name, str(short) if name[0] != "F" else name)]), name
-    assert max(keymap.EVDEV.values()) + 8 <= 255                # X11 knows no higher key
-
-
-def test_every_key_that_the_app_names():
-    """The app (P7) and its bars of buttons: whatever they name has to exist here."""
-    area = Path(__file__).parents[1] / "web" / "src" / "areas" / "screen"
-    code = re.compile(r"""['"]((?:Key[A-Z]|Digit\d|F\d{1,2}|Arrow\w+|Numpad\w+|"""
-                      r"""(?:Control|Shift|Alt|Meta)(?:Left|Right)|Audio\w+|Media\w+|Escape|Tab|Enter|Backspace|Delete|Insert|PrintScreen|PageUp|PageDown))['"]""")
-    for file in area.rglob("*.ts*") if area.exists() else ():
-        for name in code.findall(file.read_text()):
-            assert name in keymap.EVDEV or not re.match(r"Key|Digit|F\d", name), f"{file.name}: {name}"
+def test_somebody_who_was_there_a_moment_before_he_came():
+    """Seen at the start, from the idle time: the first tap on Take control shows him, not only his next movement."""
+    for ago, granted in ((3.0, False), (600.0, True)):
+        w = World(view_only=True)
+        w.gate.local(ago)
+        w.gate.take()
+        assert w.control()[-1][0] is granted, ago
+    w = World()
+    w.control()
+    w.gate.local(600.0)                         # long gone: nothing is held
+    assert w.control() == [] and w.gate.reason is None

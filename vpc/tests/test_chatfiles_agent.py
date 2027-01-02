@@ -96,6 +96,18 @@ def test_folders_that_he_allows(here):
     here(work)
 
 
+def test_a_damaged_list_of_folders_is_written_anew(here):
+    async def work(w):
+        file = Path(w.dir, "chat-folders.json")
+        b = await w.browser(unlocked=True)
+        code = str(w.home / "CODE")
+        for damaged in ("[]", "5", '{"folders": 5}', '{"folders": [3, null]}', "no JSON"):
+            file.write_text(damaged)
+            assert (await b.req("chat.folder", path=code, on=True))["data"] == {"folders": [code]}, damaged
+            assert json.loads(file.read_text()) == {"folders": [code]}
+    here(work)
+
+
 def test_every_device_sees_how_long_it_lasts(here):
     async def work(w):
         phone, laptop = await w.browser(unlocked=True), await w.browser("laptop", unlocked=True)

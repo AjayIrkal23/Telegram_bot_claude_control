@@ -20,7 +20,9 @@ export type DialogsProps = {
   /** Something was changed; `job` when the PC still works on it. */
   onDone: (made?: { job?: string }) => void;
   onFail: (error: unknown, items: Item[]) => void;
-  onSizes: () => void; onAll: () => unknown; onEnter: (ref: Ref) => void;
+  /** Null where there is nothing to select. */
+  onAll: (() => unknown) | null;
+  onSizes: () => void; onEnter: (ref: Ref) => void;
   /** Files of this device that should go into the folder. */
   onPicked: (picked: Picked) => void;
 };

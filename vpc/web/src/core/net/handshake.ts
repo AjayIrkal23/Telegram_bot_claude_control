@@ -1,7 +1,7 @@
-import { b64u, codeBytes, lp, unb64u } from '../lib/bytes.ts';
-import { deviceId, hmac, random, sha256, sign, webNumber } from '../lib/crypto.ts';
+import { b64u, codeBytes, lp, unb64u, type Bytes } from '../lib/bytes.ts';
+import { deviceId, hmac, random, sealLogin, sha256, sign, webNumber } from '../lib/crypto.ts';
 import type { Pc } from '../types/pc.ts';
-import type { DeviceKey, Hello, Pairing, Platform, Ready } from '../types/wire.ts';
+import type { DeviceKey, Hello, NumberWho, Pairing, Platform, Ready } from '../types/wire.ts';
 import { VpcError } from './error.ts';
 import { Wire } from './wire.ts';
 
@@ -10,6 +10,8 @@ export type Greeted = { wire: Wire; hello: Hello };
 
 const PROTOCOL = 1;
 const NUMBER_S = 5 * 60;
+const LOGIN_MS = 30_000;     // the slow hash, and others that sign in at the same time
+const SWEEP_MS = 2000;       // the PC looks every second for numbers that ran out; the rest is the way here
 
 /** Opens a socket and waits for the PC to say who it is. Until then nothing is sent. */
 export async function greet(pc: Pc): Promise<Greeted> {
@@ -28,9 +30,11 @@ export async function greet(pc: Pc): Promise<Greeted> {
 /** `init_data` goes along only where Telegram gave it, exactly as it came. */
 const initData = (door: Door) => (door.initData ? { init_data: door.initData } : {});
 
-export async function authenticate({ wire, hello }: Greeted, pc: Pc, pairing: Pairing, door: Door): Promise<Ready> {
+/** `pass`: a browser that signed in at another PC goes in with the pass of that PC, and says which key it is (25.3). */
+export async function authenticate({ wire, hello }: Greeted, pc: Pc, pairing: Pairing, door: Door, pass?: string): Promise<Ready> {
   const sig = await sign(pairing.key, lp('vpc1 auth', pc.host, unb64u(hello.nonce)));
-  wire.send({ t: 'auth', device: pairing.device, sig, platform: door.platform, ...initData(door) });
+  wire.send({ t: 'auth', device: pairing.device, sig, platform: door.platform, ...initData(door),
+    ...(pass ? { pub: b64u(pairing.key.pub), pass } : {}) });
   const ready = await wire.expect('ready') as unknown as Ready;
   if (ready.root_pub !== b64u(pairing.rootPub)) {
     throw new VpcError('key_changed', `${pc.name} shows another key than the one this device knows.`, { refused: true });
@@ -38,13 +42,31 @@ export async function authenticate({ wire, hello }: Greeted, pc: Pc, pairing: Pa
   return ready;
 }
 
+/**
+ * Contracts 25.2: the name and the password, sealed for this socket and for this browser's key. Gives the id under which
+ * the PC keeps this browser now; after it, `auth` goes over the same socket.
+ */
+export async function loginByPassword(
+  { wire, hello }: Greeted, key: DeviceKey, rootPub: Bytes,
+  who: { user: string; password: string; own: boolean; window?: string; browser: string; os: string },
+): Promise<string> {
+  const nonce = unb64u(hello.nonce);
+  const { user, password, window: code, browser, os, own } = who;
+  wire.send({
+    t: 'login', pub: b64u(key.pub), sig: await sign(key, lp('vpc1 login try', hello.host, nonce)), browser, os, own,
+    ...(code ? { window: code } : {}), seal: await sealLogin(rootPub, nonce, hello.host, key.pub, user, password),
+  });
+  return (await wire.expect('signed_in', LOGIN_MS)).device;
+}
+
 /** Contracts 5.2: both sides prove that they know the code, and the PC's key is pinned. */
 export async function pairByCode({ wire, hello }: Greeted, pc: Pc, key: DeviceKey, code: string, label: string, door: Door): Promise<Pairing> {
   const secret = codeBytes(code);
-  if (!secret) throw new VpcError('bad_args', 'That is not a code: it has 26 letters and digits.');
+  // The fields send 26 characters only: what fails then is the last one, of which a code uses three bits.
+  if (!secret) throw new VpcError('bad_args', 'That is not a code: its last character is wrong. Check it, or ask for a new one.');
   const host = hello.host;
   wire.send({
-    t: 'pair', pub: b64u(key.pub), label: label.slice(0, 40), platform: door.platform, ...initData(door),
+    t: 'pair', pub: b64u(key.pub), label: [...label].slice(0, 40).join(''), platform: door.platform, ...initData(door),
     mac: await hmac(secret, lp('vpc1 pair', host, key.pub)),
   });
   const paired = await wire.expect('paired');
@@ -60,12 +82,14 @@ export type Asked = { req: string; number: string; until: number; rootPub: strin
 
 /** Contracts 5.3, up to the number on the screen. */
 export async function askByNumber(
-  { wire, hello }: Greeted, key: DeviceKey, who: { browser: string; os: string; own: boolean },
+  { wire, hello }: Greeted, key: DeviceKey, who: NumberWho,
 ): Promise<Asked> {
   const nB = random(32);
-  wire.send({ t: 'web_begin', pub: b64u(key.pub), commit: b64u(await sha256(lp('vpc1 web commit', hello.host, key.pub, nB))) });
+  const { window: code, ...about } = who;
+  const commit = b64u(await sha256(lp('vpc1 web commit', hello.host, key.pub, nB)));
+  wire.send({ t: 'web_begin', pub: b64u(key.pub), commit, ...(code ? { window: code } : {}) });
   const challenge = await wire.expect('web_challenge');
-  wire.send({ t: 'web_reveal', req: challenge.req, n_b: b64u(nB), ...who });
+  wire.send({ t: 'web_reveal', req: challenge.req, n_b: b64u(nB), ...about });
   const wait = await wire.expect('web_wait');
   const left = wait.expires - Date.now() / 1000;
   return {
@@ -81,9 +105,9 @@ export async function resumeNumber({ wire, hello }: Greeted, key: DeviceKey, ask
   wire.send({ t: 'web_resume', req: asked.req, sig });
 }
 
-/** Waits for his answer on the phone. */
+/** Waits for his answer on the phone. A number that ran out is answered like a no, so only the time tells the two apart. */
 export async function numberAnswer(wire: Wire, key: DeviceKey, asked: Asked, own: boolean): Promise<Pairing> {
   const result = await wire.expect('web_result', Math.max(1000, asked.until - Date.now()));
-  if (!result.approved) throw new VpcError('refused', 'Not allowed.', { refused: true });
+  if (!result.approved) throw new VpcError('refused', 'Not allowed.', { refused: Date.now() < asked.until - SWEEP_MS });
   return { key, device: await deviceId(key.pub), rootPub: unb64u(asked.rootPub), own };
 }

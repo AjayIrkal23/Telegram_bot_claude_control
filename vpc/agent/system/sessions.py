@@ -38,15 +38,20 @@ async def _idle(ctx) -> int | None:
 async def rows(ctx) -> list[dict]:
     # the plain list: `--output=json` gives a table on systemd 259, and only the first column is needed
     rc, out, _ = await ctx.run(["loginctl", "list-sessions", "--no-legend"], timeout=5)
-    listed = [line.split()[0] for line in out.splitlines() if line.strip()] if rc == 0 else []
+    if rc != 0:
+        raise VpcError("failed", f"{ctx.pc} did not say who is logged in.")
+    listed = [line.split()[0] for line in out.splitlines() if line.strip()]
     if not listed:
         return []
     mine = await display_session(ctx)
     rc, out, _ = await ctx.run(["loginctl", "show-session", *listed, *_PROPS], timeout=5)    # one program for all
+    blocks = [dict(line.split("=", 1) for line in block.splitlines() if "=" in line) for block in out.split("\n\n")]
+    if rc != 0:                                     # it stops at one that has just ended: each by itself then
+        blocks = [await _show(ctx, session) for session in listed]
     found = []
-    for block in out.split("\n\n") if rc == 0 else []:
-        props = dict(line.split("=", 1) for line in block.splitlines() if "=" in line)
-        if props.get("Class") != "user":            # the manager of a user, the greeter: nobody sits there
+    for props in blocks:
+        # not the manager of a user or the greeter: nobody sits there. systemd 256 has more kinds (`user-early`: root)
+        if not props.get("Class", "").startswith("user"):
             continue
         session = props.get("Id", "")
         found.append({"id": session, "user": props.get("Name", ""), "type": props.get("Type", ""),
@@ -57,7 +62,8 @@ async def rows(ctx) -> list[dict]:
 
 
 async def read(ctx, args) -> dict:
-    return {"rows": await rows(ctx)}
+    # who is logged in: `closing` has left. `power.impact` still counts it, because a restart ends what runs on.
+    return {"rows": [row for row in await rows(ctx) if row["state"] != "closing"]}
 
 
 async def users(ctx, args) -> dict:

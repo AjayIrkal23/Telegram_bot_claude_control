@@ -6,9 +6,10 @@ from datetime import datetime
 from vpc.common.protect_rules import SSH
 from vpc.common.protocol import VpcError
 
-from .common import out, plain, write
+from .common import out, plain, turn, write
 
 PERIODIC = "/etc/apt/apt.conf.d/20auto-upgrades"
+EFFECTIVE = ["apt-config", "dump", "APT::Periodic::Unattended-Upgrade"]
 UPGRADER = "/usr/bin/unattended-upgrade"
 ACCOUNTS = "org.freedesktop.Accounts"
 NM = ["org.freedesktop.NetworkManager", "/org/freedesktop/NetworkManager", "org.freedesktop.NetworkManager"]
@@ -86,18 +87,31 @@ async def auto_updates(rctx, args: dict, secret: dict) -> None:
     """Off stops the installing only: the lists are fetched as before, so the page Updates stays right."""
     if args["on"] and not os.path.exists(UPGRADER):
         raise VpcError("not_supported", f"{rctx.config.pc} has no program for automatic updates.")
+    wanted = {"Update-Package-Lists": "1", "Unattended-Upgrade": "1"} if args["on"] else {"Unattended-Upgrade": "0"}
+    async with turn(rctx, "updates"):
+        await write(rctx, PERIODIC, _periodic(wanted).encode("utf-8", "surrogateescape"))
+        # apt reads many files and takes the last word: another one may decide this
+        found = re.search(r'Unattended-Upgrade "([^"]*)"', await out(rctx, EFFECTIVE))
+    if found and found[1] != wanted["Unattended-Upgrade"]:
+        raise VpcError("failed", f"Automatic updates are still {'off' if args['on'] else 'on'}: apt takes that setting "
+                                 "from another place in /etc/apt/apt.conf.d.")
+
+
+def _periodic(wanted: dict[str, str]) -> str:
+    """The file as it is, with these values in it."""
     try:
         with open(PERIODIC, encoding="utf-8", errors="surrogateescape") as file:
             text = file.read()
     except FileNotFoundError:
         text = ""
-    wanted = {"Update-Package-Lists": "1"} if args["on"] else {}
-    for key, value in {**wanted, "Unattended-Upgrade": "1" if args["on"] else "0"}.items():
+    if text and not text.endswith("\n"):
+        text += "\n"                        # else an added line could become part of a note on the last one
+    for key, value in wanted.items():
         line = f'APT::Periodic::{key} "{value}";'
         text, there = re.subn(rf'^[ \t]*APT::Periodic::{key}\s+"[^"]*";', line, text, flags=re.M)
         if not there:
             text += f"{line}\n"
-    await write(rctx, PERIODIC, text.encode("utf-8", "surrogateescape"))
+    return text
 
 
 async def report_problems(rctx, args: dict, secret: dict) -> None:

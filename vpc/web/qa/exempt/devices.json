@@ -1,0 +1,4 @@
+{
+  "src/areas/devices/values.tsx#BluetoothValue": "Returns plain words or null, so the check build records no element of it. src/areas/devices/values.test.tsx reads the words on the settings list.",
+  "src/areas/devices/values.tsx#SoundValue": "Returns plain words or null, so the check build records no element of it. src/areas/devices/values.test.tsx reads the words on the settings list."
+}

@@ -7,6 +7,7 @@ import os
 from vpc.common.protocol import VpcError, b64u, lp
 
 from . import houses, keys
+from .guesses import Door, Window
 
 LIFE, TEN_MINUTES, HOUR, DAY = 300, 600, 3600, 86400
 IN_TEN_MINUTES, A_DAY, AT_ONCE, FROM_ONE_PLACE = 20, 100, 10, 5
@@ -21,8 +22,7 @@ class Request:
         self.id, self.nonce_p = b64u(os.urandom(16)), os.urandom(32)
         self.nonce, self.pub, self.commit, self.addr, self.origin, self.end = nonce, pub, commit, addr, origin, end
         self.number = ""                        # known once the browser has shown its half
-        self.name = self.os = ""
-        self.own = False
+        self.name, self.os, self.own = "", "", False
         self.device: str | None = None          # approved
 
 
@@ -30,9 +30,10 @@ class Web:
     def __init__(self, core):
         self.core, self.config, self.clock, self.store = core, core.config, core.clock, core.store
         self._waiting: dict[str, Request] = {}
-        self._from: list[tuple[str, float]] = []        # where the last requests came from, and when
+        self._door = Door(A_DAY, IN_TEN_MINUTES, AT_ONCE, FROM_ONE_PLACE)
         self._question: float | None = None     # since when the present question waits for his answer
-        self._asked_for = False                 # he opened the door for it himself
+        self._asked_for, self._boxes = False, {}        # he opened the door for it himself; the chat messages of it
+        self.window = Window(core.clock)        # the 8 digits of the ten minutes that he opened
 
     @property
     def _state(self) -> dict:
@@ -56,33 +57,23 @@ class Web:
 
     # the steps of 5.3
 
-    def begin(self, nonce: str, pub: str, commit: str, addr: str, origin: str) -> dict:
+    def begin(self, nonce: str, pub: str, commit: str, addr: str, origin: str, window: str | None = None) -> dict:
         self._may_ask(origin)
         self.core.sessions.check_nonce(nonce)
         point, commit_b, now = keys.raw(pub, 65, "pub"), keys.raw(commit, 32, "commit"), self.clock.now()
         keys.public_key(point)
-        times = [t for t in self._state["times"] if now - t < DAY]
-        self._share(houses.house(addr), times, now)
+        times = [t for t in self._state["times"] if now - abs(t) < (DAY if t > 0 else TEN_MINUTES)]
+        here = houses.house(addr)
+        if not self.window.fits(window, here):      # his own has places and counts of its own
+            known = here in houses.lately(self.core.devices.all.values(), now)
+            if gone := self._door.share(here, known, times, list(self._live().values()), now):
+                self._gone(gone)
         with self.store.edit("state") as new:
-            new["web"]["times"] = [*times, now]
+            new["web"]["times"] = [*times, -now]        # below zero: it has not shown its half yet
         request = Request(nonce, point, commit_b, addr, origin, now + LIFE)
         self._waiting[request.id] = request
         self.core.sessions.keep_nonce(nonce, request.end)
         return {"req": request.id, "root_pub": b64u(self.core.key.public), "nonce_p": b64u(request.nonce_p)}
-
-    def _share(self, here: str, times: list[float], now: float) -> None:
-        """The limits make the number strong, so they hold for everybody. But a quarter of each is kept for places from
-        which he has logged in lately, and one other place gets five: strangers cannot use all of it up for him."""
-        self._from = [(place, t) for place, t in self._from if now - t < TEN_MINUTES]
-        known = here in houses.lately(self.core.devices.all.values(), now)
-        recent = sum(now - t < TEN_MINUTES for t in times)
-        for count, limit in ((len(times), A_DAY), (recent, IN_TEN_MINUTES), (len(self._live()), AT_ONCE)):
-            if count >= (limit if known else limit - limit // 4):
-                raise VpcError("busy", "Too many browsers have asked. Try again in ten minutes, or connect with a "
-                                       "code.")
-        if not known and sum(place == here for place, _ in self._from) >= FROM_ONE_PLACE:
-            raise VpcError("busy", "Too many browsers have asked from here. Try again in ten minutes.")
-        self._from.append((here, now))
 
     def reveal(self, nonce: str, req: str, n_b: str, browser: str, os: str, own: bool, addr: str,
                origin: str) -> dict:
@@ -101,6 +92,8 @@ class Web:
         digest = hashlib.sha256(lp("vpc1 web number", both)).digest()
         request.number = f"{int.from_bytes(digest[:8], 'big') % 10**8:08d}"
         request.name, request.os, request.own = browser, os, own
+        with self.store.edit("state") as new:
+            new["web"]["times"] = [*new["web"]["times"], self.clock.now()]      # from here it counts for the day
         self._waiting[req] = request
         self.core.audit.write("web_ask", {"browser": self._name(request), "addr": addr})
         self._ask()
@@ -125,6 +118,9 @@ class Web:
         digits = "".join(c for c in number if c in "0123456789")
         if len(digits) != 8 or set(number) - set("0123456789 "):
             raise VpcError("bad_args", "The number has 8 digits.")
+        let_in = [r for r in self._live().values() if r.device in self.core.devices.all]
+        if any(hmac.compare_digest(r.number, digits) for r in let_in):
+            return                              # typed twice (two phones, a retry): it is done already
         with self.store.edit("state", closing=True) as new:
             new["web"]["wrong"] += 1
             if new["web"]["wrong"] >= WRONG_NUMBERS:
@@ -140,10 +136,11 @@ class Web:
             new["web"].update(wrong=0, unanswered=0, stop_until=0, hold=False, open_until=0)
         request = fits[0]
         name = self._name(request)
-        device = self.core.devices.add(request.pub, name, "web", request.os, request.origin, name, not request.own)
+        device = self.core.devices.enter(      # a browser that signed in gets control here, and keeps its login
+            request.pub, name, request.os, "web", control=True, login=None, origin=request.origin,
+            temp=not request.own, browser=name,
+            pin_at=self.clock.now() if with_pin else 0)["id"]       # the PIN of today was typed for this very browser
         self.core.devices.seen(device, request.addr)
-        if with_pin:                            # the PIN of today was typed for this very browser
-            self.core.devices.change(device, pin_at=self.clock.now())
         request.device, self._question = device, None
         request.end = max(request.end, self.clock.now() + 60)       # let in at the last moment, it still gets in
         self.core.sessions.keep_nonce(request.nonce, request.end)
@@ -153,22 +150,37 @@ class Web:
         self.core.notices.web_added(name, device)
         self.core.emit({"event": "web_result", "req": request.id, "approved": True, "device": device})
 
-    def deny(self, req: str) -> None:
-        """"Not me": whoever waits is sent away, and nobody asks again until he opens the door for it."""
+    def deny(self, req: str) -> bool:
+        """"Not me": whoever waits is sent away, and nobody asks again until he opens the door for it. True when the
+        browser that asked had come in with the password: then that is shut too (25.5)."""
+        request = self._waiting.get(req)
         try:
             with self.store.edit("state", closing=True) as new:
                 new["web"].update(hold=True, open_until=0)
         finally:
             self.core.audit.write("web_deny", {"req": req})
             self.drop_all(delete=False)
+        if not request:
+            return False
+        device = keys.device_id(request.pub)
+        entry = self.core.devices.all.get(device)
+        had_login = bool(entry and entry.get("login"))
+        if request.device and entry:        # approved a moment ago: it is taken back
+            self.core.devices.remove(device, "Not me")
+        if had_login:
+            self.core.login.not_me(device)
+        return had_login
 
     def allow(self) -> dict:
-        """The door opened from the app: ten minutes in which a browser may ask."""
+        """The door opened from the app: ten minutes in which a browser may ask. What strangers have counted up is
+        forgotten, and 8 digits say which browser is his."""
         with self.store.edit("state") as new:
             new["door"] = True
-            new["web"].update(open_until=self.clock.now() + TEN_MINUTES, unanswered=0)
+            new["web"].update(open_until=self.clock.now() + TEN_MINUTES, unanswered=0, times=[])
+        self._door.asked.clear()
         stop = self.stopped_until()
-        return {"asking": stop is None, "until": self.clock.to_wall(stop) if stop else None}
+        return {"asking": stop is None, "until": self.clock.to_wall(stop) if stop else None,
+                "code": self.window.open()["code"]}
 
     def close(self) -> None:
         """He closes the door: every browser is out, also the connected ones."""
@@ -211,7 +223,7 @@ class Web:
         self._question = now if waiting else None
         if not waiting:
             self.core.notices.over()
-        if not self._asked_for:
+        if not self._asked_for and any(box["id"] for box in self._boxes.values()):      # Telegram took it
             with self.store.edit("state", closing=True) as new:
                 new["web"]["unanswered"] += 1
                 if new["web"]["unanswered"] >= UNANSWERED:
@@ -227,8 +239,8 @@ class Web:
             self._question, self._asked_for = now, self._state["open_until"] > now
         newest = waiting[-1]
         same = houses.same_as_phone(self.core.devices.all.values(), newest.addr, now)
-        self.core.notices.asked({"req": newest.id, "browser": self._name(newest), "origin": newest.origin,
-                                 "same": same, "others": len(waiting) - 1})
+        self._boxes = self.core.notices.asked({"req": newest.id, "browser": self._name(newest), "origin": newest.origin,
+                                               "same": same, "others": len(waiting) - 1})
 
     @staticmethod
     def _name(request: Request) -> str:

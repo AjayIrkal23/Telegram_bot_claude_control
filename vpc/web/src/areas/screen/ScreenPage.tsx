@@ -1,6 +1,8 @@
 import { IconDeviceDesktopOff } from '@tabler/icons-react';
 import { useState } from 'react';
-import { Empty, ErrorState, Loading, Screen, usePc, useSession, useTopic } from '../../core/index.ts';
+import { Empty, Screen, usePc, useSession } from '../../core/index.ts';
+import { Unread } from '../overview/Unread.tsx';
+import { useAsked } from '../overview/useAsked.ts';
 import { AllScreens } from './AllScreens.tsx';
 import { readKept, useKept } from './kept.ts';
 import { Live } from './Live.tsx';
@@ -12,7 +14,7 @@ import { overText } from './words.ts';
 export function ScreenPage() {
   const pc = usePc();
   const { caps, state } = useSession();
-  const { data, error } = useTopic<{ rows: Monitor[] }>('monitors');
+  const { data, error, again } = useAsked<{ rows: Monitor[] }>('monitors');
   const [, keep] = useKept(pc.name);
   const [chosen, setChosen] = useState<string | null>(() => readKept(pc.name).monitor);
   const rows = data?.rows ?? [];
@@ -20,8 +22,7 @@ export function ScreenPage() {
 
   if (!rows.length) {
     if (state === 'ready' && caps.desktop === false) return nobody;
-    if (error) return <Screen><ErrorState error={error} /></Screen>;
-    return data ? nobody : <Screen fill><Loading shape="block" /></Screen>;
+    return data && !error ? nobody : <Screen fill><Unread error={error} again={again} shape="block" /></Screen>;
   }
   const choose = (id: string) => {
     setChosen(id);

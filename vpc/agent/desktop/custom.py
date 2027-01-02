@@ -26,10 +26,13 @@ async def read(look: Look, row, got: list) -> dict:
     return {"value": await _entries(look.ctx, look.env, ok(got)[0]["value"])}
 
 
-def check(value) -> list[dict]:
-    if not isinstance(value, list) or len(value) > MOST:
+def check(value, there: list) -> list[dict]:
+    """What is `there` already was made at the PC and stays as it is, however long; else it would block every change."""
+    if not isinstance(value, list) or len(value) > max(MOST, len(there)):
         raise VpcError("bad_args", f"A list of at most {MOST} shortcuts.")
     for one in value:
+        if one in there:
+            continue
         if not isinstance(one, dict) or set(one) != set(FIELDS) or not all(isinstance(v, str) for v in one.values()):
             raise VpcError("bad_args", "A shortcut has a name, a command and keys.")
         if not (0 < len(one["name"]) <= 80 and 0 < len(one["command"]) <= 500 and

@@ -12,12 +12,15 @@ import { extname, join } from 'node:path';
 import { web } from './built.mjs';
 import { pcs, run as make } from './manifests.mjs';
 import { checks } from './pwa-checks.mjs';
+import { deafChecks } from './pwa-deaf.mjs';
+import { launchCheck } from './pwa-launch.mjs';
+import { chrome } from './chrome.mjs';
 
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.png': 'image/png', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json' };
-const PAGE = '<!doctype html><title>page</title><link rel="manifest" href="/manifest.webmanifest"><p>%PAGES%</p><script src="/page.js"></script>';
+const PAGE = '<!doctype html><head><title>page</title><link rel="manifest" href="/manifest.webmanifest"></head><p>page</p><script src="/page.js"></script>';
 const SCRIPT = `
 window.heard = [];
-navigator.serviceWorker.addEventListener('message', ({ data }) => window.heard.push(data));
+navigator.serviceWorker.addEventListener('message', ({ data, ports }) => { ports[0]?.postMessage(true); window.heard.push(data); });
 const settled = async (one) => {
   while (one.installing || one.waiting || one.active?.state !== 'activated') await new Promise((later) => setTimeout(later, 20));
 };
@@ -30,26 +33,26 @@ mkdirSync(join(site, 'tg'));
 writeFileSync(join(site, 'index.html'), PAGE);
 writeFileSync(join(site, 'tg/index.html'), PAGE);
 writeFileSync(join(site, 'page.js'), SCRIPT);
-make(site);
+make(site, { manifests: true });
 
 /** `silent`: it takes a request and hangs up after 10 s, as the server does when a PC is off (contracts 3). `worker` stands behind sw.js,
- *  for a new version of it. */
-const door = { silent: false, worker: '', pc: pcs[0].name, asked: [] };
+ *  for a new version of it; `pcs` is another list of PCs. */
+const door = { silent: false, worker: '', pc: pcs[0].name, pcs, asked: [] };
 const server = createServer((request, answer) => {
   const { pathname } = new URL(request.url, 'http://x');
   door.asked.push(pathname);
   if (door.silent) { setTimeout(() => request.socket.destroy(), 10_000).unref(); return; }
   const path = join(site, pathname.endsWith('/') ? `${pathname}index.html` : pathname === '/manifest.webmanifest' ? `manifests/${door.pc}.webmanifest` : pathname);
   const headers = { 'Content-Type': TYPES[extname(path)] ?? 'text/plain', 'Cache-Control': 'no-cache' };
-  if (pathname === '/config.json') answer.writeHead(200, headers).end(JSON.stringify({ pc: door.pc, build: '1', pcs }));
+  if (pathname === '/config.json') answer.writeHead(200, headers).end(JSON.stringify({ pc: door.pc, build: '1', pcs: door.pcs }));
   else if (request.method !== 'GET' || !existsSync(path)) answer.writeHead(404).end('not found');
   else answer.writeHead(200, headers).end(pathname === '/sw.js' ? readFileSync(path, 'utf8') + door.worker : readFileSync(path));
 });
 await new Promise((up) => { server.listen(0, '127.0.0.1', up); });
 const origin = `http://127.0.0.1:${server.address().port}`;
 
-const context = await chromium.launchPersistentContext(join(folder, 'profile'), { channel: 'chrome', viewport: { width: 390, height: 844 } });
-const wanted = Object.entries(checks).filter(([name]) => name.includes(process.env.VPC_ONLY ?? ''));
+const context = await chromium.launchPersistentContext(join(folder, 'profile'), { ...chrome, viewport: { width: 390, height: 844 } });
+const wanted = Object.entries({ ...checks, ...deafChecks, ...launchCheck }).filter(([name]) => name.includes(process.env.VPC_ONLY ?? ''));
 let failed = 0;
 try {
   await context.grantPermissions(['notifications'], { origin });
@@ -65,7 +68,7 @@ try {
       failed += 1;
       console.log(`FAILED ${name}\n   ${String(error.stack ?? error).split('\n').slice(0, 6).join('\n   ')}`);
     }
-    Object.assign(door, { silent: false, pc: pcs[0].name });       // not the worker: another file would be another update in the next check
+    Object.assign(door, { silent: false, pc: pcs[0].name, pcs });      // not the worker: another file would be another update in the next check
     await context.setOffline(false);
     await page.close();
   }

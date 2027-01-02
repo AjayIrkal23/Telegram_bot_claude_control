@@ -18,6 +18,52 @@ for n in range(5):
 """
 
 
+SLOW_SERVER = """
+import time
+from vpc.screen import xlib
+real = xlib.TEST.XTestFakeKeyEvent
+def slow(*args):
+    time.sleep(0.03)
+    return real(*args)
+xlib.TEST.XTestFakeKeyEvent = slow
+"""
+
+
+def test_typing_that_takes_long_is_nobody_at_the_desk():
+    """On a busy server his letters reach the X server seconds after his message, and come back to us as movements of
+    the test extension. They are still ours."""
+    with Desktop(x11=XVFB, screen="1280x720") as desk:
+        window = desk.window()
+        desk.services("notes", "session")
+        viewer = desk.viewer(patch=SLOW_SERVER, **SCREEN, notice=True)
+        viewer.picture()
+        viewer.send("mv", x=0.2, y=0.01)
+        viewer.send("btn", b=0, down=True)
+        viewer.send("btn", b=0, down=False)
+        viewer.send("text", s="a" * 50)                             # three seconds of key strokes
+        until(lambda: (window.lines(ev="text") or [{"text": ""}])[-1]["text"] == "a" * 50, 10, "the text")
+        time.sleep(0.5)
+        assert not viewer.of("presence", local_input=True)
+        assert all(one["granted"] for one in viewer.of("control"))
+
+
+def test_nobody_is_said_only_when_the_last_one_leaves():
+    with Desktop(x11=XVFB, screen="640x480") as desk:
+        services = desk.services("notes", "session")
+        one, two = (desk.viewer(**SCREEN, notice=True) for _ in range(2))
+        one.picture()
+        two.picture()
+
+        def said():
+            return [line["args"][4].split()[0] for line in services.lines(call="Notify")]
+        until(lambda: said() == ["Somebody", "Somebody"])
+        assert one.end() == 0
+        time.sleep(0.5)
+        assert said() == ["Somebody", "Somebody"]                   # the other one still watches
+        assert two.end() == 0
+        until(lambda: said() == ["Somebody", "Somebody", "Nobody"])
+
+
 def test_somebody_sits_at_a_shared_pc():
     """Looking only, a notice, and the first tap on Take control shows that somebody works there."""
     with Desktop(x11=XVFB, screen="1280x720") as desk:

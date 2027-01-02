@@ -58,6 +58,12 @@ select {
   letter-spacing: inherit;
 }
 
+/* The browser's own grey has 3:1 on a dark field. */
+::placeholder {
+  color: var(--hint);
+  opacity: 1;
+}
+
 /* An iPhone enlarges the whole page for a field with smaller type, whatever a module says. */
 @media (pointer: coarse) {
   input:not([data-large]),
@@ -98,6 +104,13 @@ svg {
   outline-offset: 2px;
 }
 
+/* A field has an edge already: the line lies on it, else there are two. */
+input:where(:not([type='range'], [type='checkbox'], [type='radio'])):focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  outline-offset: -1px;
+}
+
 ::selection {
   background: color-mix(in srgb, var(--line, var(--text)) 28%, transparent);
 }
@@ -114,6 +127,11 @@ svg {
       opacity: 1;
     }
   }
+}
+
+/* A filled button is as bright as the text itself: behind the glass of a sheet it would stand as a blot under its words. */
+:root:has(dialog[open]) [data-kind='primary']:not(dialog *) {
+  opacity: 0.2;
 }
 
 .vh {

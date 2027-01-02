@@ -18,6 +18,13 @@ export type Player = {
 };
 export type Printer = { name: string; state: string; reason: string; default: boolean; jobs: { id: string; title: string; user: string; size: number }[] };
 export type Camera = { id: string; name: string };
+/** Where a file or folder lies; `b`: its bytes (b64u), when the name is no UTF-8 (contracts 10.3, files). */
+export type Ref = { path: string; b?: string };
+/** `kept`: what a save left beside a file, to be shown as `title`. */
+export type FileEntry = { name: string; b?: string; type: 'dir' | 'file' | 'link' | 'other'; kept?: { of: string; title: string } };
+/** A page of `files.list`, as far as the picker of a file to print reads it. */
+export type Listing = { path: string; path_b?: string; parent: string | null; parent_b?: string; entries: FileEntry[]; total: number };
+export type FilePlace = { id: string; path?: string };
 export type Drive = {
   id: string; name: string; bus: string; size: number; fs: string; mounted_at: string | null; removable: boolean; ejectable: boolean; poweroff?: boolean; locked: boolean; system: boolean;
 };

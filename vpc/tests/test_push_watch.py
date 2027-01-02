@@ -88,6 +88,34 @@ async def test_when_vpc_root_is_away_for_a_moment_it_is_told_afterwards_and_a_re
     assert len(w.told()) == 3
 
 
+@watched
+async def test_a_full_disk_that_no_phone_took_is_said_again_after_a_day_or_when_it_fills_anew(w):
+    async def look(free: int, seconds: int = 300) -> int:
+        w.disks = [{"mount": "/", "total": 466 << 30, "used": (466 - free) << 30}]
+        await w.step(seconds)
+        return len(w.told())
+
+    w.root.answers["notice"] = False  # vpc-root: no phone took it
+    assert await look(9) == 1
+    assert await look(9) == 1 and await look(9) == 1  # not every five minutes: that eats the 20 an hour
+    assert await look(9, 86400) == 2
+    assert await look(90) == 2 and await look(9) == 3  # free in between: no waiting
+    w.root.answers["notice"] = True
+    assert await look(9, 86400) == 4
+    assert await look(9, 86400) == 4  # a phone has it: told
+
+
+@watched
+async def test_a_full_disk_without_an_answer_in_time_is_said_again_the_next_day(w):
+    w.root.answers["notice"] = VpcError("timeout", "no answer")  # vpc-root's queue to the phones was long
+    w.disks = [{"mount": "/", "total": 466 << 30, "used": 457 << 30}]
+    await w.step(300)
+    await w.step(300)
+    assert len(w.told()) == 1  # it may be on a phone: not every five minutes
+    await w.step(86400)
+    assert len(w.told()) == 2
+
+
 # terminals
 
 
@@ -154,7 +182,7 @@ def test_only_a_page_that_he_can_see_holds_it_back(sees, told):
 
 @watched
 async def test_only_the_name_of_the_program_is_told_and_a_terminal_that_was_closed_says_nothing(w):
-    assert (await runs(w, "/usr/bin/psql", 60))[0][1] == "psql in web has ended."
+    assert (await runs(w, "/usr/bin/psql", 60, {"title": "--password geheim"}))[0][1] == "psql in --password *** has ended."
     w.terms = [term("npm")]
     await w.step(10)
     await w.step(70)

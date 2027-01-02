@@ -108,10 +108,14 @@ export const switchOn = (link: Link): Promise<void> => inTurn(link, async () => 
   }
 });
 
-export const choose = (link: Link, change: { kinds?: string[]; quiet?: string }): Promise<void> => inTurn(link, async () => {
+/** One kind on or off, or the quiet hours. What else holds is read when its turn comes: of two taps in a row both have to stay. */
+export const choose = (link: Link, change: { kind: string; on: boolean } | { quiet: string }): Promise<void> => inTurn(link, async () => {
   const choice = pushes.get()[link.pc.name]?.choice;
   if (!choice) throw cancelled();
-  keep(link.pc.name, { choice: await runAct(link, 'push.set', { kinds: choice.kinds ?? [], ...change }) });
+  const kinds = choice.kinds ?? [];
+  const next = 'quiet' in change ? { kinds, quiet: change.quiet }
+    : { kinds: change.on ? [...new Set([...kinds, change.kind])] : kinds.filter((one) => one !== change.kind) };
+  keep(link.pc.name, { choice: await runAct(link, 'push.set', next) });
 });
 
 /** Off on the PC first: a browser that keeps an address of no use harms nobody. */

@@ -31,8 +31,8 @@ class World:
             what()
         self.now = end
 
-    def encoders(self, codecs, raw, maxw, fps, kbit):
-        self.asked = (codecs, raw.size, maxw, fps, kbit)
+    def encoders(self, codecs, raw, maxw, fps, kbit, better):
+        self.asked, self.better = (codecs, raw.size, maxw, fps, kbit), better
         return list(self.kinds)
 
     def good(self, done, failed):

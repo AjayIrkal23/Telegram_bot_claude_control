@@ -38,6 +38,9 @@ async def test_files_go_only_to_a_pc_of_the_list(p):
     assert (await p.hand_over(["x"], up=[good], **more))[0] == 200
     await p.over("done")
     assert p.line.heard and b"evil" not in b"".join(p.line.heard)
+    # the address and the Origin are those of the PC it goes to, which every PC accepts (contracts 22.6)
+    said = b"".join(p.line.heard).lower()
+    assert f"origin: https://{HOST}\r\n".encode() in said and b"pc.docketrun.in" not in said
 
 
 @between
@@ -53,6 +56,26 @@ async def test_somebody_elses_copy_is_not_joined(p):
     row = p.w.app.transfers.book.begin("d" * 12, "up", "his upload", "/d", 5)
     assert (await p.hand_over(["y"], up=up, copy="d" * 12))[1]["code"] == "not_found"
     assert row["name"] == "his upload"
+
+
+@between
+async def test_four_copies_at_once_and_no_fifth(p):
+    p.make(**{f"f{n}": 10 for n in range(5)})
+    for n in range(4):  # each waits for a second file that the page has not handed over yet
+        assert (await p.hand_over([f"f{n}"], of="2"))[0] == 200
+    status, said = await p.hand_over(["f4"], of="2")
+    assert (status, said["code"]) == (400, "busy") and len(p.w.app.transfers.copies.all) == 4
+
+
+@between
+async def test_an_address_of_root_is_never_one_of_a_copy(p):
+    p.g.root.acts["rfiles.upload"] = {"result": {"token": "T", "offset": 0}}
+    args = {"dir": "/etc", "name": "x", "size": 3, "mtime": 1, "overwrite": False}
+    url = (await p.b.signed("rfiles.upload", **args))["data"]["url"]
+    about = {"params": {"copy": "0" * 12, "from": "mercy", "of": "1", "all": "3"}, "headers": {"X-Offset": "0"}}
+    async with p.g.http.put(f"http://agent{url}", data=b"abc", **about) as answer:
+        assert answer.status == 400 and (await answer.json())["code"] == "refused"
+    assert not p.g.root.of("stream") and not p.g.app.transfers.book.rows
 
 
 @between

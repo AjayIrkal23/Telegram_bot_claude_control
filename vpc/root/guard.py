@@ -161,8 +161,10 @@ class Changes:
             return False
         if change.busy:
             raise VpcError("refused", "It is too late, it has begun.")
+        if change.state != "pending":           # still in prepare: `shutdown -c` would run before `shutdown -r`
+            raise VpcError("busy", "One moment, it is still being planned.")
         for argv in change.undo.get("run", []):
-            await self.way.quiet(argv)
+            await self.way.command(argv)        # one that fails says so, and the restart stays shown as planned
         self._end(change, "cancelled")
         return True
 

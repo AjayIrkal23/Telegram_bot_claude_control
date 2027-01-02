@@ -117,9 +117,13 @@ type rig struct {
 	door  *program
 }
 
-func newRig(t testing.TB) *rig {
+func newRig(t testing.TB) *rig { return rigWith(t, func(*pc) {}) }
+
+// rigWith is a rig whose settings are changed before the door starts.
+func rigWith(t testing.TB, change func(p *pc)) *rig {
 	f := newFrontStandIn(t)
 	r := &rig{pc: newPC(t, mercy, f.addr, f.cert), t: t, front: f}
+	change(r.pc)
 	ln, err := net.Listen("unix", r.dir+"/state/agent.sock")
 	if err != nil {
 		t.Fatal(err)

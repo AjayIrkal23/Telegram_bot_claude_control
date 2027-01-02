@@ -45,11 +45,17 @@ export function wayTo(ref: Ref, paths: Paths): { name: string; ref: Ref }[] {
   return parts.map(({ name, path }, i) => ({ name, ref: i === 0 ? { path } : { path, b: b64u(bytes.slice(0, ends[i - 1] ?? bytes.length)) } }));
 }
 
-/** "report.pdf" or "12 items", for the questions of the registry. */
-export const countOf = (items: { name: string }[]): string => (items.length === 1 ? items[0].name : `${items.length} items`);
+/** What he is shown in place of the name of a file that a save left beside another one. */
+export const nameOf = ({ name, kept }: Pick<Item, 'name' | 'kept'>): string => kept?.title ?? name;
 
-/** For the head of a sheet, which would fill a phone with a long name. Its beginning and its ending; the whole of it stands in the properties. */
-export const brief = (name: string): string => (name.length > 56 ? `${name.slice(0, 36)}…${name.slice(-16)}` : name);
+/** "report.pdf" or "12 items", for the questions of the registry. */
+export const countOf = (items: Pick<Item, 'name' | 'kept'>[]): string => (items.length === 1 ? nameOf(items[0]) : `${items.length} items`);
+
+/** For the head of a sheet that asks something about it, and for a notice: a long name would fill a phone. Its beginning and its ending; its own sheet has the whole of it. */
+export function brief(name: string): string {
+  const signs = [...name];                               // an emoji is two units of a text: cut between them it would be two boxes
+  return signs.length > 56 ? `${signs.slice(0, 36).join('')}…${signs.slice(-16).join('')}` : name;
+}
 
 /** "name (2).ext", for something whose name is taken. */
 export function second(name: string, number: number): string {

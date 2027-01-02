@@ -34,8 +34,8 @@ def png(width: int, height: int, pixels: list[int]) -> bytes:
 class Screen:
     cursor = "client"
 
-    def __init__(self, desktop, monitor: str, fps: int, picture, changed, ended, say, keeper, last_word):
-        """last_word(): the X server is gone, and with it this process as soon as it returns."""
+    def __init__(self, desktop, monitor: str, fps: int, picture, changed, ended, say, keeper, last_word, put):
+        """last_word(): the X server is gone, and with it this process as soon as it returns; put(): see Hands."""
         self._desktop, self.monitor, self.fps = desktop, monitor, fps
         self._picture, self._changed, self._ended, self._say = picture, changed, ended, say
         calm(last_word)
@@ -43,7 +43,7 @@ class Screen:
         self._grabber: Grabber | None = None
         self._place: dict | None = None
         self._shape = None                      # serial of the pointer that the app knows
-        self.hands = Hands(self._display, keeper, self._hurry)
+        self.hands = Hands(self._display, keeper, self._hurry, put)
         root = X.XDefaultRootWindow(self._display)
         _, self._cursor_event = extension(self._display, b"XFIXES")
         _, self._randr_event = extension(self._display, b"RANDR")

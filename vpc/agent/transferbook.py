@@ -14,8 +14,11 @@ from .env import in_thread
 
 KEPT, SHOWN = 200, 60  # rows that stay, and those that the topic sends (contracts: at most 100)
 DAY, BROKEN = 86400, 900  # seconds for which the rest of an upload, and of a download, is waited for
+UPLOAD = 12 * 3600  # seconds for which the address of an upload is good
 QUIET = 90
 OPEN = ("running", "waiting")
+# what the code counts on in every row of the file: with one that lacks it the agent would not start
+SHAPE = {"id": str, "dir": str, "name": str, "state": str, "parts": list, "started": int, "done": int, "at": (int, float)}
 PUBLIC = (
     "id",
     "dir",
@@ -61,14 +64,17 @@ class Book:
         self.clock, self.path, self._spawn = clock, path, spawn
         found = read_json(path, {})
         found = found if isinstance(found, dict) else {}
-        self.cleared = (
-            found.get("cleared") or 0
-        )  # rows of the chat that ended before it are not shown: that book is the bot's
+        cleared, kept = found.get("cleared"), found.get("rows")
+        # rows of the chat that ended before it are not shown: that book is the bot's
+        self.cleared = cleared if isinstance(cleared, int) else 0
         self.rows: dict[str, dict] = {
-            row["id"]: row for row in found.get("rows") or [] if isinstance(row, dict) and "id" in row
+            row["id"]: row
+            for row in (kept if isinstance(kept, list) else [])
+            if isinstance(row, dict) and all(isinstance(row.get(key), kind) for key, kind in SHAPE.items())
         }
         self.news = asyncio.Event()  # replaced at every change; who waits holds the one that he saw
         self._saving, self._changed = None, False
+        self._writing = asyncio.Lock()  # else an older state could reach the disk after a newer one
         for row in self.rows.values():
             if row["state"] == "running":  # the agent ended in the middle of it
                 self._cut(row)
@@ -128,26 +134,49 @@ class Book:
 
     def cancel(self, row: dict) -> list[str]:
         """The part files that have to go, after whoever writes them has stopped."""
-        parts, row["parts"] = row.get("parts") or [], []
         self.end(row, "cancelled")
-        return parts
+        return self._left([row])
 
-    def clear(self) -> None:
+    def clear(self) -> list[str]:
+        """Takes what is over off the list, and says which part files nobody will go on with."""
+        over = [row for row in self.rows.values() if row["state"] not in OPEN]
         self.rows = {id: row for id, row in self.rows.items() if row["state"] in OPEN}
         self.cleared = int(self.clock.now())
         self._tell()
         self.save_soon()
+        return self._left(over)
+
+    def _left(self, rows: list[dict]) -> list[str]:
+        """Takes the part files of these rows, without those that another one goes on with: a copy that he paused and
+        went on with is two rows, and both know the same part."""
+        held = {part for row in self.rows.values() if row["state"] in OPEN for part in row["parts"]}
+        found = [part for row in rows for part in row["parts"] if part not in held]
+        for row in rows:
+            row["parts"] = []
+        return found
 
     def tidy(self) -> list[str]:
         """Ends what nobody has gone on with, and says which part files go with it."""
         gone = []
         for row in list(self.rows.values()):
-            late = self.clock.now() - row.get("at", 0)
+            late = self._late(row)
             if row["state"] == "running" and row.get("_busy") == set() and late > QUIET:
                 self.end(row, "waiting")  # a copy from another PC, between two of its files or left alone
             elif row["state"] == "waiting" and late > (DAY if row["dir"] == "up" else BROKEN):
                 gone += self.cancel(row)
+            elif row["state"] == "failed" and late > DAY and row["parts"]:  # refused at the end
+                gone += self._left([row])
+                self.save_soon()
         return gone
+
+    def _late(self, row: dict) -> float:
+        """Seconds since something happened to it. While the clock stands before that moment, those from now on count: it
+        was set back, or it is wrong since the start and will jump to the right time when the network tells it."""
+        late, mono = self.clock.now() - row["at"], self.clock.mono()
+        if late >= 0:
+            row.pop("_behind", None)
+            return late
+        return mono - row.setdefault("_behind", mono)
 
     # reading and keeping
 
@@ -184,9 +213,14 @@ class Book:
             await self.save()
 
     async def save(self) -> None:
-        self._changed = False
-        over = [id for id, row in self.rows.items() if row["state"] not in OPEN]
-        for id in over[: max(0, len(self.rows) - KEPT)]:
-            del self.rows[id]
-        rows = [{key: value for key, value in row.items() if not key.startswith("_")} for row in self.rows.values()]
-        await in_thread(write_json, self.path, {"rows": rows, "cleared": self.cleared})
+        async with self._writing:
+            self._changed = False
+            over = [id for id, row in self.rows.items() if row["state"] not in OPEN]
+            parts = self._left([self.rows.pop(id) for id in over[: max(0, len(self.rows) - KEPT)]])
+            rows = [{key: value for key, value in row.items() if not key.startswith("_")} for row in self.rows.values()]
+            await in_thread(self._keep, rows, parts)
+
+    def _keep(self, rows: list[dict], parts: list[str]) -> None:
+        for part in parts:  # no row knows them any more
+            drop_part(part)
+        write_json(self.path, {"rows": rows, "cleared": self.cleared})

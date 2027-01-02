@@ -1,6 +1,7 @@
 """The record of the traffic (the history of the usage page), with a clock and a state folder of the test."""
 import asyncio
 import json
+import threading
 import time
 
 import pytest
@@ -96,6 +97,97 @@ def test_one_minute_that_fails_does_not_end_the_record(tmp_path):
     with pytest.raises(asyncio.CancelledError):
         asyncio.run(record.keep_up(kept, sleep))
     assert kept.history("wlp", "hour")["rows"][0]["rx"] == 1
+
+
+def test_a_port_that_comes_late_after_a_new_boot_counts_in_full(tmp_path):
+    clock, counts, boot = Clock(START), {"wlp": (0, 0), "usb0": (5000, 500)}, ["b1"]
+    kept = a_record(tmp_path, clock, counts, boot)
+    kept.tick()
+    boot[0] = "b2"
+    del counts["usb0"]                                             # not there yet right after the start
+    kept.tick()
+    counts["usb0"] = (9000, 900)                                   # more than before the restart, and all of it new
+    kept.tick()
+    day = kept.history("usb0", "day")["rows"]
+    assert [(r["rx"], r["tx"]) for r in day] == [(9000, 900)]
+
+
+def test_a_clock_that_was_never_set_records_nothing_and_loses_nothing(tmp_path):
+    clock, counts, boot = Clock(3600.0), {"wlp": (100, 10)}, ["b"]     # January 1970
+    kept = a_record(tmp_path, clock, counts, boot)
+    kept.tick()
+    assert kept.history("wlp", "day") == {"since": None, "rows": []}
+    clock.at = START
+    kept.tick()
+    counts["wlp"] = (700, 70)
+    kept.tick()
+    assert kept.history("wlp", "day")["since"] == int(START) and kept.history("wlp", "day")["rows"][0]["rx"] == 600
+
+
+def test_a_clock_that_ran_ahead_shows_no_rows_of_the_future_and_deletes_none(tmp_path):
+    ahead = START + 400 * 86400
+    clock, counts, boot = Clock(ahead), {"wlp": (0, 0)}, ["b"]
+    kept = a_record(tmp_path, clock, counts, boot)
+    kept.tick()
+    counts["wlp"] = (100, 1)
+    kept.tick()
+    clock.at, counts["wlp"] = START, (300, 3)                      # the clock is right again
+    kept.tick()
+    for period in ("hour", "day", "month"):
+        shown = kept.history("wlp", period)
+        assert shown["since"] == int(START) and [r["rx"] for r in shown["rows"]] == [200]
+    clock.at = ahead
+    assert [r["rx"] for r in kept.history("wlp", "day")["rows"]] == [200, 100]
+
+
+def test_hours_are_kept_again_after_a_clock_that_ran_ahead_for_days(tmp_path):
+    clock, counts, boot = Clock(START + 400 * 86400), {"wlp": (0, 0)}, ["b"]
+    kept = a_record(tmp_path, clock, counts, boot)
+    for hour in range(60):                                         # more hours of the future than are ever kept
+        clock.at += 3600
+        counts["wlp"] = (hour, 0)
+        kept.tick()
+    clock.at = START
+    for _ in range(3):
+        clock.at += 3600
+        counts["wlp"] = (counts["wlp"][0] + 100, 0)
+        kept.tick()
+    assert [r["rx"] for r in kept.history("wlp", "hour")["rows"]] == [100, 100, 100]
+    assert len(kept.data["ports"]["wlp"]["hour"]) == 48 + 3
+
+
+@pytest.mark.parametrize("inside", [
+    '{"last": null}', '{"ports": []}', '{"ports": {"wlp": {"hour": {"x": [1, 2]}}}}', '{"last": {"wlp": 5}}',
+    '{"since": "x"}', '{"ports": {"wlp": {"day": {"1": [1]}}}}', '[1]', '{"since": 17'])
+def test_a_damaged_record_is_put_aside_and_counting_goes_on(tmp_path, inside):
+    (tmp_path / "usage.json").write_text(inside)
+    counts = {"wlp": (5, 5)}
+    kept = a_record(tmp_path, Clock(START), counts, ["b"])
+    kept.tick()
+    counts["wlp"] = (9, 6)
+    kept.tick()
+    assert [(r["rx"], r["tx"]) for r in kept.history("wlp", "day")["rows"]] == [(4, 1)]
+    assert (tmp_path / "usage.json.damaged").read_text() == inside            # nothing is lost to whoever can read it
+
+
+def test_saving_while_the_next_minute_is_counted_does_not_trip_over_it(tmp_path, monkeypatch):
+    clock, counts, boot = Clock(START), {"wlp": (0, 0)}, ["b"]
+    kept = a_record(tmp_path, clock, counts, boot)
+    kept.tick()
+    counts["wlp"] = (10, 1)
+    kept.tick()
+    others = []
+
+    def walk(path, data):                                  # as json.dump goes through it, while another thread ticks
+        for _ in data["ports"]["wlp"]["hour"]:
+            clock.at += 3600
+            others.append(threading.Thread(target=kept.tick))
+            others[-1].start()
+            others[-1].join(0.3)
+    monkeypatch.setattr(record, "write_json", walk)
+    kept.save()                                                    # the end of the agent, while the loop still counts
+    others[0].join(5)
+    assert len(kept.history("wlp", "hour")["rows"]) == 2
 
 
 def test_net_history_answers_from_the_record_of_the_running_agent(tmp_path, monkeypatch):

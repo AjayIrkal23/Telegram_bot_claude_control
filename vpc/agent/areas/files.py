@@ -56,31 +56,42 @@ async def upload(ctx, args):
     return await ctx.transfer.upload(**args)
 
 
-def _one_file(items: list[str]) -> str | None:
-    """Its path when it is one plain file; a link stands for what it leads to."""
-    if len(items) != 1:
-        return None
-    path = os.path.realpath(items[0])
+def _wanted(items: list[str]) -> tuple[str | None, list[str]]:
+    """(the path when it is one plain file, else None; what goes into a zip). Looked at now, while the page still listens:
+    later a fault is only a download that breaks off."""
     with errors():
-        found = os.stat(path)
-        if stat.S_ISREG(found.st_mode):
-            if not os.access(path, os.R_OK):        # now, while the page still listens, not as a broken download
-                raise PermissionError(13, "Permission denied")
-            return path
-        if not stat.S_ISDIR(found.st_mode):
-            raise VpcError("refused", "That is not a normal file.")
-    return None
+        if len(items) == 1:
+            path = os.path.realpath(items[0])       # a link stands for what it leads to
+            found = os.stat(path)
+            if stat.S_ISREG(found.st_mode):
+                if not os.access(path, os.R_OK):
+                    raise PermissionError(13, "Permission denied")
+                return path, []
+            if not stat.S_ISDIR(found.st_mode):
+                raise VpcError("refused", "That is not a normal file.")
+            items = [path]
+        else:
+            for item in items:
+                os.lstat(item)
+            # as with one: a zip holds no links, and two chosen ones would make an empty one
+            items = [os.path.realpath(item) if os.path.islink(item) else item for item in items
+                     if os.path.exists(item) or not os.path.islink(item)]
+            if not items:
+                raise FileNotFoundError(2, "links that lead nowhere")
+    if not all(os.path.normpath(item).strip("/") for item in items):
+        raise VpcError("refused", "Not the whole disk.")
+    return None, items
 
 
 async def download(ctx, args):
     items = args["items"]
     if not items:
         raise VpcError("bad_args", "Nothing to download.")
-    name, one = shown(os.path.basename(items[0].rstrip("/"))) or "disk", await in_thread(_one_file, items)
+    name = shown(os.path.basename(items[0].rstrip("/"))) or "disk"
+    one, inside = await in_thread(_wanted, items)
     offer = ctx.app.transfers.offer
     if one:
         return offer(ctx, name, items, path=one) | {"name": name}
-    inside = [os.path.realpath(items[0])] if len(items) == 1 else items
     name = f"{name}.zip" if len(items) == 1 else f"{shown(os.path.basename(os.path.dirname(items[0]))) or 'files'}.zip"
 
     async def zipped(write):
@@ -91,8 +102,10 @@ async def download(ctx, args):
 async def tops(ctx, args):
     """`chat`, when there are any: the folders that he has opened for files from the chat (contracts 22.4)."""
     found = await in_thread(places.places, ctx.config.get("projects_roots") or [])
-    allowed = await in_thread(read_json, os.path.join(ctx.app.state_dir, "chat-folders.json"), {})
-    return found | ({"chat": [shown(path) for path in allowed["folders"]]} if allowed.get("folders") else {})
+    kept = await in_thread(read_json, os.path.join(ctx.app.state_dir, "chat-folders.json"), {})
+    folders = kept.get("folders") if isinstance(kept, dict) else None       # a damaged file must not take the places away
+    chat = [shown(path) for path in folders if isinstance(path, str)] if isinstance(folders, list) else []
+    return found | ({"chat": chat} if chat else {})
 
 
 HANDLERS = {

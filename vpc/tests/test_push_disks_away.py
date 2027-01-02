@@ -1,6 +1,7 @@
 """A full disk and another PC that is silent, and that nothing is looked at for nobody (contracts 19.6)."""
 
 import asyncio
+import json
 import ssl
 import subprocess
 import time
@@ -9,7 +10,9 @@ import pytest
 from test_agent_core_world import World
 
 from vpc.agent.areas import push
+from vpc.agent.context import VpcError
 from vpc.agent.push import away
+from vpc.common import pcs
 from vpc.tests.data.push.watched import WANTED, watched
 
 GB = 1024**3
@@ -105,6 +108,78 @@ def test_nobody_is_told_when_the_server_or_our_own_line_is_down_or_it_never_answ
 
     scenario()
     never()
+
+
+@pytest.mark.parametrize("code", ["failed", "busy"])
+def test_a_silent_pc_is_told_later_when_vpc_root_did_not_take_it(pages, code):
+    @watched(**FRONT)
+    async def scenario(w):
+        await w.step(60)
+        pages["pc-girni.docketrun.in"] = False
+        w.root.answers["notice"] = VpcError(code, "not now")
+        await w.step(60, 5)
+        w.root.answers["notice"] = True
+        await w.step(60, 3)
+        assert len(w.told()) == 2 and w.told()[0] == w.told()[1]
+
+    scenario()
+
+
+def test_the_list_is_read_at_each_look_and_a_pc_that_is_taken_out_is_not_missed(pages, tmp_path, monkeypatch):
+    monkeypatch.setattr(pcs, "_given", None)                 # the agent says its own, and it is undone afterwards
+    listed = tmp_path / "pcs.json"
+    listed.write_text('{"peers": []}')
+
+    @watched(pcs=str(listed), **FRONT)
+    async def scenario(w):
+        await w.step(60, 2)
+        assert pages["asked"] == []
+        girni = {"name": "girni", "host": "pc-girni.docketrun.in", "away": True}
+        listed.write_text(json.dumps({"peers": [girni]}))
+        await w.step(60, 2)
+        assert pages["asked"] == []                         # away: it is not installed at the moment (27.4)
+        listed.write_text(json.dumps({"peers": [], "others": [girni | {"away": False}]}))
+        await w.step(60, 2)
+        assert ("pc.docketrun.in:443", "pc-girni.docketrun.in") in pages["asked"]
+
+    scenario()
+
+
+def test_after_lock_everything_nothing_is_left_of_a_pc_that_was_silent(pages):
+    @watched(**FRONT)
+    async def scenario(w):
+        await w.step(60)
+        pages["pc-girni.docketrun.in"] = False
+        await w.step(60, 6)
+        assert len(w.told()) == 1
+        w.root.answers["read"] = {"wanted": []}
+        await w.step(60, 3)
+        w.root.answers["read"] = {"wanted": WANTED}
+        await w.step(60, 2)
+        pages["pc-girni.docketrun.in"] = True
+        await w.step(60, 3)
+        assert len(w.told()) == 1
+
+    scenario()
+
+
+def test_a_line_that_comes_back_between_the_two_questions_is_no_alarm(pages, monkeypatch):
+    @watched(**FRONT)
+    async def scenario(w):
+        await w.step(60)
+        pages["pc.docketrun.in"] = pages["pc-girni.docketrun.in"] = False
+        await w.step(60, 6)
+
+        async def answers(addr, host):
+            found, pages[host] = pages[host], True
+            pages["pc.docketrun.in"] = True
+            return found
+
+        monkeypatch.setattr(away, "answers", answers)
+        await w.step(60, 3)
+        assert w.told() == []
+
+    scenario()
 
 
 def test_an_answer_is_a_200_from_that_name_whatever_its_certificate(tmp_path):

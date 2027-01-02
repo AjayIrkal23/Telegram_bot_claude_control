@@ -1,9 +1,11 @@
 """The speed test against Cloudflare (ui-settings.md 1, research r8): delay and jitter from empty requests, then
 several downloads for a fixed time, then several uploads, with an empty request beside each to see the delay under load.
 The first seconds of a phase are not counted, a request is always under 100 MB (above it the server answers 403), and no
-direction uses more than 1.5 GB. What else used the line is measured too, so that a low figure can be explained."""
+direction uses more than 1.5 GB. What else used the line is measured too, so that a low figure can be explained. A phase
+ends with its time, whatever is still on its way, so that a slow line gets its figure too."""
 import asyncio
 import re
+import ssl
 import statistics
 import time
 from dataclasses import dataclass
@@ -12,7 +14,7 @@ from email.utils import parsedate_to_datetime
 import httpx
 
 from ..context import VpcError
-from .meter import Meter
+from .meter import Meter, most, quiet
 
 BASE = "https://speed.cloudflare.com"
 AGENT = "vpc-speedtest/1"               # Python's own name is answered with 403
@@ -104,7 +106,7 @@ async def _download(client, plan: Plan, meter: Meter) -> None:
                 refused += 1
                 await _hold(answer, refused, plan)
                 continue
-            async for piece in answer.aiter_raw(PIECE):
+            async for piece in answer.aiter_raw():     # as it comes: on a slow line a full piece takes too long
                 meter.add(len(piece))
                 if meter.over:
                     return
@@ -122,7 +124,13 @@ async def _upload(client, plan: Plan, meter: Meter) -> None:
             yield piece
 
     while not meter.over:
-        answer = await client.post(f"{BASE}/__up", content=body(), headers={"Content-Length": str(size)})
+        try:
+            answer = await client.post(f"{BASE}/__up", content=body(), headers={"Content-Length": str(size)})
+        except httpx.TransportError:
+            # refusing before it has read all of it, a server cuts the connection; asked with nothing, it says why
+            answer = await client.post(f"{BASE}/__up", content=b"")
+            if answer.status_code < 400:
+                raise
         _refused(answer)
         if answer.status_code == 429:
             refused += 1
@@ -146,6 +154,16 @@ async def _probes(line, count: int) -> tuple[list[float], str | None]:
     return found, colo
 
 
+async def _stream(work, client, plan: Plan, meter: Meter) -> None:
+    """One of the streams. A connection that breaks is opened again; one that breaks every time ends the test."""
+    for left in reversed(range(plan.tries)):
+        try:
+            return await work(client, plan, meter)
+        except httpx.TransportError:
+            if not left:
+                raise
+
+
 async def _phase(client, probe, plan: Plan, name: str, streams: int, work, meter: Meter, report) -> tuple:
     """(Mbit/s, delay under load, Mbit/s of others) of one direction."""
     seen: list[float] = []
@@ -160,43 +178,34 @@ async def _phase(client, probe, plan: Plan, name: str, streams: int, work, meter
 
     async def tell():
         while True:
-            report(name, meter.mbps(), meter.total)
+            report(name, meter.live(), meter.total)
             await asyncio.sleep(0.25)
 
     side = [asyncio.ensure_future(load()), asyncio.ensure_future(tell())]
-    loads = [asyncio.ensure_future(work(client, plan, meter)) for _ in range(streams)]
+    loads = [asyncio.ensure_future(_stream(work, client, plan, meter)) for _ in range(streams)]
     try:
-        await asyncio.wait_for(asyncio.gather(*loads), meter.until - meter.start + 30)
+        done, _ = await asyncio.wait(loads, timeout=meter.until - meter.start, return_when=asyncio.FIRST_EXCEPTION)
+        for task in done:
+            task.result()
     finally:
         for task in (*side, *loads):
             task.cancel()
-        await asyncio.wait({*side, *loads})
+        await asyncio.gather(*side, *loads, return_exceptions=True)
+    if not meter.mbps():
+        raise VpcError("failed", "The speed test server does not answer.")
     report(name, meter.mbps(), meter.total)
     return meter.mbps(), statistics.median(seen) if seen else None, meter.others()
 
 
-async def _background(used, seconds: float, clock) -> tuple:
-    """Mbit/s (received, sent) that cross the port while this test sends nothing."""
-    before, began = used(), clock()
-    if not before or seconds <= 0:
-        return None, None
-    await asyncio.sleep(seconds)
-    after, ran = used(), clock() - began
-    return tuple(max(now - then, 0) * 8 / ran / 1e6 for now, then in zip(after, before)) if after else (None, None)
-
-
-def _most(*found) -> float | None:
-    known = [value for value in found if value is not None]
-    return round(max(known), 1) if known else None
-
-
 def client() -> httpx.AsyncClient:
+    """It trusts the certificates of the system, not a list of its own, so that a company's authority works."""
     return httpx.AsyncClient(headers={"User-Agent": AGENT}, timeout=15, trust_env=False,
+                             verify=ssl.create_default_context(),
                              limits=httpx.Limits(max_connections=8, max_keepalive_connections=8))
 
 
 async def run(report, loss, plan: Plan | None = None, clock=time.monotonic, used=lambda: None) -> dict:
-    """report(phase, mbps, bytes) as it goes on; loss() -> percent of pings that never came back, or None;
+    """report(phase, mbps, all bytes so far) as it goes on; loss() -> percent of pings that never came back, or None;
     used() -> the (received, sent) bytes of the port the test goes through, or None."""
     plan = plan or PLAN
     assert plan.down_bytes <= MOST_PER_REQUEST and plan.up_bytes <= MOST_PER_REQUEST
@@ -204,18 +213,20 @@ async def run(report, loss, plan: Plan | None = None, clock=time.monotonic, used
     try:
         async with client() as line, client() as probe:
             report("ping", 0, 0)
-            quiet_down, quiet_up = await _background(used, plan.quiet, clock)
             pings = asyncio.ensure_future(loss())
+            quiet_down, quiet_up = await quiet(used, plan.quiet, clock)
             # both connections stand before anything is measured (research r8, 8); two tries, for one may get lost
             await _probes(line, 2)
             await _probes(probe, 2)
             samples, colo = await _probes(line, plan.probes)
+            lost = await pings              # what drowns later in the test's own data is no loss of the line
             down = Meter(plan.down_warm, plan.down_seconds, plan.cap, clock, used, 0)
             down_mbps, down_loaded, down_others = await _phase(line, probe, plan, "down", plan.down_streams, _download,
                                                                down, report)
             up = Meter(plan.up_warm, plan.up_seconds, plan.cap, clock, used, 1)
-            up_mbps, up_loaded, up_others = await _phase(line, probe, plan, "up", plan.up_streams, _upload, up, report)
-            lost = await pings
+            up_mbps, up_loaded, up_others = await _phase(
+                line, probe, plan, "up", plan.up_streams, _upload, up,
+                lambda phase, mbps, size: report(phase, mbps, down.total + size))
     except (httpx.HTTPError, asyncio.TimeoutError) as error:
         raise VpcError("failed", "The speed test server does not answer.") from error
     finally:
@@ -226,7 +237,7 @@ async def run(report, loss, plan: Plan | None = None, clock=time.monotonic, used
             "jitter_ms": _round(sum(steps) / len(steps) if steps else 0), "loss_pct": lost,
             "down_mbps": _round(down_mbps), "up_mbps": _round(up_mbps), "loaded_down_ms": _round(down_loaded),
             "loaded_up_ms": _round(up_loaded), "bytes_down": down.total, "bytes_up": up.total,
-            "other_down_mbps": _most(quiet_down, down_others), "other_up_mbps": _most(quiet_up, up_others)}
+            "other_down_mbps": most(quiet_down, down_others), "other_up_mbps": most(quiet_up, up_others)}
 
 
 def _round(value):

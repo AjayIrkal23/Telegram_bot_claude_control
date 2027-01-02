@@ -7,7 +7,6 @@
 An unknown schema or key ends a GLib program, so both are looked up before anything is made of them. A value comes as
 JSON and is turned into the key's own type; a text is never parsed."""
 import json
-import math
 import sys
 
 from gi.repository import Gio, GLib
@@ -29,7 +28,7 @@ def _variant(kind: str, value):
         return GLib.Variant(kind, value)
     if kind in _WHOLE and type(value) is int and _WHOLE[kind][0] <= value <= _WHOLE[kind][1]:
         return GLib.Variant(kind, value)
-    if kind == "d" and type(value) in (int, float) and math.isfinite(value):
+    if kind == "d" and type(value) in (int, float) and abs(value) <= sys.float_info.max:
         return GLib.Variant(kind, float(value))
     if kind == "s" and _text(value):
         return GLib.Variant(kind, value)
@@ -59,6 +58,7 @@ def _read(schema, settings, name: str) -> dict:
     key = schema.get_key(name)
     value = settings.get_value(name)
     found = {"ok": True, "value": value.unpack(), "type": value.get_type_string(),
+             "default": settings.get_default_value(name).unpack(),
              "user": settings.get_user_value(name) is not None, "writable": settings.is_writable(name)}
     kind, limits = key.get_range().unpack()
     if kind == "enum":
@@ -81,6 +81,7 @@ def _do(op: dict) -> dict:
     if not isinstance(name, str) or not schema.has_key(name):
         raise Refused("key")
     if what == "read":
+        Gio.Settings.sync()             # else dconf answers with what was just written, also when it cannot store it
         return _read(schema, settings, name)
     if not settings.is_writable(name):
         raise Refused("readonly")

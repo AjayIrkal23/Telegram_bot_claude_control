@@ -1,4 +1,5 @@
-import { IconChevronDown, IconDots } from '@tabler/icons-react';
+import { IconChevronDown, IconDots, IconFileSearch } from '@tabler/icons-react';
+import type { ReactNode } from 'react';
 import { Button, Segmented } from '../../../core/index.ts';
 import type { Project } from '../types/code.ts';
 import type { SideView, Work } from '../types/page.ts';
@@ -13,8 +14,11 @@ export function Side({ work, project, onOpened }: { work: Work; project: Project
   // Without a repository, or without git on the PC, this part is not there at all.
   const hasGit = project.git && !(git?.root === null && (git.why === 'none' || git.why === 'no_git'));
   const now: SideView = view === 'changes' && !hasGit ? 'files' : view;
-  const changed = git?.root ? git.rows.length : 0;
-  const options: { v: SideView; label: string }[] = [{ v: 'files', label: 'Files' }, { v: 'search', label: 'Search' }, ...(hasGit ? [{ v: 'changes' as const, label: changed ? `Changes ${changed}${git?.root && git.more ? '+' : ''}` : 'Changes' }] : [])];
+  const changed = git?.root && git.rows.length ? ` ${git.rows.length}${git.more ? '+' : ''}` : '';
+  const options: { v: SideView; label: ReactNode; name?: string }[] = [
+    { v: 'files', label: 'Files' }, { v: 'search', label: 'Search' },
+    ...(hasGit ? [{ v: 'changes' as const, name: `Changes${changed}`, label: <span className={css.changes}><span data-cut>Changes</span><span className={css.count}>{changed}</span></span> }] : []),
+  ];
   return (
     <div className={css.side}>
       <div className={css.project}>
@@ -23,6 +27,8 @@ export function Side({ work, project, onOpened }: { work: Work; project: Project
           {git?.root && <small data-cut>{git.branch}</small>}
           <IconChevronDown size={16} stroke={2} aria-hidden="true" />
         </button>
+        {/* The keyboard has Ctrl P; a finger has this. */}
+        <Button kind="plain" icon={IconFileSearch} label={work.touch ? 'Find file' : 'Find file, Ctrl P'} onClick={() => work.ask({ kind: 'names' })} />
         <Button kind="plain" icon={IconDots} label={`More for ${project.name}`} onClick={() => work.ask({ kind: 'entry', entry: { name: project.name, path: project.root, type: 'dir', size: 0 } })} />
       </div>
       <div className={css.views}><Segmented<SideView> label="What to show of the project" value={now} options={options} onChange={setView} /></div>

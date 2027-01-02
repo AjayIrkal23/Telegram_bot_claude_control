@@ -46,6 +46,7 @@ export function Row({ title, note, value, lead, end, onClick, absent, danger, se
         {below && <span className={css.sub}>{below}</span>}
       </span>
       {right !== undefined && right !== null && <span className={css.value} data-cut>{right}</span>}
+      {busy && <span className={css.ring} aria-hidden="true" />}
     </>
   );
   return (

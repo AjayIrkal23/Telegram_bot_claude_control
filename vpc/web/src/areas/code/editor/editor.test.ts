@@ -1,5 +1,5 @@
 import { indentUnit } from '@codemirror/language';
-import { findNext, openSearchPanel, replaceAll, replaceNext, setSearchQuery } from '@codemirror/search';
+import { findNext, getSearchQuery, openSearchPanel, replaceAll, replaceNext, setSearchQuery } from '@codemirror/search';
 import { EditorSelection, Text } from '@codemirror/state';
 import { EditorView, runScopeHandlers } from '@codemirror/view';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -65,6 +65,41 @@ describe('the keys', () => {
     await open('a = 1', { language: 'Python' });
     key('/', { ctrlKey: true, code: 'Slash' });
     expect(text()).toBe('# a = 1');
+  });
+
+  it('Enter inside a bracket goes one step in from the line that opened it, never under the bracket', async () => {
+    const enter = async (before: string, after: string, language = 'TypeScript') => {
+      await open(before + after, { language, cursor: before.length });
+      key('Enter');
+      return text();
+    };
+    expect(await enter('  const found = frames({ size: [640, 480', '] });')).toBe('  const found = frames({ size: [640, 480\n  ] });');
+    expect(await enter('  run(first,', ' second);')).toBe('  run(first,\n    second);');
+    expect(await enter('  run(first, second', ');')).toBe('  run(first, second\n  );');
+    expect(await enter('print(first,', ' second)', 'Python')).toBe('print(first,\n  second)');
+    expect(await enter('function a() {', '}')).toBe('function a() {\n  \n}');              // nothing follows the bracket: the language knows best
+    expect(await enter('run(a, b);', '')).toBe('run(a, b);\n');
+    expect(await enter('if (a) {\n  b();', '\n}')).toBe('if (a) {\n  b();\n  \n}');
+  });
+
+  it('Enter in a text over several lines, in a tag or in lines that he has set himself changes nothing of their order', async () => {
+    const step = async (before: string, after: string, language = 'TypeScript') => {
+      await open(before + after, { language, cursor: before.length });
+      key('Enter');
+      return text().slice(before.length, text().length - after.length);
+    };
+    expect(await step('await db.query(`\n      SELECT *\n        FROM a', '\n`);')).toBe('\n        ');       // a blank more would be another text
+    expect(await step('cursor.execute("""\n      SELECT *', '\n""")', 'Python')).toBe('\n      ');
+    expect(await step('run(a, /* why\n       it is so', '\n*/ b);')).toBe('\n       ');
+    expect(await step('run(`a`, `b`,', 'c);')).toBe('\n  ');                                                 // both have ended before here
+    expect(await step('run(`${ first(a,', 'b) }`);')).toBe('\n  ');
+    expect(await step('  return (<div>\n    <ul>\n      <li>', 'one</li>\n   </ul>\n  </div>);', 'TSX')).toBe('\n        ');
+    expect(await step('def f(a,\n      b,', 'c):', 'Python')).toBe('\n      ');                              // his lines stand under the bracket, so the next one does too
+    expect(await step('run(a,\n    other(b,\n      c),', 'd);')).toBe('\n    ');
+    expect(await step('switch (a) { // why\n  case 1:', '\n}')).toBe('\n    ');
+    await open('run(`{\n    "a": 1\n    `);', { cursor: 20 });
+    put('}');
+    expect(text()).toBe('run(`{\n    "a": 1\n  }  `);');                                                      // a closing bracket in a text stays where he writes it
   });
 
   it('several cursors on a computer: the same word again, and one line further', async () => {
@@ -150,9 +185,12 @@ describe('find', () => {
     await open('a1 a2 a3');
     openSearchPanel(view);
     view.dispatch({ effects: setSearchQuery.of(wanted('a(\\d)', { regexp: true, replace: '$1b' })) });
+    const tried = () => vi.waitFor(() => expect(getSearchQuery(view.state).valid).toBe(true));          // an expression is tried first, also after a change (guard.ts)
+    await tried();
     nearest(view, wanted('a(\\d)', { regexp: true }));
     replaceNext(view);
     expect(text()).toBe('1b a2 a3');
+    await tried();
     replaceAll(view);
     expect(text()).toBe('1b 2b 3b');
   });
@@ -188,4 +226,16 @@ it('marks what is not as in the last commit, after he has stopped typing', async
   expect(sinceCommit(Text.of(['a', 'b', 'c', '']), Text.of(['a', 'x', 'c', 'd', '']))).toEqual({ changed: [2, 4], removed: [] });
   expect(sinceCommit(Text.of(['a', 'b', 'c']), Text.of(['a', 'c']))).toEqual({ changed: [], removed: [2] });
   expect(litLines(view.state)).toBe(0);
+});
+
+it('a view that shows a text again has its marks at once, not after the pause of typing', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  await open('one\nnew\n');
+  view.dispatch({ effects: committed.of(Text.of(['one', ''])) });     // he opens a difference before the pause is over
+  const { state } = view;
+  view.destroy();
+  view = new EditorView({ parent: document.body, state });
+  vi.advanceTimersByTime(1);
+  expect(marked(view.state)).toBeGreaterThan(0);
+  vi.useRealTimers();
 });

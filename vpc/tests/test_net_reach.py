@@ -1,10 +1,12 @@
 """`net.ping`, `net.public_ip` and `net.proxy.set`."""
 import asyncio
+import shutil
 
 import pytest
+from vpc.agent import env as programs
 from vpc.agent.context import VpcError
 from vpc.agent.network import proxy, reach, speed
-from vpc.tests.data.net_dev.fakes import FakeCtx, SpeedServer
+from vpc.tests.data.net_dev.fakes import Desktop, FakeCtx, SpeedServer
 
 PINGED = """PING 1.1.1.1 (1.1.1.1) 56(84) bytes of data.
 64 bytes from 1.1.1.1: icmp_seq=1 ttl=57 time=19.4 ms
@@ -66,7 +68,7 @@ ENV = {"DBUS_SESSION_BUS_ADDRESS": "unix:path=/x", "XDG_RUNTIME_DIR": "/run/user
 
 
 def set_proxy(**args):
-    ctx = FakeCtx(env=ENV, runs=[(["gsettings", "set"], "")])
+    ctx = Desktop(env=ENV)
     asyncio.run(proxy.set_(ctx, args))                                         # net.proxy.set
     return [argv[2:] for argv in ctx.ran]
 
@@ -88,7 +90,8 @@ def test_automatic_and_none():
 @pytest.mark.parametrize("args", [
     {"mode": "manual", "http": "no-port"}, {"mode": "manual", "http": "h:0"}, {"mode": "manual", "https": "h:70000"},
     {"mode": "manual", "socks": "a'b:80"}, {"mode": "manual", "http": "ok:80", "https": "bad host:80"},
-    {"mode": "auto", "url": "ftp://x"}, {"mode": "auto", "url": "http://x/' true"}])
+    {"mode": "auto", "url": "ftp://x"}, {"mode": "auto", "url": "http://x/' true"},
+    {"mode": "manual", "http": "h:8²"}, {"mode": "auto", "url": "http://["}])
 def test_a_bad_value_writes_nothing_at_all(args):
     ctx = FakeCtx(env=ENV, runs=[(["gsettings", "set"], "")])
     with pytest.raises(VpcError):
@@ -99,3 +102,53 @@ def test_a_bad_value_writes_nothing_at_all(args):
 def test_a_pc_without_desktop_settings_has_no_proxy():
     ctx = FakeCtx(env=ENV, runs=[(["gsettings"], 1, "", "No such schema\n")])
     assert asyncio.run(proxy.read(ctx)) is None
+
+
+def test_a_desktop_that_does_not_answer_leaves_the_proxy_out_and_the_rest_of_the_page_in():
+    class Stuck(FakeCtx):
+        async def env(self):
+            raise VpcError("timeout", "busctl did not answer within 5 s.")
+    assert asyncio.run(proxy.read(Stuck())) is None
+
+
+def test_an_ipv6_proxy_is_shown_in_the_form_that_can_be_saved_again():
+    held = ("org.gnome.system.proxy mode 'manual'\norg.gnome.system.proxy.http host 'fd00::1'\n"
+            "org.gnome.system.proxy.http port 3128\n")
+    shown = asyncio.run(proxy.read(FakeCtx(env=ENV, runs=[(["gsettings"], held)])))["http"]
+    assert shown == "[fd00::1]:3128"
+    assert set_proxy(mode="manual", http=shown)[0][-1] == "'fd00::1'"
+
+
+def test_a_value_that_the_desktop_did_not_keep_is_said():
+    """gsettings ends well and says nothing when the store of the desktop cannot be reached or written."""
+    with pytest.raises(VpcError, match="did not keep"):
+        asyncio.run(proxy.set_(Desktop(deaf=True, env=ENV), {"mode": "manual", "http": "a:1"}))
+    asyncio.run(proxy.set_(Desktop(deaf=True, env=ENV), {"mode": "none"}))       # what holds already is no failure
+
+
+class Real(FakeCtx):
+    async def run(self, argv, stdin=None, timeout=20, env=None):
+        return await programs.run(argv, stdin, timeout, env)
+
+
+@pytest.mark.skipif(not shutil.which("gsettings"), reason="gsettings is not installed")
+def test_the_real_gsettings_keeps_and_gives_back_every_value(tmp_path):
+    """In a file of the test's own: this backend knows no bus, so it cannot reach the settings of the PC."""
+    ctx = Real(env={"GSETTINGS_BACKEND": "keyfile", "XDG_CONFIG_HOME": str(tmp_path)})
+    if asyncio.run(proxy.read(ctx)) is None:
+        pytest.skip("the schemas of the desktop are not installed")
+    asyncio.run(proxy.set_(ctx, {"mode": "manual", "http": "proxy.lan:3128", "https": "[fd00::1]:8443", "socks": ""}))
+    held = {"mode": "manual", "http": "proxy.lan:3128", "https": "[fd00::1]:8443", "socks": "", "url": ""}
+    assert asyncio.run(proxy.read(ctx)) == held
+    asyncio.run(proxy.set_(ctx, {"mode": "auto", "url": "https://wpad.lan/x.pac?a=1&b=%20"}))
+    assert asyncio.run(proxy.read(ctx)) == held | {"mode": "auto", "url": "https://wpad.lan/x.pac?a=1&b=%20"}
+
+
+def test_two_saves_at_once_do_not_mix_their_values():
+    ctx = Desktop(env=ENV)
+
+    async def both():
+        await asyncio.gather(proxy.set_(ctx, {"mode": "manual", "http": "a:1"}),
+                             proxy.set_(ctx, {"mode": "manual", "http": "b:2"}))
+    asyncio.run(both())
+    assert [argv[-1] for argv in ctx.ran] == ["'a'", "1", "'manual'", "'b'", "2", "'manual'"]

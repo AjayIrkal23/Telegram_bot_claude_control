@@ -2,6 +2,7 @@
 reaches the page."""
 # ruff: noqa: F811 - `home` is a fixture: pytest finds it by the name of the argument
 import asyncio
+import errno
 import json
 import os
 import sys
@@ -10,10 +11,11 @@ from pathlib import Path
 
 import pytest
 
+from vpc.agent.areas import claude as area
 from vpc.agent.claude import bot
 from vpc.agent.context import VpcError
 from vpc.agent.term.terminals import scope
-from vpc.tests.data.claude.world import CMD, home  # noqa: F401
+from vpc.tests.data.claude.world import CMD, desk, home  # noqa: F401
 
 SCOPED = ["/usr/bin/systemd-run", "--user", "--scope", "--collect", "--quiet"]
 CONFIG = {"projects_roots": ["/home/x/one", "/home/x/two"], "bot": {"env": "/home/x/.env", "claude_cmd": CMD, "github_scopes": "workflow"}}
@@ -100,12 +102,37 @@ def test_an_error_arrives_as_one_sentence(program, answer, code, says):
     assert (caught.value.code, caught.value.msg) == (code, says)
 
 
+def test_folders_that_cannot_be_read_name_the_folder_and_keep_the_system_words_in_the_log(program, caplog):
+    program.answer = (0, json.dumps({"error": "x", "folder": "/mnt/nas/code", "log": "[Errno 5] Input/output error"}), "")
+    with pytest.raises(VpcError) as caught:
+        call("projects")
+    assert (caught.value.msg, caught.value.extra) == ("mercy could not read the folders of your projects.", {"folder": "/mnt/nas/code"})
+    assert "[Errno 5]" in caplog.text
+
+
+def test_a_look_for_claude_that_fails_is_made_again(home, monkeypatch):
+    """No room for one more process, too many open files: one bad moment must not take Claude away until the agent starts anew."""
+    real, failures = area.run, [OSError(errno.EAGAIN, "Resource temporarily unavailable")]
+
+    async def run(*args, **kwargs):
+        if failures:
+            raise failures.pop()
+        return await real(*args, **kwargs)
+    monkeypatch.setattr(area, "run", run)
+
+    async def look():
+        async with desk(home) as w:                                 # the agent has looked once when it started
+            assert not failures and w.b.ready["caps"]["claude"] is True
+    asyncio.run(look())
+
+
 def test_the_real_program_answers(home):
     """The bot's own agent.py, as the app starts it, in an empty home folder."""
     config = {"projects_roots": [str(home.code)]}
     assert "GO_UDP" in call("projects", config=config)["names"]
+    assert call("projects", config={"projects_roots": ["/no/such/folder"]})["names"] == []   # a root that is gone has none
     with pytest.raises(VpcError) as caught:
-        call("projects", config={"projects_roots": ["/no/such/folder"]})
-    assert "/no/such/folder" in caught.value.msg and "\n" not in caught.value.msg
+        call("tail", config=config)                                 # without the session: the program's own words come back
+    assert "session" in caught.value.msg and "\n" not in caught.value.msg
     with pytest.raises(VpcError):
         call("rm -rf")

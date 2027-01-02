@@ -45,12 +45,12 @@ export function Screen({ children, title, actions, top, bottom, wide, fill }: Sc
         <div className={css.title}>{goBack}<h1>{title}</h1>{actions}</div>
       ))}
       {top && <div className={css.top}>{top}</div>}
-      {fill ? <div className={css.filled}>{children}</div> : (
+      {fill ? <div className={css.filled} data-filled>{children}</div> : (
         <div ref={box} className={css.scroll} onScroll={(event) => places.set(place, event.currentTarget.scrollTop)}>
           <div className={css.content}>{children}</div>
         </div>
       )}
-      {bottom && <div className={css.bottom}>{bottom}</div>}
+      {bottom && <div className={css.bottom} data-foot>{bottom}</div>}
     </div>
   );
 }

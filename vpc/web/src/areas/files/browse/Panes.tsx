@@ -1,7 +1,8 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Empty, ErrorState, Loading, PcBadge, PcScope, useLink, usePc, usePcs, usePref, useSession, VpcError } from '../../../core/index.ts';
+import { Choice, Empty, ErrorState, Loading, PcBadge, PcScope, Section, setPref, useLink, usePc, usePcs, usePref, useSession, VpcError } from '../../../core/index.ts';
+import { NoAnswer } from '../../overview/Unread.tsx';
 import { usePlaces } from '../hooks/usePlaces.ts';
-import { BOTH, PaneContext, usePane, type Pane } from '../lib/pane.ts';
+import { BOTH, OTHER, PaneContext, usePane, type Pane } from '../lib/pane.ts';
 import { keyOf } from '../lib/refs.ts';
 import type { Ref } from '../types/files.ts';
 import { Edge, useSplit } from './Edge.tsx';
@@ -11,7 +12,7 @@ import css from './panes.module.css';
 /** Up to here one thing stands at a time (DESIGN-APP.md 5). */
 const ROOM = 1000;
 
-/** The folder of this PC, and where there is room the one of the other PC beside it, in the order in which the PCs always stand. */
+/** The folder of this PC, and where there is room the one of another PC beside it: of two, in the order in which they always stand. */
 export function Panes({ at, root }: { at: Ref; root: boolean }) {
   const pc = usePc();
   const pcs = usePcs();
@@ -20,9 +21,11 @@ export function Panes({ at, root }: { at: Ref; root: boolean }) {
   const wanted = usePref(BOTH, true);
   const { split, edge } = useSplit();
   const alone = usePane();
-  const other = pcs.find(({ name }) => name !== pc.name);
+  const others = pcs.filter(({ name }) => name !== pc.name);
+  const used = usePref(OTHER, '');
+  const other = others.find(({ name }) => name === used) ?? others[0];
   const reached = useLink(other?.name) !== undefined && other !== undefined;
-  const [there, setThere] = useState<Ref | null>(null);
+  const [there, setThere] = useState<Record<string, Ref>>({});             // where each of the others stands
   const [heres, setHeres] = useState<Record<string, Ref>>({});
   useLayoutEffect(() => {
     const measure = () => setRoom((box.current?.clientWidth ?? 0) >= ROOM);
@@ -37,12 +40,20 @@ export function Panes({ at, root }: { at: Ref; root: boolean }) {
     [alone, show, room, reached, wanted, two, heres, other]);
   // As root he goes to a page of its own, with everything that marks it.
   const theirs = useMemo((): Pane => ({ ...alone, show, both: wanted, beside: true, peer: heres[pc.name] ? { pc: pc.name, dir: heres[pc.name] } : undefined,
-    enter: (name, to, asRoot) => (asRoot ? alone.enter(name, to, true) : setThere(to)) }), [alone, show, wanted, heres, pc.name]);
-  const first = !two || pcs.indexOf(pc) < pcs.indexOf(other);
+    enter: (name, to, asRoot) => (asRoot ? alone.enter(name, to, true) : setThere((old) => ({ ...old, [name]: to }))) }), [alone, show, wanted, heres, pc.name]);
+  // With a switch in it the second half stays the second, whichever PC it shows.
+  const first = !two || others.length > 1 || pcs.indexOf(pc) < pcs.indexOf(other);
   const wide = (left: boolean) => (two ? { flexGrow: left ? split : 1 - split } : undefined);
   const own = <div key={pc.name} className={css.pane} style={wide(first)}><PaneContext value={mine}><Folder at={at} root={root} /></PaneContext></div>;
   if (!two) return <div ref={box} className={css.panes}>{own}</div>;
-  const second = <PcScope key={other.name} pc={other} className={css.pane} style={wide(!first)}><PaneContext value={theirs}><Beside at={there} /></PaneContext></PcScope>;
+  const second = (
+    <PcScope key={other.name} pc={other} className={css.pane} style={wide(!first)}>
+      {others.length > 1 && (
+        <div className={css.which}><Section><Choice label="This half shows" value={other.name} options={others.map(({ name }) => ({ v: name, label: name }))} onChange={(name) => setPref(OTHER, name)} /></Section></div>
+      )}
+      <PaneContext value={theirs}><Beside at={there[other.name] ?? null} /></PaneContext>
+    </PcScope>
+  );
   const between = <Edge key="edge" {...edge} />;
   return <div ref={box} className={css.panes}>{first ? [own, between, second] : [second, between, own]}</div>;
 }
@@ -58,7 +69,7 @@ function Beside({ at }: { at: Ref | null }) {
     <>
       <p className={css.whose}><PcBadge size={24} />{pc.name}</p>
       <div>
-        {state === 'offline' ? <Empty text={`${pc.name} does not answer`} /> : state === 'unpaired' ? <Empty text={`${pc.name} does not know this device yet`} />
+        {state === 'offline' ? <NoAnswer /> : state === 'unpaired' ? <Empty text={`${pc.name} does not know this device yet`} />
           : !unlocked && state !== 'connecting' ? <ErrorState error={new VpcError('locked', '')} /> : error ? <ErrorState error={error} onRetry={retry} /> : <Loading onRetry={retry} />}
       </div>
     </>

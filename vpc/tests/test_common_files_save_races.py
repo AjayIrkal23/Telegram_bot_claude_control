@@ -4,6 +4,7 @@ import hashlib
 import os
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 import pytest
@@ -170,7 +171,17 @@ def test_a_disk_that_cannot_trade_names_looks_once_more(target, monkeypatch, num
 
 def program(code: str, *args: str) -> subprocess.Popen:
     head = f"import sys; sys.path.insert(0, {ROOT!r})\n"
-    return subprocess.Popen([sys.executable, "-c", head + code, *args], stdout=subprocess.PIPE, text=True)
+    # a file, not a pipe: on a PC with many pipes a new one holds 8 KB, and nobody reads it while we go on saving
+    said = tempfile.TemporaryFile("w+")
+    child = subprocess.Popen([sys.executable, "-c", head + code, *args], stdout=said, text=True)
+    child.said = said
+    return child
+
+
+def words(child: subprocess.Popen, timeout: float) -> list[str]:
+    child.wait(timeout=timeout)
+    child.said.seek(0)
+    return child.said.read().split()
 
 
 def test_two_savers_of_ours_2000_times_lose_no_line(tmp_path):
@@ -190,7 +201,7 @@ for n in range(2000):
     path = tmp_path / "f"
     path.write_text("")
     both = [program(code, str(path), who) for who in "ab"]
-    saved = [child.communicate(timeout=120)[0].split() for child in both]
+    saved = [words(child, 120) for child in both]
     assert [child.returncode for child in both] == [0, 0] and all(saved)
     have = path.read_text().split()
     assert sorted(have) == sorted(saved[0] + saved[1])          # every "saved" is in the file, once
@@ -227,7 +238,7 @@ for n in range(2000):
             assert error.code == "busy"
             busy += 1
         n += 1
-    displaced = set(other.communicate(timeout=60)[0].split())
+    displaced = set(words(other, 60))
     kept = {p.read_text().strip() for p in tmp_path.iterdir() if p.name != "theirs"}
     accounted = displaced | replaced | kept
     assert other.returncode == 0 and saved and busy                     # both got through, and they did collide

@@ -20,14 +20,15 @@
   display: none;
 }
 
+/* Eight on view, each an eighth of the row, so that the ninth starts at the edge; a longer word takes more. */
 .keys button {
   position: relative;
   display: grid;
-  flex: 1 0 auto;
+  flex: 1 0 max(var(--target), 12.5%);
   place-items: center;
-  min-width: var(--target);
+  min-width: max-content;
   min-height: max(var(--target), 46px);
-  padding: 0 var(--space-10);
+  padding: 0 var(--space-4);
   color: var(--text);
   font-size: var(--size-row);
   touch-action: pan-x;
@@ -36,7 +37,7 @@
 }
 
 .keys button[data-wide] {
-  min-width: 64px;
+  flex-basis: max(64px, 12.5%);
 }
 
 .keys button::before {

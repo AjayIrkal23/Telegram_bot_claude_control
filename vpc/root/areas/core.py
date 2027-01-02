@@ -17,6 +17,18 @@ async def _lock(rctx, args, secret):
     rctx.core.sessions.lock(rctx.device, "expired")
 
 
+async def _signout(rctx, args, secret):
+    """This device goes; `everywhere`: every entry that came in with the password, and his phone stays (25.5)."""
+    devices = rctx.core.devices
+    everywhere = bool(args.get("everywhere"))
+    gone = [d for d, e in devices.all.items() if e.get("login")] if everywhere else [rctx.device]
+    loop = asyncio.get_running_loop()
+    for device in gone:                                 # the answer leaves first
+        loop.call_soon(devices.let_go, device, "signed out")
+    rctx.audit("signout", {"why": "signed out", "everywhere": everywhere})
+    devices.change(rctx.device)     # the file once more: a disk that refuses is said, and he is out all the same
+
+
 async def _pin_set(rctx, args, secret):
     await rctx.core.pins.set(_new_pin(rctx), first=True)
 
@@ -53,6 +65,8 @@ async def _pair_code(rctx, args, secret):
 
 
 async def _web_approve(rctx, args, secret):
+    if rctx.session.door != "tg" and not rctx.core.devices.get(rctx.device)["phone"]:
+        raise VpcError("refused", "A new browser is let in from your phone.")
     rctx.core.web.approve(args["number"], rctx.device, rctx.proof == "pin")
 
 
@@ -92,7 +106,8 @@ async def _job_cancel(rctx, args, secret):
     await rctx.core.jobs.cancel(args["id"])
 
 
-VERBS = {"auth.lock": _lock, "auth.pin.set": _pin_set, "auth.pin.change": _pin_change, "auth.bio.remove": _bio_remove,
+VERBS = {"auth.lock": _lock, "auth.signout": _signout, "auth.pin.set": _pin_set, "auth.pin.change": _pin_change,
+         "auth.bio.remove": _bio_remove,
          "vpc.devices.rename": _rename, "vpc.devices.remove": _remove, "vpc.devices.remove_browsers": _remove_browsers,
          "vpc.pair.code": _pair_code, "vpc.web.approve": _web_approve, "vpc.web.door": _web_door,
          "vpc.lock_all": _lock_all, "vpc.off": _off, "vpc.audit": _audit, "change.keep_root": _keep,

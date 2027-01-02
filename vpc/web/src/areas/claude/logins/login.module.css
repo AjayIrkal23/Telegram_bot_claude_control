@@ -36,12 +36,12 @@
 }
 
 .field input[aria-invalid] {
-  border-color: var(--danger);
+  border-color: var(--warn);
 }
 
 .wrong {
   padding: var(--space-4) 0;
-  color: var(--danger);
+  color: var(--warn);
   font-weight: 600;
   overflow-wrap: anywhere;
 }

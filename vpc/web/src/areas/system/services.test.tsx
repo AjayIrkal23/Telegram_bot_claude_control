@@ -112,7 +112,7 @@ describe('pm2', () => {
     expect(await screen.findByText('After a restart of the PC pm2 starts what it had saved.')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /ppl-backend/ }));
     await press('Restart');
-    expect(await screen.findByText(/Colleagues use it: counting or uploads wait/)).toBeTruthy();
+    expect(await askedText()).toBe('Restart ppl-backend on girni? Colleagues work on girni. It stands still for a moment and runs again.');
     await holdToConfirm();
     await typePin();
     await vi.waitFor(() => expect(ran(view)[0]).toMatchObject({ id: 'pm2.op', args: { id: 0, name: 'ppl-backend', op: 'restart' } }));

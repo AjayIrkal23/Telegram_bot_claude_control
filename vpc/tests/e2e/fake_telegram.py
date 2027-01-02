@@ -25,9 +25,13 @@ class Telegram:
         class Handler(BaseHTTPRequestHandler):
             def do_POST(self):
                 body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+                token, method = self.path.split("/bot", 1)[1].rsplit("/", 1)
                 with open(path, "a") as file:
-                    file.write(json.dumps({"method": self.path.rsplit("/", 1)[1], **body}) + "\n")
-                answer = b'{"ok": true, "result": {"message_id": 1}}'
+                    file.write(json.dumps({"method": method, **body}) + "\n")
+                # what a new token is checked with (contracts 27.7): the bot of the token, and no webhook
+                said = {"getMe": {"id": int(token.split(":")[0]), "username": "testbot", "first_name": "Test"},
+                        "getWebhookInfo": {"url": ""}}.get(method, {"message_id": 1})
+                answer = json.dumps({"ok": True, "result": said}).encode()
                 self.send_response(200)
                 self.send_header("Content-Length", str(len(answer)))
                 self.end_headers()

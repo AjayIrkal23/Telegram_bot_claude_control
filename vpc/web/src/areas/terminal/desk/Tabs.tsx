@@ -18,10 +18,10 @@ export function Tabs({ tabs, active, onChoose }: { tabs: Tab[]; active: string |
     box.current?.querySelector<HTMLElement>(`[data-id="${next.id}"]`)?.focus();
   };
   return (
-    <div ref={box} className={css.tabs} role="tablist" aria-label="Open terminals" onKeyDown={press} data-sideways>
+    <div ref={box} className={css.tabs} role="tablist" aria-label="Open terminals" data-sideways>
       {tabs.map(({ id, title, root: asRoot, busy, dead, printed }) => (
-        <button key={id} type="button" role="tab" data-id={id} aria-selected={id === active} tabIndex={id === active ? 0 : -1} title={title} data-root={asRoot || undefined}
-          onClick={() => onChoose(id)}>
+        <button key={id} type="button" role="tab" data-id={id} aria-selected={id === active} tabIndex={id === active ? 0 : -1} title={title}
+          onClick={() => onChoose(id)} onKeyDown={press}>
           <span className={css.dot} data-busy={busy || undefined} data-dead={dead || undefined} aria-hidden="true" />
           <span className={css.name} data-cut>{title}</span>
           {asRoot && <span className={css.mark}>{root}</span>}

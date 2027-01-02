@@ -1,0 +1,12 @@
+{
+ "invite": "",
+ "name": "studio",
+ "shared": {"who": "no", "view_first": false, "notice": false, "updates": "allow"},
+ "server": "vpc1.eyJ2IjoxLCJkb21haW4iOiJleGFtcGxlLm9yZyIsImZyb250Ijp7ImFkZHIiOiJwYy5leGFtcGxlLm9yZzo0NDMiLCJjZXJ0X3NoYTI1NiI6IjAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAifSwiam9pbiI6IjBmOWEwZjlhMGY5YTBmOWEwZjlhMGY5YTBmOWEwZjlhMGY5YTBmOWEwZjlhMGY5YTBmOWEwZjlhMGY5YTBmOWEifQ",
+ "bot": {"token": "123456789:made-up-put-the-token-of-your-bot-here", "same": false, "take": false},
+ "owner": 123456789,
+ "from_shared": false,
+ "folders": ["~/Documents"],
+ "pin": null,
+ "login": {"how": "later"}
+}

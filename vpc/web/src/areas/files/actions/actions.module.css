@@ -5,6 +5,12 @@
   -webkit-user-select: text;
 }
 
+/* The sheet of one file or folder is where its whole name is read: its title takes as many lines as that needs (kit/sheet.module.css cuts after four). */
+dialog:has(.whole) h2[data-cut] {
+  display: block;
+  -webkit-line-clamp: none;
+}
+
 .note,
 .wrong {
   margin-top: var(--space-8);
@@ -97,6 +103,11 @@
 .rights td,
 .rights thead th {
   text-align: center;
+}
+
+/* A switch is a box of its own: only this puts it below its word */
+.rights td > button {
+  margin: 0 auto;
 }
 
 .facts {

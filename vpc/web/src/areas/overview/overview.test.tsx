@@ -23,7 +23,7 @@ const slow = (over: object = {}) => ({
 });
 const identity = (reboot: string[] = []) => ({ os: 'Ubuntu', kernel: '7', cpu: 'x', threads: 16, ram_total: 30 * GB, gpus: [], boot_at: 1, reboot_required: reboot });
 const updates = (n = 0) => ({ apt: Array.from({ length: n }, (_, i) => ({ name: `p${i}`, from: '1', to: '2', security: false })), snap: [], firmware: [], reboot_required: [], auto: true, listed_at: 1 });
-const quiet = { live: live(), slow: slow(), identity: identity(), updates: updates(), services: { rows: [], failed: 0 }, jobs: { rows: [] }, procs: { total: 2, rows: [] } };
+const quiet = { live: live(), slow: slow(), identity: identity(), updates: updates(), services: { rows: [], failed: 0 }, jobs: { rows: [] }, procs: { total: 2, rows: [] }, guard: { state: 'armed' } };
 const show = (topics: object, extra: object = {}) => renderArea(<overview.Page rest={[]} />, { topics: { ...quiet, ...topics } as Record<string, unknown>, areas: [overview, ...system], ...extra });
 
 describe('the verdict line', () => {
@@ -32,7 +32,7 @@ describe('the verdict line', () => {
       reboot: ['libc6'], failed: 2, disks: [{ mount: '/', fs: 'ext4', total: 100, used: 95, avail: 5 }], temps: [{ label: 'CPU', c: 94 }],
       updates: 147, guard: 'locked', job: 'Upgrade all packages',
     }).map((f) => f.text);
-    expect(all).toEqual(['A restart is due', '2 failed services', '/ is 95 % full', 'CPU at 94 °C', '147 updates', 'Face Guard is locked', 'A job is running']);
+    expect(all).toEqual(['A restart is due', '2 failed services', '/ is 95\u00a0% full', 'CPU at 94 °C', '147 updates', 'Face Guard is locked', 'A job is running']);
     expect(findings({ failed: 0, temps: [{ label: 'x', c: 90 }], updates: 0, disks: [{ mount: '/', fs: 'x', total: 100, used: 90 }] })).toEqual([]);
   });
 
@@ -52,6 +52,11 @@ describe('the verdict line', () => {
     expect(await screen.findByText('Nothing needs you.')).toBeTruthy();
   });
 
+  it('says nothing of Face Guard on a PC without a desktop, which has no page of it', async () => {
+    show({ guard: { state: 'locked' } }, { caps: { gnome: false, face_guard: true } });
+    expect(await screen.findByText('Nothing needs you.')).toBeTruthy();
+  });
+
   it('does not say so when something could not be read', async () => {
     show({ updates: new VpcError('failed', 'apt could not say what would be upgraded.') });
     expect(await screen.findByText('Not everything of mercy could be read.')).toBeTruthy();
@@ -68,28 +73,31 @@ describe('the verdict line', () => {
   });
 });
 
-describe('the tiles', () => {
+describe('the figures', () => {
   it('show the figures and open their page', async () => {
     show({ procs: { total: 2, rows: [{ pid: 1, start: 1, name: 'chrome', cpu: 8 }, { pid: 2, start: 2, name: 'claude', cpu: 3 }] } });
-    expect(await screen.findByText('14 GB')).toBeTruthy();
-    expect(screen.getByText('of 30 GB')).toBeTruthy();
-    expect(screen.getByText('chrome 8 %')).toBeTruthy();
-    expect(screen.getByText('claude 3 %')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: /Claude2 running/ }));
-    expect(currentPath()).toEqual(['mercy', 'settings', 'claude']);
+    expect(await screen.findByText('14 of 30 GB')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^chrome8 %/ })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /^claude3 %/ }));
+    expect(currentPath()).toEqual(['mercy', 'settings', 'processes', 'claude']);          // its name in the search, not its number
     fireEvent.click(screen.getByRole('button', { name: /^CPU/ }));
     expect(currentPath()).toEqual(['mercy', 'overview', 'cpu']);
+    fireEvent.click(screen.getByRole('button', { name: /^Network↓2\.0 ↑0\.3 MB\/s/ }));
+    expect(currentPath()).toEqual(['mercy', 'settings', 'usage']);
   });
 
-  it('name the disk of the system and grey nothing that is new', async () => {
+  it('name the disk of the system, with what is left of it', async () => {
     show({});
-    expect(await screen.findByRole('button', { name: /Disk \// })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: /^Disk \/39 GB free61 %/ })).toBeTruthy();
   });
 
-  it('show no graphics tile on a PC without a graphics unit', async () => {
+  it('show graphics only on a PC with a graphics unit', async () => {
+    show({});
+    expect(await screen.findByRole('button', { name: /^GraphicsVRAM 0\.8 GB3 %/ })).toBeTruthy();
+    cleanup();
     show({ live: { ...live(), gpu: [] } });
-    await screen.findByText('of 30 GB');
-    expect(screen.queryByRole('button', { name: /^GPU/ })).toBeNull();
+    await screen.findByText('14 of 30 GB');
+    expect(screen.queryByRole('button', { name: /^Graphics/ })).toBeNull();
   });
 });
 
@@ -140,13 +148,14 @@ describe('the quick switches', () => {
 
 describe('the pages of one figure', () => {
   it('CPU: cores, load, the chart fed once a second and the busiest programs', async () => {
-    const view = renderArea(<overview.Page rest={['cpu']} />, { topics: { live: live(12), procs: { total: 1, rows: [{ pid: 9, start: 1, name: 'firefox', cpu: 30, user: 'mercy', rss: 1 }] } } });
+    // girni, because the tests above have already given this page a last minute of mercy.
+    const view = renderArea(<overview.Page rest={['cpu']} />, { pc: 'girni', topics: { live: live(12), procs: { total: 1, rows: [{ pid: 9, start: 1, name: 'firefox', cpu: 30, user: 'mercy', rss: 1 }] } } });
     expect(await screen.findByRole('listitem', { name: 'Core 2: 95 %' })).toBeTruthy();
     expect(screen.getByText('2.0, 2.1, 1.8')).toBeTruthy();
     await act(async () => view.link.tell('live', live(40)));
     expect(set.at(-1)).toEqual([12, 40]);
     fireEvent.click(screen.getByRole('button', { name: /firefox/ }));
-    expect(currentPath()).toEqual(['mercy', 'settings', 'processes', '9']);
+    expect(currentPath()).toEqual(['girni', 'settings', 'processes', 'firefox']);
   });
 
   it('Memory: used, available, swap and pressure', async () => {
@@ -177,5 +186,11 @@ describe('inside the app', () => {
     renderApp(['mercy', 'overview', 'gpu'], { areas: [overview], topics: { live: live() } });
     expect(await screen.findByRole('heading', { name: 'Graphics' })).toBeTruthy();
     replace([]);
+  });
+
+  it('can be found by what stands on its pages', () => {
+    expect(overview.search?.map(({ label, path }) => [label, path.join('/')])).toEqual([
+      ['CPU', 'overview/cpu'], ['Memory', 'overview/memory'], ['Graphics', 'overview/gpu'], ['Disks and sensors', 'overview/disks'],
+    ]);
   });
 });

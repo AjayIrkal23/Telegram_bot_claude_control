@@ -17,10 +17,14 @@ async def _done(ctx, argv: list[str], env: dict | None = None) -> None:
         raise VpcError("failed", mask.command(lines[-1])[:200] if lines else f"{argv[0]} ended with {rc}.")
 
 
+_NOBODY = "Nobody is logged in at the desktop of {}."
+_NOT_THERE = "was not provided by any"                      # D-Bus of a program that does not run and cannot be started
+
+
 async def _desktop(ctx) -> tuple[str, dict]:
     found = await sessions.display_session(ctx)
     if not found:
-        raise VpcError("not_supported", f"Nobody is logged in at the desktop of {ctx.pc}.")
+        raise VpcError("not_supported", _NOBODY.format(ctx.pc))
     return found
 
 
@@ -43,13 +47,27 @@ async def logout(ctx, args: dict) -> None:
     await _done(ctx, ["loginctl", "terminate-session", session])
 
 
+async def _screens(ctx, mode: str) -> None:
+    try:
+        await _done(ctx, [*_MUTTER, mode], await ctx.env())
+    except VpcError as error:
+        if _NOT_THERE in error.msg:
+            raise VpcError("not_supported", _NOBODY.format(ctx.pc)) from None
+        raise
+
+
 async def screen_off(ctx, args: dict) -> None:
-    await _done(ctx, [*_MUTTER, "3"], await ctx.env())
+    await _screens(ctx, "3")
 
 
 async def screen_on(ctx, args: dict) -> None:
-    await _done(ctx, [*_MUTTER, "0"], await ctx.env())
+    await _screens(ctx, "0")
 
 
 async def profile(ctx, args: dict) -> None:
-    await _done(ctx, [*_PROFILES, args["name"]])
+    try:
+        await _done(ctx, [*_PROFILES, args["name"]])
+    except VpcError as error:
+        if _NOT_THERE in error.msg:                         # no power-profiles-daemon on this PC
+            raise VpcError("not_supported", f"{ctx.pc} has no power modes.") from None
+        raise

@@ -2,6 +2,7 @@
 test goes on to its end when the browser that started it is gone. The last 30 results lie in speed.json."""
 import asyncio
 import json
+import logging
 import os
 import re
 import time
@@ -11,6 +12,7 @@ from ..config import read_json, write_json
 from ..context import VpcError
 from . import commands, counters, reach, speed
 
+log = logging.getLogger("vpc.agent")
 KEEP = 30
 PING_HOST = "1.1.1.1"
 IDLE = {"phase": "idle", "mbps": 0.0, "bytes": 0}
@@ -73,7 +75,10 @@ class SpeedTest:
             found = await speed.run(self.report, lambda: self._lost(ctx),
                                     used=lambda: counters.counters([iface]).get(iface) if iface else None)
             result = {"time": int(time.time()), "iface": iface, "link": what, **found}
-            await programs.in_thread(self._keep, ctx, result)
+            try:
+                await programs.in_thread(self._keep, ctx, result)
+            except OSError:                 # a full disk: the figures were paid for and are still shown
+                log.exception("the result of the speed test could not be kept")
         except BaseException:
             self.report("idle", 0, 0)
             raise
@@ -84,10 +89,12 @@ class SpeedTest:
 
     @staticmethod
     async def _lost(ctx) -> float | None:
+        """None also when nothing came back at all while the server answers: then pings are blocked, not lost."""
         try:
-            return (await reach.pinged(ctx, PING_HOST, 20))["loss_pct"]
+            found = await reach.pinged(ctx, PING_HOST, 20)
         except VpcError:
             return None
+        return found["loss_pct"] if found["received"] else None
 
     # history
 
@@ -95,11 +102,15 @@ class SpeedTest:
     def _file(ctx) -> str:
         return os.path.join(ctx.app.state_dir, "speed.json")
 
+    def _rows(self, ctx) -> list:
+        found = read_json(self._file(ctx), [])
+        return found if isinstance(found, list) else []
+
     def _keep(self, ctx, result: dict) -> None:
-        write_json(self._file(ctx), [result, *read_json(self._file(ctx), [])][:KEEP])
+        write_json(self._file(ctx), [result, *self._rows(ctx)][:KEEP])
 
     async def history(self, ctx, args: dict) -> dict:
-        return {"rows": await programs.in_thread(read_json, self._file(ctx), [])}
+        return {"rows": await programs.in_thread(self._rows, ctx)}
 
 
 TEST = SpeedTest()

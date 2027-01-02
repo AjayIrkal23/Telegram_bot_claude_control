@@ -51,6 +51,7 @@ HOSTILE = {
     "a worktree of its own": lambda repo: (repo.git("config", "extensions.worktreeConfig", "true"),
                                            repo.git("config", "--worktree", "filter.evil.clean", program(repo, "worktree"))),
     "his name for it": lambda repo: repo.git("config", "filter.mine.clean", program(repo, "mine")),
+    "no name at all": lambda repo: repo.git("config", "filter..clean", program(repo, "nameless")),
 }
 
 
@@ -78,8 +79,8 @@ def test_a_repository_starts_no_program(tmp_path, home, name):
     repo = Repo(tmp_path / "sent", home)
     path = repo.write("a.x", "one\n")
     repo.commit()
-    repo.write(".git/info/attributes", "*.x filter=evil diff=evil\nb.x filter=a=b\nc.x filter=a.b\nd.x filter=mine\n")
-    files = ("a.x", "b.x", "c.x", "d.x")
+    repo.write(".git/info/attributes", "*.x filter=evil diff=evil\nb.x filter=a=b\nc.x filter=a.b\nd.x filter=mine\ne.x filter=\n")
+    files = ("a.x", "b.x", "c.x", "d.x", "e.x")
     for other in files[1:]:
         repo.write(other, "one\n")
     repo.git("add", "-A")
@@ -145,6 +146,7 @@ def test_a_repository_inside(tmp_path, home):
     assert status.topic(str(outer.root), [])["rows"] == []
     assert "sub/a.x" in names.names(str(outer.root))["names"]       # but its files are found
     assert status.topic(str(sub), [])["rows"] == [{"path": "a.x", "index": ".", "work": "M"}]
+    assert (same := diff.diff(str(sub), "head", []))["old"] == same["new"]
     assert ran(outer) == []
     outer.git("status")
     assert ran(outer) == ["ran-submodule"]

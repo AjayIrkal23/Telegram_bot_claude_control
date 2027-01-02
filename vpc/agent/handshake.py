@@ -1,23 +1,23 @@
-"""The first messages of a browser (contracts 5.1 to 5.3). Everything is decided by vpc-root; until it has said yes this
-side keeps one small message at a time and starts nothing."""
-import json
-from pathlib import Path
-
+"""The first messages of a browser (contracts 5.1 to 5.3, 25.2). Everything is decided by vpc-root; until it has said yes
+this side keeps one small message at a time and starts nothing."""
 from aiohttp import WSMsgType
 
 from ..common import registry
 from ..common.protocol import CLOSE_LOCKED_OUT, CLOSE_NO_AUTH, CLOSE_NOT_ALLOWED, CLOSE_RESTARTING, VpcError
+from .config import page
 from .env import os_name, system
 from .outbox import parse
 
 FIRST = 10                              # seconds for the next message, unless a number is waited for
 # the messages, the fields that go on to vpc-root, and the name of the answer
-FIELDS = {"auth": ("device", "sig", "platform", "init_data"),
-          "pair": ("pub", "label", "platform", "mac", "init_data"),
-          "web_begin": ("pub", "commit"),
+FIELDS = {"auth": ("device", "sig", "platform", "init_data", "pub", "pass"),
+          "pair": ("pub", "label", "platform", "mac", "init_data", "own"),
+          "login": ("pub", "sig", "browser", "os", "own", "seal", "window"),
+          "web_begin": ("pub", "commit", "window"),
           "web_reveal": ("req", "n_b", "browser", "os", "own"),
           "web_resume": ("req", "sig")}
-ANSWERS = {"pair": "paired", "web_begin": "web_challenge", "web_reveal": "web_wait", "web_resume": "web_wait"}
+ANSWERS = {"pair": "paired", "login": "signed_in", "web_begin": "web_challenge", "web_reveal": "web_wait",
+           "web_resume": "web_wait"}
 
 
 class Handshake:
@@ -32,9 +32,10 @@ class Handshake:
         watch = self.app.spawn(self._watch())
         self.app.waiting.add(self)
         try:
-            self.nonce = (await self.app.root.call("nonce"))["nonce"]
+            said = await self.app.root.call("nonce")
+            self.nonce = said["nonce"]
             self.session.out.put({"t": "hello", "v": 1, "pc": self.app.pc, "host": self.app.config["host"],
-                                  "nonce": self.nonce})
+                                  "nonce": self.nonce} | {key: said[key] for key in ("login", "root_pub") if key in said})
             while True:
                 message = await self._next()
                 if message is None:
@@ -76,8 +77,11 @@ class Handshake:
         kind = message.get("t")
         if not isinstance(kind, str) or kind not in ANSWERS:
             raise VpcError("bad_args", "The first message has to be a login.")
+        if kind == "login":                     # a password waits its turn there; vpc-root answers or refuses
+            self.until = float("inf")
         answer = await self.app.root.call(kind, **self._fields(message))
-        self.until = max(self.until, self.app.clock.mono() + FIRST)
+        soon = self.app.clock.mono() + FIRST
+        self.until = soon if kind == "login" else max(self.until, soon)
         if "expires" in answer:                 # he has time to type the number until then
             self.until = self.app.clock.mono() + max(0, answer["expires"] - self.app.clock.now())
         self.req = answer.get("req") or self.req
@@ -99,26 +103,22 @@ class Handshake:
         session.ws.trusted()
         session.sid, session.device = answer["sid"], answer["device"]
         session.until = answer.get("unlocked_until")
+        session.look(answer.get("look_until"))
         app.sessions[session.sid] = session             # from here on a lock reaches it
         app.known.add(session.addr, session.device["id"])
         caps = await app.dispatch.ask_caps()
-        page = _page(app.config["web_root"])
+        found = page(app.config)
+        pages = [one for one in registry.PAGES if caps.get("gnome") is not False or one not in registry.DESKTOP_PAGES]
+        more = {key: answer[key] for key in ("look_until", "first", "epoch") if key in answer}
+        if session.device.get("own") is False:         # "only for today": the page keeps nothing
+            more["temp"] = True
         session.out.put({"t": "ready", "sid": session.sid, "device": session.device, "unlocked_until": session.until,
                          "methods": answer.get("methods"), "pin_set": answer.get("pin_set"),
                          "root_pub": answer.get("root_pub"),
                          "pc": {"name": app.pc, "host": app.config["host"], "os": os_name(), "system": system(),
-                                "shared": app.shared, "caa": bool(page.get("caa"))},
-                         "pages": list(registry.PAGES), "caps": caps, "switches": app.ctx.switches,
+                                "shared": app.shared, "caa": bool(found.get("caa"))},
+                         "pages": pages, "caps": caps, "switches": app.ctx.switches,
                          "registry": registry.for_pc(app.pc, app.shared), "prefs": session.prefs(),
-                         "build": page.get("build") or ""})
+                         "build": found.get("build") or ""} | more)
         session.ready = True
         session.greet()
-
-
-def _page(web_root: str) -> dict:
-    """config.json of this PC's own page: its build, and whether its DNS entry stands."""
-    try:
-        found = json.loads(Path(web_root, "config.json").read_text("utf-8"))
-    except (OSError, ValueError):
-        return {}
-    return found if isinstance(found, dict) else {}

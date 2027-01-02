@@ -4,18 +4,22 @@ import { openSearch } from '../search/open.ts';
 import { getLinks } from '../state/app.ts';
 import { back, currentPath, go } from '../state/nav.ts';
 import type { SystemWords } from '../types/system.ts';
+import { firstPc, samePage } from './switching.ts';
 
 export const shortcuts = ({ terminal }: SystemWords): [string, string][] => [
-  ['Ctrl K or /', 'Search'], ['1, 2', 'The same page of the first or second PC'], ['g then o s t f c', `Overview, Screen, ${terminal}, Files, Settings`],
+  ['Ctrl K or /', 'Search'],
+  ...(getLinks().length > 1 ? [['1, 2', 'The same page of the first or second PC'] as [string, string]] : []),
+  ['g then o s t f c', `Overview, Screen, ${terminal}, Files, Settings`],
   ['g then h', 'Your PCs'], ['Esc or Alt ←', 'Back'], ['Shift L', 'Lock everything'], ['?', 'This list'],
 ];
 
 const TAB_KEYS: Record<string, string> = { o: 'overview', s: 'screen', t: 'terminal', f: 'files', c: 'settings' };
 const G_MS = 1500;
 
-/** Keys that go to the PC (terminal, live screen) or into a field are none of ours: those pages mark their box with `data-keys="pc"`. */
-const taken = (target: EventTarget | null): boolean =>
-  target instanceof Element && Boolean(target.closest('input, textarea, select, [contenteditable], [data-keys="pc"], dialog'));
+/** Keys that go to the PC (terminal, live screen) or into a field are none of ours: those pages mark their box with `data-keys="pc"`.
+ *  An open sheet has them all, also when what had the focus in it is gone; Escape it takes by itself. */
+const taken = (target: EventTarget | null): boolean => Boolean(document.querySelector('dialog[open]'))
+  || (target instanceof Element && Boolean(target.closest('input, textarea, select, [contenteditable], [data-keys="pc"]')));
 
 export function useKeys(): void {
   useEffect(() => {
@@ -28,9 +32,9 @@ export function useKeys(): void {
         openSearch();
         return;
       }
-      if (taken(event.target) || event.ctrlKey || event.metaKey) return;
+      if (taken(event.target) || event.ctrlKey || event.metaKey || (event.altKey && event.key !== 'ArrowLeft')) return;
       const path = currentPath();
-      const pc = path[0] ?? getLinks()[0]?.pc.name;
+      const pc = path[0] ?? firstPc();
       const after = Date.now() - gAt < G_MS;
       gAt = 0;
       if (after && event.key === 'h') go([]);
@@ -40,9 +44,8 @@ export function useKeys(): void {
       else if (event.key === '?') go([pc, 'settings', 'app']);
       else if (event.key === 'L' && event.shiftKey) void lockEverything();
       else if (event.key === 'Escape' || (event.altKey && event.key === 'ArrowLeft')) back();
-      else if (/^[1-9]$/.test(event.key) && getLinks()[Number(event.key) - 1]) {
-        go([getLinks()[Number(event.key) - 1].pc.name, ...(path.length > 1 && path[1] !== 'connect' ? path.slice(1) : ['overview'])]);
-      } else return;
+      else if (/^[1-9]$/.test(event.key) && getLinks()[Number(event.key) - 1]) go(samePage(getLinks()[Number(event.key) - 1].pc.name, path));
+      else return;
       event.preventDefault();
     };
     window.addEventListener('keydown', press);

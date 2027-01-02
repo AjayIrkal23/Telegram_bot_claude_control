@@ -8,15 +8,21 @@ import sys
 
 from ..common.protocol import VpcError
 
+OWN = ("GST_REGISTRY",)         # set for the agent by vpc-agent.service, and for what it starts on the desktop too
+
 
 async def finished(work: asyncio.Future):
     """The result of `work`, which goes on to its end even when the caller is cancelled: a thread cannot be stopped,
     and what it holds must not be closed under it."""
-    try:
-        return await asyncio.shield(work)
-    except asyncio.CancelledError:
-        await asyncio.wait({work})
-        raise
+    cancelled = False
+    while not work.done():                  # also when it is cut a second time
+        try:
+            await asyncio.wait({work})
+        except asyncio.CancelledError:
+            cancelled = True
+    if cancelled:
+        raise asyncio.CancelledError
+    return work.result()
 
 
 async def in_thread(function, *args):
@@ -74,7 +80,8 @@ async def desktop_env(extra: dict | None = None) -> dict:
                            timeout=5, env=_with_bus(dict(os.environ)))
     pairs = json.loads(out)["data"] if rc == 0 else []
     found = dict(pair.split("=", 1) for pair in pairs if "=" in pair)
-    return _with_bus(found or dict(os.environ)) | (extra or {})
+    own = {name: os.environ[name] for name in OWN if name in os.environ}
+    return _with_bus(found or dict(os.environ)) | own | (extra or {})
 
 
 def _with_bus(env: dict) -> dict:

@@ -2,6 +2,7 @@ import { holdPage } from '../../../../core/index.ts';
 import { store } from '../../../../core/state/store.ts';
 import { getPref, isVisible, onVisible } from '../lib/core.ts';
 import { stayAwake } from '../lib/device.ts';
+import type { Ref } from '../../types/files.ts';
 import type { Batch, Copy, Item, State } from '../types.ts';
 import { noteUnsent } from './lost.ts';
 
@@ -11,7 +12,20 @@ import { noteUnsent } from './lost.ts';
  */
 export type Queue = { items: Item[]; batches: Batch[]; copies: Copy[] };
 export const queue = store<Queue>({ items: [], batches: [], copies: [] });
-export const useQueue = queue.use;
+
+const DRAW_MS = 250;
+/** From here on it is drawn four times a second: each change of one file draws all of them, and with thousands the files would wait for the drawing. */
+const LONG = 200;
+const drawn = store(queue.get());
+let next = 0;
+function draw(): void { clearTimeout(next); next = 0; drawn.set(queue.get()); }
+function set(change: (old: Queue) => Partial<Queue>): void {
+  queue.set((old) => ({ ...old, ...change(old) }));
+  if (queue.get().items.length < LONG) draw();
+  else if (!next) next = window.setTimeout(draw, DRAW_MS);
+}
+/** The queue as the page draws it. What acts on it reads `queue`. */
+export const useQueue = drawn.use;
 
 let count = 0;
 export const newId = (): number => (count += 1);
@@ -19,8 +33,8 @@ export const newId = (): number => (count += 1);
 const UNDER_WAY: ReadonlySet<State> = new Set(['waits', 'runs', 'checks', 'again', 'locked', 'paused', 'taken']);
 const MOVES: ReadonlySet<State> = new Set(['runs', 'checks']);
 export const underWay = ({ state }: Item): boolean => UNDER_WAY.has(state);
-/** Its address stays good when the PC locks itself, so it goes on (queue/ahead.ts). As root none does. */
-export const outlivesLock = (item: Item): boolean => underWay(item) && Boolean(item.address) && !item.root;
+/** Its address stays good when the PC locks itself, so it goes on (queue/ahead.ts). As root an address is good once: it goes on while it moves or has not used it. */
+export const outlivesLock = (item: Item): boolean => underWay(item) && Boolean(item.address) && (!item.root || item.start !== undefined || MOVES.has(item.state));
 export const copyUnderWay = ({ state }: Copy): boolean => state === 'reads' || state === 'taken' || state === 'paused' || state === 'runs';
 /** A copy that was handed over goes on without the page. */
 const needsPage = (copy: Copy): boolean => copyUnderWay(copy) && copy.state !== 'runs';
@@ -42,7 +56,7 @@ onVisible(follow);
 export const awakeChanged = follow;
 
 export function setQueue(change: (old: Queue) => Partial<Queue>): void {
-  queue.set((old) => ({ ...old, ...change(old) }));
+  set(change);
   follow();
 }
 
@@ -56,14 +70,19 @@ export function setItem(id: number, patch: Partial<Item>): void {
   if (patch.state === 'done' || patch.state === 'stopped') { const item = getItem(id); if (item) listeners.forEach((tell) => tell(item)); }
 }
 const listeners = new Set<(item: Item) => void>();
-/** Called with each file that has arrived or was stopped: a folder is read again, a shared file is not kept any longer. */
+/** Called with each file that has arrived, was stopped, or that he takes off the list: a folder is read again, a shared file is not kept any longer. */
 export const onOver = (listener: (item: Item) => void): (() => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; };
+/** He does not want these any more. Without this a shared file would be sent again at the next start. */
+export const dropShares = (items: Item[]): void => items.filter(({ shared }) => shared).forEach((item) => listeners.forEach((tell) => tell(item)));
+const made = new Set<(pc: string, dir: Ref) => void>();
+/** Called when the folders of a go that holds no file are made: no file will say that there is something new to see. */
+export const onMade = (listener: (pc: string, dir: Ref) => void): (() => void) => { made.add(listener); return () => { made.delete(listener); }; };
+export const tellMade = (pc: string, dir: Ref): void => made.forEach((tell) => tell(pc, dir));
 export const setBatch = (id: number, patch: Partial<Batch>): void => setQueue(({ batches }) => ({ batches: patched(batches, id, patch) }));
 export const setCopy = (id: number, patch: Partial<Copy>): void => setQueue(({ copies }) => ({ copies: patched(copies, id, patch) }));
 
 /** How far a body is, the browser says many times a second. The page draws it four times a second: what is on view beside it keeps its frames. */
 const moved = new Map<number, number>();
-const DRAW_MS = 250;
 let timer = 0;
 export function setSent(id: number, sent: number): void {
   moved.set(id, sent);
@@ -72,14 +91,15 @@ export function setSent(id: number, sent: number): void {
     timer = 0;
     const now = new Map(moved);
     moved.clear();
-    if (now.size) queue.set((old) => ({ ...old, items: old.items.map((one) => (now.has(one.id) && one.state === 'runs' ? { ...one, sent: now.get(one.id)! } : one)) }));
+    if (now.size) set(({ items }) => ({ items: items.map((one) => (now.has(one.id) && one.state === 'runs' ? { ...one, sent: now.get(one.id)! } : one)) }));
   }, DRAW_MS);
 }
 
-/** Takes what is over off the list of this page. */
+/** Takes what is over off the list of this page. `asks`: its folders are still being made. */
 export function clearQueue(): void {
+  dropShares(queue.get().items.filter(({ state }) => state === 'failed'));
   setQueue(({ items, batches, copies }) => {
     const left = items.filter(underWay);
-    return { items: left, batches: batches.filter(({ id, state }) => state === 'full' || left.some(({ batch }) => batch === id)), copies: copies.filter(copyUnderWay) };
+    return { items: left, batches: batches.filter(({ id, state }) => state === 'full' || state === 'asks' || left.some(({ batch }) => batch === id)), copies: copies.filter(copyUnderWay) };
   });
 }

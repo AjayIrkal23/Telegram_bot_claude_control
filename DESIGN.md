@@ -14,16 +14,26 @@ restart. So: one message that changes in place, and a second message only for wh
 
 - **First line**: where he is, starting with the PC: `mercy › face_detect`. Bold names a place (PC, folder).
 - **Second line**: how it stands, led by one symbol. ● on / running, ○ off / none, ◐ working, ✓ done, ✕ failed.
-  Elsewhere only ‹ (back), › (path) and ↻ (again). No emoji.
+  Elsewhere only ‹ (back), › (path) and ↻ (again). No emoji. In a list of PCs only a PC has its sign at the edge; what is wrong
+  with it stands below, a step in, or it would be read as one more PC. A page with nothing on it says so with ○.
 - **Type**: `code` for what a machine said (account, path), `pre` for figures and terminal output, plain text for ours.
 - **Colour** (button style) has one meaning each: blue = the next step (one per page; on the first page every PC is one,
   under files every `Save on …`), green = ready to open, red = ends something and appears only behind a second tap. Everything else is neutral.
-- **Buttons**: the main action first and full width; two in a row only for short labels; destructive ones on a row of
-  their own; the last row is `‹ back` left and `↻ Refresh` right.
+  Where something failed, `↻ Try again` is the one blue button, and the way back leads to another page than the one that failed.
+- **Buttons**: the main action first and full width; two in a row only when both labels are short (`views.paired`, 18 characters: a phone of
+  360 px cuts more); destructive ones on a row of their own; the last row is `‹ back` left and `↻ Refresh` right, below each other when the
+  name is long. When a label has to be cut, its end stays: the age of a chat, what tells two devices apart.
 - **Words**: a button says what happens ("New session", "Stop it", "Keep it running"); an action keeps its name through
   the flow; an error says what happened and offers the way on. No greeting, no explanation of what a button already says.
-- **Gauges** are the one ornament: RAM and CPU as two aligned bars.
-- Long machine text is a folded quote under the sentence that sums it up.
+- **Gauges** are the one ornament: aligned bars, on every page in the order RAM, CPU, Disk.
+- Long machine text is a folded quote under the sentence that sums it up, and is left out when it says only that sentence again.
+
+## Looking at it
+
+`vpc/tests/chatlook` walks through the whole chat, presses every button and draws every page as a phone of 360 and 412 px and the desktop show
+it, light and dark, into `vpc/web/qa/out/chat/`. It fails when a button is cut off, dead or sends something else than
+`vpc/web/qa/expect/chat.json`, and when a page function has a line that no picture shows: a new state of a page needs a scenario in `world.py` or
+a line in `rare.py`. Look at the pictures after a change of a page; a test only finds what can be measured.
 
 ## Files
 
@@ -36,7 +46,12 @@ restart. So: one message that changes in place, and a second message only for wh
 - What the chat cannot do leads into the app with one tap, and the button says so: `Send it with the app`, `Allow in the app`.
 - A question that he leaves open has a button on the first page: `3 files: where to?`.
 
-## Room for what comes
+## Docketrun Assist
 
-The page of a PC has a marked place in `views.pc_page` for the virtual PC (a `web_app` button), the terminal and quick
-switches: their own rows, above the last row.
+- On the page of a PC: `Open mercy` (green) on a row of its own, `Screen` and `Terminal` beside each other, then `Status`; without a page that
+  loads, only `Status`. A button that opens the app is a `web_app` button, never a key of a reply keyboard.
+- Status is the one page with figures (gauges, rates, last speed). A figure that the PC could not read is left out, never written as "None".
+- What changes a PC asks first, in one sentence that says what happens and how it comes back; the button that does it is red and alone on its row,
+  the one below says how it stays ("Not now", "Keep it on"). `/lock` and the buttons under a message of `vpc-root` act at once: they are urgent and
+  only take access away. Two of those ask first all the same, because they shut a door for him too: the web password off, the browser door.
+- The chat never restarts, approves or opens anything: it looks, or takes access away. Changing a network or a PIN stays in the app.

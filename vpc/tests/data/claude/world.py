@@ -13,6 +13,7 @@ from leftovers import end_server, guard, programs, release
 from test_agent_core_world import World
 
 from vpc.agent.areas import claude as area
+from vpc.agent.claude import bot
 from vpc.agent.term.claude import key as mark
 
 BIN = Path(__file__).parent / "bin"
@@ -23,6 +24,7 @@ NASTY = ("a b", "x;", "#(touch hacked)", "ünï")
 class Home:
     def __init__(self, path: Path, socket: str):
         self.path, self.socket, self.code, self.fake = path, socket, path / "CODE_FILES", path / "fake"
+        self.scopes: list[str] = []             # those that the agent has made for this test
 
     def tmux(self, *args: str) -> str:
         return subprocess.run(["tmux", "-u", "-L", self.socket, *args], capture_output=True, text=True, timeout=10).stdout
@@ -60,10 +62,14 @@ def home(monkeypatch, tmp_path):
                         "CLAUDE_RC_SOCKET": here.socket, "PATH": "/usr/bin:/bin"}.items():
         monkeypatch.setenv(name, value)
     monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "123:never-handed-on")
+    scope = bot.scope
+    monkeypatch.setattr(bot, "scope", lambda name, *more: here.scopes.append(name) or scope(name, *more))
     guarding = guard(here.socket)
     yield here
     end_server(here.socket)
     release(guarding)
+    if here.scopes:         # where the inotify watches of a PC are used up, systemd never hears that one has emptied, and keeps it
+        subprocess.run(["systemctl", "--user", "stop", "--no-block", *here.scopes], capture_output=True, timeout=30, check=False)
     left = programs(here.path)
     assert not left, "a test leaves nothing running"
 
@@ -76,6 +82,17 @@ async def desk(home: Home, **config):
         w.root.answers["read"] = []
         w.b = await w.browser(unlocked=True)
         yield w
+
+
+def scenario(work):
+    """@scenario async def test_x(w, home): … runs at such a desk."""
+    def test(home):
+        async def run():
+            async with desk(home) as w:
+                await work(w, home)
+        asyncio.run(run())
+    test.__name__, test.__doc__ = work.__name__, work.__doc__
+    return test
 
 
 async def do(w, act: str, seconds: float = 20, **args):

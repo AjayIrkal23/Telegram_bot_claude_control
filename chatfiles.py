@@ -1,6 +1,6 @@
 """Files between the chat and this PC: out of Telegram into a folder, and from this PC into the chat (contracts 22.3 to 22.5).
 
-Runs in the bot, as `python agent.py` through ssh, and as the program that the app starts from /opt/vpc: standard library and `vpc.common.files` only.
+Runs in the bot and as the program that the app starts from /opt/vpc: standard library and `vpc.common.files` only.
 What a phone says about a file is not trusted: not its name, not its size.
 """
 from __future__ import annotations
@@ -31,15 +31,15 @@ FIRST = "in"                           # the key of "From Telegram"
 CALLED = {"photo": "Photo", "video": "Video", "video_note": "Video", "animation": "Video", "voice": "Voice", "audio": "Audio"}
 
 
-# settings
-
 def settings(file: Path) -> dict[str, str]:
+    """The bot's settings: the file that BOT_ENV names, else the installed one, else `file` beside the program (a working copy)."""
+    installed = Path.home() / ".config/claude-rc-bot/bot.env"
+    file = Path(os.environ.get("BOT_ENV") or (installed if installed.exists() else file))
     lines = file.read_text().splitlines() if file.exists() else ()
     return {key.strip(): value.strip().strip("\"'") for key, _, value in (line.partition("=") for line in lines)}
 
 
 def _setting(name: str) -> str:
-    """From the service or the app; a call through ssh has no settings and reads the .env beside this file."""
     return os.environ.get(name) or settings(ENV).get(name, "")
 
 
@@ -54,7 +54,6 @@ def _token() -> str:
 
 
 # what is remembered
-
 @contextmanager
 def _kept(file: Path, must: bool = True):
     """The JSON object in `file`; what the caller changes in it is saved. One at a time, over all programs of this PC.
@@ -81,41 +80,45 @@ def _kept(file: Path, must: bool = True):
                 raise
 
 
+def _sound(found, *parts: str) -> list[dict]:
+    """The entries that have these parts: a damaged one must not stop his files for good."""
+    found = found.values() if isinstance(found, dict) else found if isinstance(found, list) else ()
+    return [one for one in found if isinstance(one, dict) and one.keys() >= {*parts} and isinstance(one.get("id", ""), str)]
+
+
 def went() -> list[dict]:
     """What went through the chat, the oldest first, as rows of the topic `transfers` (contracts 22.1)."""
     with _kept(BOOK) as book:
-        return book.get("rows", [])
+        return _sound(book.get("rows"), "dir", "folder", "name", "size")
 
 
 def _note(book: dict, way: str, folder: str, name: str, size: int, began: float, **more) -> None:
-    book["rows"] = [*book.get("rows", []), {
+    book["rows"] = [*_sound(book.get("rows")), {
         "id": secrets.token_hex(6), "dir": way, "name": shown(name), "folder": shown(folder), "size": size, "done": size, "state": "done",
         "via": "chat", "device": None, "started": int(began), "ended": int(time.time()), **more}][-200:]
 
 
 def keep_files(chat: int, question: dict) -> None:
-    """Files that wait for a folder, with all that the bot on another PC needs to go on with them. The newest twenty questions stay."""
+    """Files that wait for a folder, with all that another PC needs to go on with them. Newest twenty; of copies twenty for each PC (`origin`)."""
     with _kept(QUESTIONS) as kept:
-        mine = kept.get(str(chat), {})
-        mine.pop(question["id"], None)
-        kept[str(chat)] = dict([*mine.items(), (question["id"], question)][-20:])
+        mine = {q["id"]: q for q in _sound(kept.get(str(chat)), "id", "files") if q["id"] != question["id"]} | {question["id"]: question}
+        spare = [key for key, q in mine.items() if q.get("origin") == question.get("origin")][:-20]     # each PC pushes out its own only
+        kept[str(chat)] = {key: q for key, q in mine.items() if key not in spare}
 
 
 def kept_files(chat: int, question: str) -> dict | None:
-    with _kept(QUESTIONS) as kept:
-        return kept.get(str(chat), {}).get(question)
+    return next((q for of, q in questions() if of == chat and q["id"] == question), None)
 
 
 def questions() -> list[tuple[int, dict]]:
     with _kept(QUESTIONS) as kept:
-        return [(int(chat), question) for chat, mine in kept.items() for question in mine.values()]
+        return [(int(chat), q) for chat, mine in kept.items() if chat.removeprefix("-").isdecimal() for q in _sound(mine, "id", "files")]
 
 
 # the folders
-
 def downloads() -> Path:
     """The download folder as the desktop calls it; there need not be a desktop."""
-    with suppress(OSError):
+    with suppress(OSError, ValueError):                 # ValueError: a file that is no UTF-8
         found = re.search(r'^\s*XDG_DOWNLOAD_DIR="(\$HOME)?(/[^"]*)"', (Path.home() / ".config/user-dirs.dirs").read_text(), re.M)
         if found:
             return Path((str(Path.home()) if found[1] else "") + found[2])
@@ -137,28 +140,29 @@ def folders() -> dict[str, str]:
     with suppress(OSError, ValueError, TypeError, KeyError):
         allowed = [path for path in json.loads(ALLOWED.read_text())["folders"] if fit(path) == path]
     used = [row["folder"] for row in reversed(went()) if row["dir"] == "up"]
-    allowed.sort(key=lambda path: used.index(path) if path in used else len(used))
+    allowed.sort(key=lambda path: used.index(shown(path)) if shown(path) in used else len(used))
     return {FIRST: str(downloads() / "From Telegram"), **{hashlib.sha1(os.fsencode(path)).hexdigest()[:10]: path for path in allowed}}
 
 
 def targets() -> list[dict]:
-    found = folders()
-    names = [Path(path).name for path in found.values()]
-    return [{"key": key, "label": shown(name if names.count(name) == 1 else f"{Path(path).parent.name}/{name}")}
-            for (key, path), name in zip(found.items(), names)]
+    """Each folder under the shortest end of its path that no other has."""
+    parts = {key: Path(path).parts for key, path in folders().items()}
+
+    def end(own: tuple) -> tuple:
+        return next((own[-n:] for n in range(1, len(own)) if sum(one[-n:] == own[-n:] for one in set(parts.values())) == 1), own)
+    return [{"key": key, "label": shown(str(Path(*end(own))))} for key, own in parts.items()]
 
 
 # into this PC
-
 def called(file: dict) -> str:
     """The name of a file; what comes without one, such as a photo, is called by its kind and time."""
     return file.get("name") or f"{CALLED.get(file.get('kind'), 'File')} {time.strftime('%Y-%m-%d %H.%M', time.localtime(file['at']))}"
 
 
-def _here_already(book: dict, key: str) -> dict | None:
+def _here_already(book: dict, key: str, folder: str) -> dict | None:
     """The same file of the same message, asked for again because the first answer got lost."""
-    row = next((row for row in book.get("rows", []) if row.get("key") == key), None)
-    return {part: row[part] for part in ("name", "folder", "size")} if row and os.path.lexists(f"{row['folder']}/{row['name']}") else None
+    row = next((row for row in _sound(book.get("rows"), "folder", "name", "size") if row.get("key") == key), None)
+    return {part: row[part] for part in ("name", "folder", "size")} if row and os.path.lexists(os.path.join(folder, row["name"])) else None
 
 
 def _room_for(book: dict, folder: str, size: int) -> dict:
@@ -166,7 +170,9 @@ def _room_for(book: dict, folder: str, size: int) -> dict:
     disk, hour = os.statvfs(folder), int(time.time() // 3600)
     if disk.f_bavail * disk.f_frsize - size < ROOM:
         raise Trouble(f"The disk of {pc_name()} is nearly full.")
-    hours = {key: count for key, count in book.get("hours", {}).items() if int(key) > hour - 24}
+    # an hour that has not come yet was noted while the clock was wrong: it must not count until the clock gets there
+    noted = book["hours"] if isinstance(book.get("hours"), dict) else {}
+    hours = {key: count for key, count in noted.items() if key.isdecimal() and hour - 24 < int(key) <= hour and isinstance(count, int)}
     hours[str(hour)] = hours.get(str(hour), 0) + size
     if sum(hours.values()) > A_DAY:
         raise Trouble(f"{pc_name()} has taken 2 GB from the chat within a day. That is the most.")
@@ -205,13 +211,13 @@ def receive(file: dict, target: str) -> dict:
             os.makedirs(folder, exist_ok=True)
     key = hashlib.sha1(f"{file['file_id']}:{file.get('message')}:{target}".encode()).hexdigest()
     with _kept(BOOK) as book:
-        if known := _here_already(book, key):
+        if known := _here_already(book, key, folder):
             return known
         _room_for(book, folder, file.get("size") or 0)
     data, ending = telegram.fetch(_token(), file["file_id"])
     name = clean_name(file.get("name") or called(file) + ending)
     with _kept(BOOK, must=False) as book:           # held while it is saved, so that two at once cannot pass the limits together
-        if known := _here_already(book, key):
+        if known := _here_already(book, key, folder):
             return known
         hours = _room_for(book, folder, len(data))
         name = _save(folder, name, data)
@@ -220,11 +226,9 @@ def receive(file: dict, target: str) -> dict:
     return {"name": shown(name), "folder": shown(folder), "size": len(data)}
 
 
-# out of this PC
-
 def send_files(paths: list[str], chat: int | None = None) -> dict:
-    """Posts files as documents, only to somebody who may use the bot. {"sent": how many, "too_large": names, "failed": names, "why": the last
-    trouble with Telegram}."""
+    """Out of this PC: posts files as documents, only to somebody who may use the bot. {"sent": how many, "too_large": names,
+    "failed": names, "why": the last trouble with Telegram}."""
     owners = [who for who in _setting("ALLOWED_USER_IDS").replace(" ", "").split(",") if who]
     to = str(chat if chat is not None else next(iter(owners), ""))
     if to not in owners:
@@ -240,7 +244,7 @@ def send_files(paths: list[str], chat: int | None = None) -> dict:
             why = str(e)
         failed += [shown(os.path.basename(path)) for path in group if path not in gone]
         sent += len(gone)
-        with _kept(BOOK, must=False) as book:
+        with suppress(OSError), _kept(BOOK, must=False) as book:    # they have gone: without a book they are told as sent all the same
             for path, size in gone.items():
                 _note(book, "down", os.path.dirname(path), os.path.basename(path), size, began)
     return {"sent": sent, "too_large": large, "failed": failed, "why": why}

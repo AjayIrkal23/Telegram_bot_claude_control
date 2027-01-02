@@ -77,6 +77,30 @@ async def test_the_hotspot_ends(lab, name, word):
 
 
 @scenario
+async def test_an_older_hotspot_goes_with_the_one_that_ends(lab):
+    """A second start, or a network that he joined meanwhile, leaves the first one behind. It would stand among the
+    saved networks, with its password, until the PC starts anew."""
+    old = "9d83c2cf-7852-4421-8e82-000000000001"
+    rows = f"{SPOT}:802-11-wireless:yes:wlp13s0:no:vpc-hotspot\n{old}:802-11-wireless:no::no:vpc-hotspot\n"
+    mode = "802_11_wireless__mode"
+    answers = [
+        *[shown(uuid, **{mode: kind}) for uuid, kind in ((HOME, "infrastructure"), (SPOT, "ap"), (old, "ap"))],
+        profiles(home="", cable="enp12s0", more=rows),
+        *BOTH,
+    ]
+    async with lab(answers=answers) as it:
+        await it.verb("net.hotspot.stop")
+        assert writes(it) == [["nmcli", "connection", "delete", "uuid", uuid] for uuid in (SPOT, old)]
+
+
+@scenario
+async def test_a_name_that_is_too_long_says_what_counts(lab):
+    async with lab(answers=BOTH) as it:
+        error = await refused(it.verb("net.hotspot.start", {"ssid": "\u00e9" * 17}, SECRET), "bad_args")
+        assert "accent" in error.msg  # 17 letters are not more than 32, but 34 bytes are
+
+
+@scenario
 async def test_no_hotspot_to_end(lab):
     async with lab(answers=[shown(HOME, **{"802_11_wireless__mode": "infrastructure"}), *ALONE]) as it:
         await refused(it.verb("net.hotspot.stop"), "not_found")

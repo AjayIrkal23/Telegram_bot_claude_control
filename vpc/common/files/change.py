@@ -1,19 +1,15 @@
-"""files.write, mkdir, rename, delete, chmod and rfiles.chown."""
+"""files.write, mkdir and rename."""
 import errno
 import fcntl
-import grp
 import hashlib
 import os
-import pwd
-import re
 import stat
 import time
 from contextlib import contextmanager, suppress
 
 from ..protocol import VpcError
 from .browse import LIMIT
-from .paths import absolute, errors, exchange, like, named, new_name, noreplace, parent_of, part_name, shown
-from .tree import remove, walk
+from .paths import absolute, errors, exchange, keep_name, like, named, new_name, noreplace, parent_of, part_name
 
 TRADES = 8                  # so often a version that came in between is put back under the name
 
@@ -32,7 +28,8 @@ def _beside(folder: int, name: str, data: bytes, mode: int):
         yield fd, part, traded
     except BaseException:
         if not traded:
-            os.unlink(part, dir_fd=folder)
+            with suppress(OSError):             # the first error is the one to tell
+                os.unlink(part, dir_fd=folder)
         raise
     finally:
         os.close(fd)
@@ -125,14 +122,21 @@ def write(path: str, text: str, sha256: str, limit: int = LIMIT) -> dict:
                     noreplace(folder, part, folder, name)
                 except FileExistsError:
                     raise taken from None
+                keep_name(folder)
         else:
             with parent_of(os.path.realpath(absolute(path))) as (folder, name):
                 _one_at_a_time(folder)
                 old = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=folder)
                 try:
                     found = os.fstat(old)
-                    if not stat.S_ISREG(found.st_mode) or found.st_size > limit:
+                    if not stat.S_ISREG(found.st_mode):
+                        raise VpcError("refused", "That is not a normal file.")
+                    if found.st_size > limit:
                         raise VpcError("refused", f"Only files up to {most} are edited.")
+                    # a save by rename would get past it; root writes what it likes
+                    if os.geteuid() and found.st_uid == os.geteuid() and not found.st_mode & stat.S_IWUSR:
+                        raise VpcError("refused", "It is set to read only; change its permissions first.",
+                                       {"reason": "permission"})
                     if hashlib.sha256(os.pread(old, limit + 1, 0)).hexdigest() != sha256:
                         raise VpcError("busy", "It changed on the PC since you opened it.")
                     with _beside(folder, name, data, 0o600) as (new, part, traded):
@@ -140,6 +144,7 @@ def write(path: str, text: str, sha256: str, limit: int = LIMIT) -> dict:
                         os.fsync(new)
                         ours = hashlib.sha256(data).hexdigest()
                         _take_the_name(folder, name, part, new, sha256, ours, limit, traded)
+                        keep_name(folder)
                 finally:
                     os.close(old)
     return {"size": len(data), "sha256": hashlib.sha256(data).hexdigest()}
@@ -157,67 +162,3 @@ def rename(path: str, name: str) -> dict:
     with errors(), parent_of(path) as (folder, old):
         noreplace(folder, old, folder, name)
     return named("path", os.path.join(os.path.dirname(os.path.normpath(path)), name))
-
-
-def _typed(items: list[str], typed: str | None) -> None:
-    """Where a folder is among them, its name (that of the first one) has to be typed."""
-    for item in items:
-        path = os.path.normpath(absolute(item))
-        if path.rstrip("/") and os.path.isdir(path) and not os.path.islink(path):
-            name = shown(os.path.basename(path))
-            if typed != name:
-                raise VpcError("refused", f"Type {name} to confirm.", {"reason": "typed", "name": name})
-            return
-
-
-def _each(items: list[str], visit, recursive: bool, first: bool = False) -> dict:
-    done = 0
-    for item in items:
-        with errors(), parent_of(item) as (folder, name):
-            if recursive:
-                done += walk(folder, name, visit, os.fstat(folder).st_dev, first)
-            else:
-                visit(folder, name, os.stat(name, dir_fd=folder, follow_symlinks=False))
-                done += 1
-    return {"done": done}
-
-
-def delete(items: list[str], typed: str | None = None) -> dict:
-    _typed(items, typed)
-    return _each(items, remove, recursive=True)
-
-
-def chmod(items: list[str], mode: str, recursive: bool = False, typed: str | None = None) -> dict:
-    if not re.fullmatch(r"[0-7]{3,4}", mode):
-        raise VpcError("bad_args", "A mode is three or four digits from 0 to 7.")
-    bits = int(mode, 8)
-    if recursive:
-        _typed(items, typed)
-
-    def visit(folder: int, name: str, found: os.stat_result) -> None:
-        if stat.S_ISLNK(found.st_mode):
-            return                          # never follows a link
-        fd = os.open(name, os.O_PATH | os.O_NOFOLLOW, dir_fd=folder)
-        try:
-            if not stat.S_ISLNK(os.fstat(fd).st_mode):
-                os.chmod(f"/proc/self/fd/{fd}", bits)
-        finally:
-            os.close(fd)
-
-    # a mode that lets the owner in is set on the way down, so that a locked folder opens; else on the way up
-    return _each(items, visit, recursive, first=bits & 0o500 == 0o500)
-
-
-def chown(items: list[str], owner: str, group: str, recursive: bool = False, typed: str | None = None) -> dict:
-    try:
-        uid = int(owner) if owner.isdigit() else pwd.getpwnam(owner).pw_uid
-        gid = int(group) if group.isdigit() else grp.getgrnam(group).gr_gid
-    except (KeyError, ValueError):
-        raise VpcError("bad_args", "There is no such user or group.") from None
-    if recursive:
-        _typed(items, typed)
-
-    def visit(folder: int, name: str, found: os.stat_result) -> None:
-        os.chown(name, uid, gid, dir_fd=folder, follow_symlinks=False)         # a link itself, never its target
-
-    return _each(items, visit, recursive)

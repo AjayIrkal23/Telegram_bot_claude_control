@@ -10,9 +10,10 @@ from urllib.parse import quote
 
 from aiohttp import web
 
+from ..common.files import unsized
 from ..common.protocol import VpcError
 from .dispatch import failure
-from .env import in_thread
+from .env import finished, in_thread
 from .roottransfer import receive
 from .transfersum import Sum
 
@@ -38,14 +39,25 @@ def cut(request) -> None:
 
 
 def wanted(request, size: int) -> tuple[int, int] | None:
-    """(first, last) of the Range header, or None: then the whole file. More than one range gets the whole."""
+    """(first, last) of the Range header, or None: then the whole file. More than one range gets the whole. One that
+    begins behind its end cannot be answered."""
     found = re.fullmatch(r"bytes=(\d{1,18})-(\d{0,18})", request.headers.get("Range", ""), re.ASCII)
-    if not found:
-        return None
-    first, last = int(found[1]), min(int(found[2] or size), size - 1)
-    if first > last:
-        raise web.HTTPRequestRangeNotSatisfiable(headers={"Content-Range": f"bytes */{size}"})
-    return first, last
+    return (int(found[1]), min(int(found[2] or size), size - 1)) if found else None
+
+
+def joined(spans: list[list[int]]) -> list[list[int]]:
+    """These [from, to) in their order and without overlaps: a phone loads a large file in several parts at once."""
+    whole: list[list[int]] = []
+    for first, to in sorted(spans):
+        if whole and first <= whole[-1][1]:
+            whole[-1][1] = max(whole[-1][1], to)
+        else:
+            whole.append([first, to])
+    return whole
+
+
+def covered(spans: list[list[int]]) -> int:
+    return sum(to - first for first, to in joined(spans))
 
 
 class Down:
@@ -63,37 +75,54 @@ class Down:
             await asyncio.wait_for(self.response.write(piece), STALL)
             self.sent += len(piece)
 
-    async def _work(self, sending, goes_on: bool) -> web.StreamResponse:
-        """Whatever goes wrong now, the answer has begun: a cut download must not look like a whole one."""
-        token, whole = self.token, False
+    async def _work(self, sending) -> web.StreamResponse:
+        """The row stands: whatever goes wrong from here ends it, and a cut download must not look like a whole one."""
+        why = "cut"
+        self.token.sending += 1
         try:
-            await sending
+            await self.response.prepare(self.request)
+            await sending()
             await self.response.write_eof()
-            whole = True
+            why = None
         except Exception as error:
             if not isinstance(error, (ConnectionError, asyncio.TimeoutError)):
-                failure(error, self.app.pc, "a download")
+                why = failure(error, self.app.pc, "a download").extra.get("reason") or "cut"
             cut(self.request)
         finally:
-            if token.row and token.row["state"] == "running":
-                state = "done" if whole and not goes_on else "waiting" if token.path else "failed"
-                self.book.end(token.row, state, None if state != "failed" else "cut")
+            self.token.sending -= 1
+            self._ended(why)
         return self.response
+
+    def _ended(self, why: str | None) -> None:
+        token = self.token
+        # not running: he has stopped it. Still sending: a browser that loads in parts; the last one says how it ended.
+        if token.row["state"] != "running" or token.sending:
+            return
+        if token.path:
+            self.book.end(token.row, "done" if token.through else "waiting")
+        else:
+            self.book.end(token.row, "failed" if why else "done", why)
 
     # one plain file
 
     async def _file(self) -> web.StreamResponse:
         token = self.token
         try:
-            fd, found = await in_thread(opened, token.path)
+            fd, found = await open_file(token.path)
         except OSError:
             token.until = 0
             return web.Response(status=404, text="This file is not there any more.")
         try:
-            size = found.st_size
-            mark = hashlib.sha256(f"{found.st_dev} {found.st_ino} {size} {found.st_mtime_ns}".encode()).hexdigest()[:20]
+            size, text = found.st_size, b""
+            if not size or token.path.startswith("/sys/"):  # they say 0 or 4096 whatever they hold: only reading tells
+                text = await in_thread(unsized, token.path)
+                size = len(text)
+            seen = f"{found.st_dev} {found.st_ino} {size} {found.st_mtime_ns}".encode() + text
+            mark = hashlib.sha256(seen).hexdigest()[:20]
             same = token.mark in (None, mark) and self.request.headers.get("If-Range", f'"{mark}"') == f'"{mark}"'
             part = wanted(self.request, size) if same else None
+            if part and part[0] > part[1]:
+                return web.Response(status=416, headers={"Content-Range": f"bytes */{size}"})
             if token.through and not (part and part[0]):  # it changed after it was through: that would be a second one
                 return web.Response(status=404, text="This link is over. Ask for a new one in the app.")
             first, last = part or (0, size - 1)
@@ -102,37 +131,44 @@ class Down:
                 more["Content-Range"] = f"bytes {first}-{last}/{size}"
             if "sum" in self.request.query and size <= SUMMED:
                 whole = Sum()
-                await in_thread(whole.read, fd, size, float("inf"))
+                if text:
+                    whole.add(text)
+                else:
+                    await in_thread(whole.read, fd, size, float("inf"))
                 more |= {"X-Sum": whole.hex(), "Access-Control-Expose-Headers": "X-Sum"}
             self.response = web.StreamResponse(status=206 if part else 200, headers=headers(token.name) | more)
             self.response.content_length = last - first + 1
-            token.mark = mark
+            if not part or token.mark != mark:  # he begins again, or it is another file: what has left does not count
+                token.spans, token.tail = [], False
+            elif not token.sending:
+                token.spans = joined(token.spans)
+            token.spans.append(span := [first, first])
+            token.mark, token.size = mark, size
             token.row = self.book.begin(
                 token.id, "down", token.name, os.path.dirname(token.path), size, device=token.label
             )
-            await self.response.prepare(self.request)
 
             async def sending() -> None:
-                at = first
-                while at <= last:
-                    data = await in_thread(os.pread, fd, min(READ, last + 1 - at), at)
+                while span[1] <= last:
+                    count = min(READ, last + 1 - span[1])
+                    data = text[span[1] : span[1] + count] if text else await in_thread(os.pread, fd, count, span[1])
                     if not data:
                         raise VpcError("failed", "The file got shorter while it was sent.")
+                    span[1] += len(data)  # before it leaves: a browser that goes on may have had some of it
                     await self._put(data)
-                    at += len(data)
-                    self.book.move(token.row, max(at, token.row["done"]) if part else at)
-                token.through = token.through or last == size - 1
+                    self.book.move(token.row, covered(token.spans))
+                token.tail = token.tail or last == size - 1
 
-            return await self._work(sending(), goes_on=last != size - 1)
+            return await self._work(sending)
         finally:
             os.close(fd)
 
     # a zip, or whatever vpc-root sends
 
     async def _once(self) -> web.StreamResponse:
-        token, size, writer, name = self.token, self.token.size, self.token.writer, self.token.name
+        token, size, writer, name, stream = self.token, self.token.size, self.token.writer, self.token.name, None
         if token.root:
-            size, writer = await receive(self.app.root, token)
+            size, writer, stream = await receive(self.app.root, token)
             if size is None and not name.endswith(".zip"):
                 name += ".zip"
         self.response = web.StreamResponse(headers=headers(name))
@@ -141,7 +177,6 @@ class Down:
         token.row = self.book.begin(
             token.id, "down", name, token.folder, size, device=token.label, root=bool(token.root) or None
         )
-        await self.response.prepare(self.request)
         loop, over = asyncio.get_running_loop(), False
 
         async def put(data: bytes) -> None:
@@ -161,12 +196,25 @@ class Down:
         async def sending() -> None:
             await writer(write)
             if size is not None and self.sent != size:
-                raise VpcError("failed", "The file changed while it was sent.")
+                raise VpcError("failed", "The file changed while it was sent.", {"reason": "changed"})
 
         try:
-            return await self._work(sending(), goes_on=False)
+            return await self._work(sending)
         finally:
             over = True
+            if stream:
+                stream.close()  # also when nothing was ever read from vpc-root
+
+
+async def open_file(path: str) -> tuple[int, os.stat_result]:
+    """`opened` in a thread. When the caller is cancelled meanwhile, what was opened is closed again."""
+    opening = asyncio.ensure_future(asyncio.to_thread(opened, path))
+    try:
+        return await finished(opening)
+    except asyncio.CancelledError:
+        if opening.done() and not opening.exception():
+            os.close(opening.result()[0])
+        raise
 
 
 def opened(path: str) -> tuple[int, os.stat_result]:

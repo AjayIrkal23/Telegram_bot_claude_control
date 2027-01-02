@@ -118,6 +118,30 @@ def test_each_socket_is_looked_for_once_and_the_one_of_another_user_stays_unname
     assert looked == [{8}] and set(known.names) == {1, 8}           # what has gone is forgotten
 
 
+def test_a_handle_that_closes_while_it_is_read_hides_no_other_socket(tmp_path, monkeypatch):
+    tree(tmp_path, monkeypatch, {6: ("chrome", [1, 2])})
+    real, closed = os.readlink, []
+
+    def readlink(path):
+        if not closed:
+            closed.append(path)
+            raise FileNotFoundError(path)
+        return real(path)
+    monkeypatch.setattr(owners.os, "readlink", readlink)
+    known = owners.Owners()
+    known.find({"/g": {1, 2}}, {1, 2})
+    assert "chrome" in known.names.values()
+
+
+def test_a_program_installed_as_a_numbered_version_is_named_by_its_product(tmp_path, monkeypatch):
+    tree(tmp_path, monkeypatch, {6: ("2.1.358", [1]), 7: ("2.0", [2])})     # Claude Code, and one that is just a number
+    (tmp_path / "proc" / "6" / "exe").symlink_to("/home/x/.local/share/claude/versions/2.1.358")
+    (tmp_path / "proc" / "7" / "exe").symlink_to("/usr/bin/2.0")
+    known = owners.Owners()
+    known.find({"/g": {1, 2}}, {1, 2})
+    assert known.names == {1: "claude", 2: "2.0"}
+
+
 def test_a_program_that_held_a_socket_is_looked_into_first(tmp_path, monkeypatch):
     tree(tmp_path, monkeypatch, {5: ("idle", []), 6: ("chrome", [1, 2])})
     known = owners.Owners()

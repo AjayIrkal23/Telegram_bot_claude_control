@@ -12,6 +12,7 @@
 }
 
 .heading h2 {
+  overflow-wrap: anywhere;
   color: var(--hint);
   font-size: var(--size-note);
   font-weight: 400;
@@ -88,13 +89,32 @@ button.main:focus-visible,
 .value {
   flex: 0 1 auto;
   max-width: 60%;
-  overflow: hidden;
   color: var(--hint);
   font-size: var(--size-note);
   font-variant-numeric: tabular-nums;
   text-align: right;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+}
+
+/* A name or a path that is longer than its line takes a second one, also where a page cuts its own to one (the list beside a
+   terminal: "opened 1..."). The value of a choice is the name of a device and is never cut. */
+.row [data-cut] {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+/* The points that end a cut line hang over the edge of text that stands at the right, and were cut off themselves. */
+.row .value[data-cut] {
+  max-width: calc(60% + 1em);
+  margin-right: -1em;
+  padding-right: 1em;
+}
+
+.row .value:has([data-whole]) {
+  -webkit-line-clamp: none;
 }
 
 .end {
@@ -103,6 +123,20 @@ button.main:focus-visible,
   align-items: center;
   gap: var(--space-4);
   padding-right: var(--space-12);
+}
+
+/* A button is as high as a row of one line: it keeps room to what stands above and below it, another button too. */
+.end:has(> [data-kind]:not([data-kind='plain'])) {
+  padding-block: var(--space-4);
+}
+
+/* A sign or a word without a plate ends where the switches and buttons above and below it end: its room for the finger reaches beyond the column. */
+.end > [data-icon][data-kind='plain']:last-child {
+  margin-right: calc((20px - var(--target)) / 2);
+}
+
+.end > [data-kind='plain']:not([data-icon]):last-child {
+  margin-right: calc(-1 * var(--space-12));
 }
 
 .row[data-absent] .title {

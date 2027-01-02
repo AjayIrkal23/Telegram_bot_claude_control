@@ -2,10 +2,23 @@
 once, for the session that asked, and the lock or the end of that session cuts it."""
 import asyncio
 import os
+from concurrent.futures import ThreadPoolExecutor, wait
 
 from vpc.common.protocol import VpcError, b64u
 
 MAX = 200
+# A zip holds its thread for as long as the other side reads: not one of those that run the commands of vpc-root
+_ZIPS = ThreadPoolExecutor(max_workers=8, thread_name_prefix="zip")
+
+
+def from_thread(loop: asyncio.AbstractEventLoop, work):
+    """Runs a coroutine on the loop for a thread, which waits for it, but never for a loop that has ended: Python ends
+    only after its threads, and vpc-root would hang until systemd kills it."""
+    going = asyncio.run_coroutine_threadsafe(work, loop)
+    while not wait([going], 1).done:
+        if loop.is_closed():
+            raise ConnectionResetError("vpc-root is ending")
+    return going.result()
 
 
 async def send_pieces(writer: asyncio.StreamWriter, work) -> None:
@@ -19,16 +32,20 @@ async def send_pieces(writer: asyncio.StreamWriter, work) -> None:
 
     def write(data: bytes) -> None:
         if data:                                # an empty piece would be the end
-            asyncio.run_coroutine_threadsafe(send(bytes(data)), loop).result()
-    await loop.run_in_executor(None, work, write)
+            from_thread(loop, send(bytes(data)))
+    await loop.run_in_executor(_ZIPS, work, write)
     await send(b"")
+
+
+OUTLIVES = "rfiles.upload"              # the one stream whose unused ticket an unlock which ran out leaves alone
+RUNS_ON = (OUTLIVES, "rfiles.download")     # what runs already is left to finish (contracts 29: 8, 15)
 
 
 class Tickets:
     def __init__(self, core):
         self.core, self.clock = core, core.clock
         self._tickets: dict[str, tuple[str, str, dict, float]] = {}     # token -> (sid, stream, args, end)
-        self._open: dict[str, list] = {}                                # sid -> [(task, transport)]
+        self._open: dict[str, list] = {}                                # sid -> [(task, transport, stream)]
 
     def issue(self, sid: str, stream: str, args: dict, seconds: float) -> str:
         if stream not in self.core.areas.streams:
@@ -42,15 +59,17 @@ class Tickets:
     def take(self, sid: str, token: str) -> tuple:
         """(session, name of the stream, its arguments), once."""
         session = self.core.sessions.get(sid)
-        self.core.sessions.need(session.device)
+        # his own upload ticket that is still here has only seen unlocks that ran out: close() drops it for every other
+        if self._tickets.get(token, ("", ""))[:2] != (sid, OUTLIVES):
+            self.core.sessions.need(session.device)
         owner, stream, args, end = self._tickets.pop(token, ("", "", {}, 0))
         if owner != sid or end <= self.clock.now():
             raise VpcError("not_found", "That took too long. Open it again.")
         return session, stream, args
 
-    def hold(self, sid: str, task: asyncio.Task, transport) -> None:
+    def hold(self, sid: str, task: asyncio.Task, transport, stream: str = "") -> None:
         """This connection runs from now on, until close(sid)."""
-        self._open.setdefault(sid, []).append((task, transport))
+        self._open.setdefault(sid, []).append((task, transport, stream))
         task.add_done_callback(lambda _: self._let_go(sid, task))
 
     def _let_go(self, sid: str, task: asyncio.Task) -> None:
@@ -58,10 +77,20 @@ class Tickets:
         if left:
             self._open[sid] = left
 
-    def close(self, sid: str) -> None:
-        for task, transport in self._open.pop(sid, []):
+    def close(self, sid: str, ran_out: bool = False) -> None:
+        """A lock, or the end of the session. `ran_out`: nobody asked for it, so running transfers go on, and uploads may
+        still begin: they only bring in files that he has chosen already (contracts 22.6)."""
+        if not ran_out:
+            self._tickets = {token: one for token, one in self._tickets.items() if one[:2] != (sid, OUTLIVES)}
+        left = []
+        for task, transport, stream in self._open.pop(sid, []):
+            if ran_out and stream in RUNS_ON:
+                left.append((task, transport, stream))
+                continue
             transport.abort()
             task.cancel()
+        if left:
+            self._open[sid] = left
 
     def clear(self) -> None:
         self._tickets.clear()

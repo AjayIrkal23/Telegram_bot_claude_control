@@ -118,8 +118,10 @@ async def test_60_s_after_the_last_screen(w, desk):
     await eventually(lambda: desk.locked)
     await eventually(lambda: not w.app.state["open"])
     assert desk.calls == ["unlock", "lock"] and not b.ws.closed
-    lines = [line for line in w.root.lines() if line["detail"].get("act") == "power.lock"]
-    assert lines == [{"ev": "use", "detail": {"act": "power.lock", "args": {}}}]
+    def lines():
+        return [line for line in w.root.lines() if line["detail"].get("act") == "power.lock"]
+    await eventually(lines)                                     # the audit line is sent after the lock has happened
+    assert lines() == [{"ev": "use", "detail": {"act": "power.lock", "args": {}}}]
     w.later(500)
     await quiet(w, desk)                                        # once is enough
 

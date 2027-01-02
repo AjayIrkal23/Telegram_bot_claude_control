@@ -55,7 +55,8 @@ const parts = (stage, show, say) => {
     await now.page.getByRole('button', { name: 'Add files or a folder' }).waitFor();
     return now;
   };
-  const choose = async (page, field, files) => { await page.getByRole('button', { name: 'Add files or a folder' }).click(); await page.getByLabel(field, { exact: true }).setInputFiles(files); };
+  // The time is for the way into the browser: a file of 40 MB takes longer than a click there, above all on a busy PC.
+  const choose = async (page, field, files) => { await page.getByRole('button', { name: 'Add files or a folder' }).click(); await page.getByLabel(field, { exact: true }).setInputFiles(files, { timeout: 60_000 }); };
   const temp = () => { const base = join(homedir(), '.cache'); mkdirSync(base, { recursive: true }); return mkdtempSync(join(base, 'vpc-check-')); };
 
   /** Below and above the size up to which a file is counted before it leaves. */
@@ -121,7 +122,7 @@ const parts = (stage, show, say) => {
     await now.page.reload();
     await now.page.getByText('photo 1.jpg is on mercy.').waitFor({ timeout: 15_000 });
     const left = await now.page.evaluate(() => new Promise((done) => { const ask = indexedDB.open('vpc-share', 1); ask.onsuccess = () => { const all = ask.result.transaction('files').objectStore('files').getAll(); all.onsuccess = () => done(all.result.map(({ id }) => id)); }; }));
-    say(door.files.size === 1 && door.files.get('/home/mercy/Downloads/photo 1.jpg')?.toString() === 'photo 1' && left.join() === '2', 'a shared file with a target goes on after a reload, one without waits', `${door.files.size} sent, ${left.length} kept`);
+    say(door.files.size === 1 && door.files.get('/home/mercy/Downloads/photo 1.jpg')?.toString() === 'photo 1' && left.join() === '2', 'a shared file with a target goes on after a reload, one without waits', `${[...door.files.keys()].join(', ') || 'nothing'} sent, ${left.length} kept`);
     await now.close();
   }
 

@@ -1,0 +1,20 @@
+{
+  "programs": [
+    { "q": "note", "row": { "name": "Notes", "user": "ajay", "pid": 77 }, "fits": true },
+    { "q": "notes", "row": { "name": "NetworkManager", "user": "root", "pid": 812 }, "fits": false },
+    { "q": "ROOT", "row": { "name": "cron", "user": "root", "pid": 812 }, "fits": true },
+    { "q": "81", "row": { "name": "cron", "user": "ajay", "pid": 812 }, "fits": true },
+    { "q": "5001", "row": { "name": "python3", "user": "ajay", "pid": 9, "cmd": "python3 server.py --port 5001" }, "fits": true },
+    { "q": "cron.service", "row": { "name": "cron", "user": "root", "pid": 9, "unit": "cron.service" }, "fits": false }
+  ],
+  "services": [
+    { "q": "notes", "state": "", "row": { "unit": "apport-autoreport.service", "desc": "Process error reports", "active": "failed" }, "fits": false },
+    { "q": "Error", "state": "", "row": { "unit": "apport-autoreport.service", "desc": "Process error reports", "active": "failed" }, "fits": true },
+    { "q": "", "state": "active", "row": { "unit": "cron.service", "desc": "Regular jobs", "active": "active" }, "fits": true },
+    { "q": "", "state": "active", "row": { "unit": "apparmor.service", "desc": "Load profiles", "active": "active", "sub": "exited" }, "fits": false },
+    { "q": "", "state": "", "row": { "unit": "apparmor.service", "desc": "Load profiles", "active": "active", "sub": "exited" }, "fits": true },
+    { "q": "", "state": "active", "row": { "unit": "apport-autoreport.service", "desc": "Process error reports", "active": "failed" }, "fits": false },
+    { "q": "", "state": "active", "row": { "unit": "slow.service", "desc": "It is starting", "active": "activating" }, "fits": false },
+    { "q": "cron", "state": "inactive", "row": { "unit": "cron.service", "desc": "Regular jobs", "active": "active" }, "fits": false }
+  ]
+}

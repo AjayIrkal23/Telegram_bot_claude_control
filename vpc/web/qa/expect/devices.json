@@ -1,0 +1,222 @@
+{
+  "src/areas/devices/BluetoothPage.tsx#Inside/Toggle.onChange[0]": [
+    { "pc": "mercy", "id": "bt.power", "args": { "on": false } }
+  ],
+  "src/areas/devices/BluetoothPage.tsx#Inside/Toggle.onChange[1]": [
+    { "pc": "mercy", "id": "bt.discoverable", "args": { "on": true } }
+  ],
+  "src/areas/devices/BluetoothPage.tsx#Inside/Button.onClick[0]": [
+    { "pc": "mercy", "id": "bt.scan", "args": { "on": false } },
+    { "pc": "mercy", "id": "bt.scan", "args": { "on": true } }
+  ],
+  "src/areas/devices/BluetoothPage.tsx#Inside/Button.onClick[1]": [
+    { "pc": "mercy", "id": "bt.pair", "args": { "address": "AA:00:00:00:00:03" } },
+    { "pc": "mercy", "id": "bt.pair", "args": { "address": "AA:00:00:00:01:23" } }
+  ],
+  "src/areas/devices/BluetoothPage.tsx#DeviceSheet/Toggle.onChange[0]": [
+    { "pc": "mercy", "id": "bt.trust", "args": { "address": "AA:00:00:00:00:01", "on": false } },
+    { "pc": "mercy", "id": "bt.trust", "args": { "address": "AA:00:00:00:00:02", "on": false } }
+  ],
+  "src/areas/devices/BluetoothPage.tsx#DeviceSheet/Toggle.onChange[1]": [
+    { "pc": "mercy", "id": "bt.block", "args": { "address": "AA:00:00:00:00:01", "on": true } },
+    { "pc": "mercy", "id": "bt.block", "args": { "address": "AA:00:00:00:00:02", "on": true } },
+    { "pc": "mercy", "id": "bt.block", "args": { "address": "AA:00:00:00:00:01", "on": false } }
+  ],
+  "src/areas/devices/BluetoothPage.tsx#DeviceSheet/Button.onClick[0]": [
+    { "pc": "mercy", "id": "bt.disconnect", "args": { "address": "AA:00:00:00:00:01" } },
+    { "pc": "mercy", "id": "bt.disconnect", "args": { "address": "AA:00:00:00:00:02" } },
+    { "pc": "mercy", "id": "bt.connect", "args": { "address": "AA:00:00:00:00:01" } }
+  ],
+  "src/areas/devices/BluetoothPage.tsx#DeviceSheet/Button.onClick[1]": [
+    { "pc": "mercy", "id": "bt.forget", "args": { "address": "AA:00:00:00:00:01" } },
+    { "pc": "mercy", "id": "bt.forget", "args": { "address": "AA:00:00:00:00:02" } }
+  ],
+  "src/areas/devices/CamerasPage.tsx#Inside/Button.onClick[0]": [
+    { "pc": "mercy", "id": "cam.snapshot", "args": { "id": "usb-XC-TECH_USB_Camera_20250413.1607-video-index0" } },
+    { "pc": "mercy", "id": "cam.snapshot", "args": { "id": "a" } }
+  ],
+  "src/areas/devices/DrivesPage.tsx#Removable/Button.onClick[1]": [
+    { "pc": "mercy", "id": "drive.unmount", "args": { "id": "by-id-usb-sda1" } },
+    { "pc": "girni", "id": "drive.unmount", "args": { "id": "by-id-usb-sda1" } },
+    { "pc": "mercy", "id": "drive.mount", "args": { "id": "closed" } }
+  ],
+  "src/areas/devices/DrivesPage.tsx#Removable/Button.onClick[2]": [
+    { "pc": "mercy", "id": "drive.eject", "args": { "id": "by-id-usb-sda1" } },
+    { "pc": "girni", "id": "drive.eject", "args": { "id": "by-id-usb-sda1" } }
+  ],
+  "src/areas/devices/DrivesPage.tsx#Removable/Button.onClick[3]": [
+    { "pc": "mercy", "id": "drive.poweroff", "args": { "id": "by-id-usb-sda1" } },
+    { "pc": "girni", "id": "drive.poweroff", "args": { "id": "by-id-usb-sda1" } },
+    { "pc": "mercy", "id": "drive.poweroff", "args": { "id": "by-id-luks" } }
+  ],
+  "src/areas/devices/DrivesPage.tsx#Unlock/form.onSubmit[0]": [
+    null,
+    { "pc": "mercy", "id": "drive.unlock", "args": { "id": "by-id-luks" } }
+  ],
+  "src/areas/devices/MediaPage.tsx#PlayerCard/SliderRow.onChange[0]": [
+    null,
+    { "pc": "mercy", "id": "media.do", "args": { "player": "org.mpris.MediaPlayer2.test", "op": "seek", "value": 4001000 } },
+    { "pc": "mercy", "id": "media.do", "args": { "player": "org.mpris.MediaPlayer2.test", "op": "seek", "value": 4000000 } },
+    { "pc": "mercy", "id": "media.do", "args": { "player": "org.mpris.MediaPlayer2.test", "op": "seek", "value": 7200000 } },
+    { "pc": "mercy", "id": "media.do", "args": { "player": "org.mpris.MediaPlayer2.test", "op": "seek", "value": 0 } }
+  ],
+  "src/areas/devices/MediaPage.tsx#PlayerCard/Button.onClick[0]": [
+    { "pc": "mercy", "id": "media.do", "args": { "player": "org.mpris.MediaPlayer2.test", "op": "previous" } }
+  ],
+  "src/areas/devices/MediaPage.tsx#PlayerCard/Button.onClick[1]": [
+    { "pc": "mercy", "id": "media.do", "args": { "player": "org.mpris.MediaPlayer2.test", "op": "playpause" } }
+  ],
+  "src/areas/devices/MediaPage.tsx#PlayerCard/Button.onClick[2]": [
+    { "pc": "mercy", "id": "media.do", "args": { "player": "org.mpris.MediaPlayer2.test", "op": "stop" } }
+  ],
+  "src/areas/devices/MediaPage.tsx#PlayerCard/Button.onClick[3]": [
+    { "pc": "mercy", "id": "media.do", "args": { "player": "org.mpris.MediaPlayer2.test", "op": "next" } }
+  ],
+  "src/areas/devices/MediaPage.tsx#PlayerCard/SliderRow.onChange[1]": [
+    { "pc": "mercy", "id": "media.do", "args": { "player": "org.mpris.MediaPlayer2.test", "op": "volume", "value": 0.61 } },
+    { "pc": "mercy", "id": "media.do", "args": { "player": "org.mpris.MediaPlayer2.test", "op": "volume", "value": 0.6 } },
+    { "pc": "mercy", "id": "media.do", "args": { "player": "org.mpris.MediaPlayer2.test", "op": "volume", "value": 1 } },
+    { "pc": "mercy", "id": "media.do", "args": { "player": "org.mpris.MediaPlayer2.test", "op": "volume", "value": 0 } }
+  ],
+  "src/areas/devices/PrintFile.tsx#PrintFile/ErrorState.onRetry[0]": [
+    { "pc": "mercy", "id": "files.places", "args": {} }
+  ],
+  "src/areas/devices/PrintFile.tsx#PrintFile/Button.onClick[0]": [
+    { "pc": "mercy", "id": "files.list", "args": { "path": "/home/mercy/Documents", "hidden": false, "sort": "name", "desc": false, "page": 0 } }
+  ],
+  "src/areas/devices/PrintFile.tsx#PrintFile/Button.onClick[1]": [
+    { "pc": "mercy", "id": "files.list", "args": { "path": "/home/mercy/Documents/a-folder-with-a-very-long-name-that-goes-on-and-on", "hidden": false, "sort": "name", "desc": false, "page": 1 } }
+  ],
+  "src/areas/devices/PrintFile.tsx#PrintFile/Row.onClick[0]": [
+    null,
+    { "pc": "mercy", "id": "files.list", "args": { "path": "/home/mercy/Documents/a-folder-with-a-very-long-name-that-goes-on-and-on/Invoices 2026", "hidden": false, "sort": "name", "desc": false, "page": 0 } },
+    { "pc": "mercy", "id": "files.list", "args": { "path": "/home/mercy/Documents/a-folder-with-a-very-long-name-that-goes-on-and-on/link-to-the-scans", "hidden": false, "sort": "name", "desc": false, "page": 0 } },
+    { "pc": "mercy", "id": "print.file", "args": { "printer": "TVSE-LP-46-Dlite-U-1", "path": "/home/mercy/Documents/a-folder-with-a-very-long-name-that-goes-on-and-on/a-very-long-file-name-of-a-scanned-invoice-from-december-2026-final-final.pdf" } }
+  ],
+  "src/areas/devices/PrintersPage.tsx#Queue/Button.onClick[0]": [
+    { "pc": "mercy", "id": "print.cancel", "args": { "job": "IT4R-128" } },
+    { "pc": "girni", "id": "print.cancel", "args": { "job": "IT4R-128" } },
+    { "pc": "mercy", "id": "print.cancel", "args": { "job": "HP_LaserJet_Pro_MFP_of_the_second_floor_beside_the_kitchen-128" } }
+  ],
+  "src/areas/devices/PrintersPage.tsx#Queue/Button.onClick[1]": [
+    { "pc": "mercy", "id": "print.resume", "args": { "printer": "TVSE-LP-46-Dlite-U-1" } },
+    { "pc": "girni", "id": "print.resume", "args": { "printer": "TVSE-LP-46-Dlite-U-1" } },
+    { "pc": "mercy", "id": "print.pause", "args": { "printer": "HP_LaserJet_Pro_MFP_of_the_second_floor_beside_the_kitchen" } }
+  ],
+  "src/areas/devices/PrintersPage.tsx#Queue/Button.onClick[2]": [
+    { "pc": "mercy", "id": "print.testpage", "args": { "printer": "TVSE-LP-46-Dlite-U-1" } },
+    { "pc": "girni", "id": "print.testpage", "args": { "printer": "TVSE-LP-46-Dlite-U-1" } },
+    { "pc": "mercy", "id": "print.testpage", "args": { "printer": "HP_LaserJet_Pro_MFP_of_the_second_floor_beside_the_kitchen" } }
+  ],
+  "src/areas/devices/PrintersPage.tsx#Queue/Button.onClick[3]": [
+    { "pc": "mercy", "id": "files.places", "args": {} },
+    { "pc": "mercy", "id": "files.list", "args": { "path": "/home/mercy", "hidden": false, "sort": "name", "desc": false, "page": 0 } },
+    { "pc": "girni", "id": "files.places", "args": {} },
+    { "pc": "girni", "id": "files.list", "args": { "path": "/home/mercy", "hidden": false, "sort": "name", "desc": false, "page": 0 } }
+  ],
+  "src/areas/devices/PrintersPage.tsx#Queue/Button.onClick[4]": [
+    { "pc": "mercy", "id": "print.default", "args": { "printer": "TVSE-LP-46-Dlite-U-1" } },
+    { "pc": "girni", "id": "print.default", "args": { "printer": "TVSE-LP-46-Dlite-U-1" } },
+    { "pc": "mercy", "id": "print.default", "args": { "printer": "HP_LaserJet_Pro_MFP_of_the_second_floor_beside_the_kitchen" } }
+  ],
+  "src/areas/devices/PrintersPage.tsx#Queue/Button.onClick[5]": [
+    { "pc": "mercy", "id": "print.remove", "args": { "printer": "TVSE-LP-46-Dlite-U-1" } },
+    { "pc": "girni", "id": "print.remove", "args": { "printer": "TVSE-LP-46-Dlite-U-1" } },
+    { "pc": "mercy", "id": "print.remove", "args": { "printer": "HP_LaserJet_Pro_MFP_of_the_second_floor_beside_the_kitchen" } }
+  ],
+  "src/areas/devices/SoundPage.tsx#Inside/Toggle.onChange[0]": [
+    { "pc": "mercy", "id": "sound.overamp", "args": { "on": false } }
+  ],
+  "src/areas/devices/SoundPage.tsx#Mute/Button.onClick[0]": [
+    null,
+    { "pc": "mercy", "id": "sound.mute", "args": { "kind": "sink", "ref": "alsa_output.pci-0000_10_00.6.analog-stereo", "on": true } },
+    { "pc": "mercy", "id": "sound.mute", "args": { "kind": "source", "ref": "mic", "on": false } },
+    { "pc": "mercy", "id": "sound.mute", "args": { "kind": "stream", "ref": "1", "on": true } },
+    { "pc": "girni", "id": "sound.mute", "args": { "kind": "sink", "ref": "alsa_output.pci-0000_10_00.6.analog-stereo", "on": true } }
+  ],
+  "src/areas/devices/SoundPage.tsx#Device/Mute.onChange[0]": [
+    { "pc": "mercy", "id": "sound.mute", "args": { "kind": "sink", "ref": "alsa_output.pci-0000_10_00.6.analog-stereo", "on": true } },
+    { "pc": "mercy", "id": "sound.mute", "args": { "kind": "source", "ref": "mic", "on": false } },
+    { "pc": "girni", "id": "sound.mute", "args": { "kind": "sink", "ref": "alsa_output.pci-0000_10_00.6.analog-stereo", "on": true } }
+  ],
+  "src/areas/devices/SoundPage.tsx#Programs/Mute.onChange[0]": [
+    { "pc": "mercy", "id": "sound.mute", "args": { "kind": "stream", "ref": "1", "on": true } }
+  ],
+  "src/areas/devices/PrintersPage.tsx#Queue/PrintFile.onClose[0]": [
+    null,
+    { "pc": "mercy", "id": "print.file", "args": { "printer": "TVSE-LP-46-Dlite-U-1", "path": "/home/mercy/Documents/a-folder-with-a-very-long-name-that-goes-on-and-on/a-very-long-file-name-of-a-scanned-invoice-from-december-2026-final-final.pdf" } }
+  ],
+  "src/areas/devices/SoundPage.tsx#Device/SliderRow.onChange[0]": [
+    { "pc": "mercy", "id": "sound.volume", "args": { "kind": "sink", "ref": "alsa_output.pci-0000_10_00.6.analog-stereo", "value": 1.01 } },
+    { "pc": "mercy", "id": "sound.volume", "args": { "kind": "sink", "ref": "alsa_output.pci-0000_10_00.6.analog-stereo", "value": 1 } },
+    { "pc": "mercy", "id": "sound.volume", "args": { "kind": "sink", "ref": "alsa_output.pci-0000_10_00.6.analog-stereo", "value": 1.5 } },
+    { "pc": "mercy", "id": "sound.volume", "args": { "kind": "sink", "ref": "alsa_output.pci-0000_10_00.6.analog-stereo", "value": 0 } },
+    { "pc": "girni", "id": "sound.volume", "args": { "kind": "sink", "ref": "alsa_output.pci-0000_10_00.6.analog-stereo", "value": 1.01 } },
+    { "pc": "girni", "id": "sound.volume", "args": { "kind": "sink", "ref": "alsa_output.pci-0000_10_00.6.analog-stereo", "value": 1 } },
+    { "pc": "girni", "id": "sound.volume", "args": { "kind": "sink", "ref": "alsa_output.pci-0000_10_00.6.analog-stereo", "value": 1.5 } },
+    { "pc": "girni", "id": "sound.volume", "args": { "kind": "sink", "ref": "alsa_output.pci-0000_10_00.6.analog-stereo", "value": 0 } }
+  ],
+  "src/areas/devices/SoundPage.tsx#Device/SliderRow.onChange[1]": [
+    { "pc": "mercy", "id": "sound.balance", "args": { "kind": "sink", "ref": "alsa_output.pci-0000_10_00.6.analog-stereo", "value": -0.24 } },
+    { "pc": "mercy", "id": "sound.balance", "args": { "kind": "sink", "ref": "alsa_output.pci-0000_10_00.6.analog-stereo", "value": -0.25 } },
+    { "pc": "mercy", "id": "sound.balance", "args": { "kind": "sink", "ref": "alsa_output.pci-0000_10_00.6.analog-stereo", "value": 1 } },
+    { "pc": "mercy", "id": "sound.balance", "args": { "kind": "sink", "ref": "alsa_output.pci-0000_10_00.6.analog-stereo", "value": -1 } },
+    { "pc": "girni", "id": "sound.balance", "args": { "kind": "sink", "ref": "alsa_output.pci-0000_10_00.6.analog-stereo", "value": -0.24 } },
+    { "pc": "girni", "id": "sound.balance", "args": { "kind": "sink", "ref": "alsa_output.pci-0000_10_00.6.analog-stereo", "value": -0.25 } },
+    { "pc": "girni", "id": "sound.balance", "args": { "kind": "sink", "ref": "alsa_output.pci-0000_10_00.6.analog-stereo", "value": 1 } },
+    { "pc": "girni", "id": "sound.balance", "args": { "kind": "sink", "ref": "alsa_output.pci-0000_10_00.6.analog-stereo", "value": -1 } }
+  ],
+  "src/areas/devices/SoundPage.tsx#Device/Choice.onChange[0]": [
+    null,
+    { "pc": "mercy", "id": "sound.port", "args": { "kind": "sink", "ref": "alsa_output.pci-0000_10_00.6.analog-stereo", "port": "line" } }
+  ],
+  "src/areas/devices/SoundPage.tsx#Device/Button.onClick[0]": [
+    { "pc": "mercy", "id": "sound.default", "args": { "kind": "sink", "ref": "hdmi" } },
+    { "pc": "mercy", "id": "sound.default", "args": { "kind": "sink", "ref": "b" } }
+  ],
+  "src/areas/devices/SoundPage.tsx#Device/Button.onClick[1]": [
+    { "pc": "mercy", "id": "sound.test", "args": { "ref": "alsa_output.pci-0000_10_00.6.analog-stereo", "side": "left" } },
+    { "pc": "mercy", "id": "sound.test", "args": { "ref": "alsa_output.pci-0000_10_00.6.analog-stereo", "side": "right" } }
+  ],
+  "src/areas/devices/SoundPage.tsx#Programs/SliderRow.onChange[0]": [
+    { "pc": "mercy", "id": "sound.volume", "args": { "kind": "stream", "ref": "1", "value": 0.51 } },
+    { "pc": "mercy", "id": "sound.volume", "args": { "kind": "stream", "ref": "1", "value": 0.5 } },
+    { "pc": "mercy", "id": "sound.volume", "args": { "kind": "stream", "ref": "1", "value": 1.5 } },
+    { "pc": "mercy", "id": "sound.volume", "args": { "kind": "stream", "ref": "1", "value": 0 } }
+  ],
+  "src/areas/devices/SoundPage.tsx#Programs/Choice.onChange[0]": [
+    null,
+    { "pc": "mercy", "id": "sound.move", "args": { "stream": 1, "sink": "alsa_output.pci-0000_10_00.6.analog-stereo" } },
+    { "pc": "mercy", "id": "sound.move", "args": { "stream": 1, "sink": "hdmi" } },
+    { "pc": "mercy", "id": "sound.move", "args": { "stream": 1, "sink": "b" } }
+  ],
+  "src/areas/devices/SoundPage.tsx#Cards/Choice.onChange[0]": [
+    null,
+    { "pc": "mercy", "id": "sound.profile", "args": { "card": "card", "profile": "output:hdmi-stereo" } }
+  ],
+  "src/areas/devices/TalkDevices.tsx#Choices/Choice.onChange[0]": [
+    null,
+    { "pc": "mercy", "id": "talk.devices", "args": { "mic": "mic", "speaker": "hdmi" } },
+    { "pc": "mercy", "id": "talk.devices", "args": { "mic": "mic2", "speaker": "hdmi" } },
+    { "pc": "mercy", "id": "talk.devices", "args": { "speaker": "hdmi" } }
+  ],
+  "src/areas/devices/TalkDevices.tsx#Choices/Choice.onChange[1]": [
+    null,
+    { "pc": "mercy", "id": "talk.devices", "args": { "speaker": "spk" } },
+    { "pc": "mercy", "id": "talk.devices", "args": { "speaker": "hdmi" } },
+    { "pc": "mercy", "id": "talk.devices", "args": {} }
+  ],
+  "src/areas/devices/quick.tsx#Radio/QuickSwitch.onToggle[0]": [
+    { "pc": "mercy", "id": "bt.power", "args": { "on": false } }
+  ],
+  "src/areas/devices/quick.tsx#Loudness/QuickSwitch.onToggle[0]": [
+    { "pc": "mercy", "id": "sound.mute", "args": { "kind": "sink", "ref": "alsa_output.pci-0000_10_00.6.analog-stereo", "on": true } },
+    { "pc": "girni", "id": "sound.mute", "args": { "kind": "sink", "ref": "alsa_output.pci-0000_10_00.6.analog-stereo", "on": true } }
+  ],
+  "src/areas/devices/quick.tsx#Loudness/SliderRow.onChange[0]": [
+    { "pc": "mercy", "id": "sound.volume", "args": { "kind": "sink", "ref": "alsa_output.pci-0000_10_00.6.analog-stereo", "value": 1.01 } },
+    { "pc": "mercy", "id": "sound.volume", "args": { "kind": "sink", "ref": "alsa_output.pci-0000_10_00.6.analog-stereo", "value": 1 } },
+    { "pc": "mercy", "id": "sound.volume", "args": { "kind": "sink", "ref": "alsa_output.pci-0000_10_00.6.analog-stereo", "value": 1.5 } },
+    { "pc": "mercy", "id": "sound.volume", "args": { "kind": "sink", "ref": "alsa_output.pci-0000_10_00.6.analog-stereo", "value": 0 } }
+  ]
+}

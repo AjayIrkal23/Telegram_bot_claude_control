@@ -6,6 +6,10 @@
   padding: 0 var(--space-6) 0 0;
 }
 
+.head > :last-child {
+  flex: none;
+}
+
 .grow {
   flex: 1;
 }
@@ -14,6 +18,7 @@
   flex: 1;
   min-width: 0;
   min-height: var(--target);
+  padding-block: var(--space-2);
   text-align: left;
 }
 
@@ -37,19 +42,27 @@
   white-space: nowrap;
 }
 
+/* Two lines: why a file has no draft has to be read to its end, also on a phone. */
 .what small {
-  display: block;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
   overflow: hidden;
+  overflow-wrap: anywhere;
   color: var(--hint);
   font-size: var(--size-note);
   line-height: 1.25;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+}
+
+/* A note of two lines must not push the name under the upper edge. */
+.what:has(small[data-bad]) {
+  padding-block: var(--space-6);
 }
 
 .what small[data-bad],
 .status > .saved[data-bad] {
-  color: var(--danger);
+  color: var(--warn);
 }
 
 .asRoot {
@@ -82,8 +95,10 @@
   align-items: center;
   gap: var(--space-6);
   max-width: 15rem;
+  min-width: var(--target);
   min-height: var(--target);
-  padding: 0 0 0 var(--space-12);
+  /* The room at the right keeps the ring of the keyboard, which lies inside the tab, off the last letter. */
+  padding: 0 var(--space-4) 0 var(--space-12);
   color: var(--hint);
   font-size: var(--size-row);
   white-space: nowrap;
@@ -110,8 +125,21 @@
 }
 
 .label {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* A very long name takes the room that the row has free before it is cut, and stays wide enough to be read. */
+.tab[data-long] {
+  flex: 0 1 auto;
+  min-width: 14rem;
+}
+
+.tabs .tab[data-long] > [role='tab'] {
+  flex: 0 1 auto;
+  max-width: none;
+  min-width: 0;
 }
 
 .dot {
@@ -171,6 +199,12 @@
   text-overflow: ellipsis;
 }
 
+/* Whether it is saved counts for more: where there is little room the branch goes first. */
+.status > .branch {
+  flex-shrink: 9;
+  min-width: 0;
+}
+
 .status > .saved {
   flex: 0 1 auto;
   min-width: 0;
@@ -181,5 +215,22 @@
 
 .about {
   margin-left: auto;
-  cursor: pointer;
+}
+
+/* A button: as high as a target has to be, and its ring inside the line, which cuts what stands outside, and off the letters. */
+.status > .about {
+  align-self: stretch;
+  min-height: 1.75rem;
+  margin-right: calc(-1 * var(--space-4));
+  padding-inline: var(--space-4);
+}
+
+.status > .about:focus-visible {
+  outline-offset: -2px;
+}
+
+@media (pointer: coarse) {
+  .status > .about {
+    min-height: var(--target);
+  }
 }

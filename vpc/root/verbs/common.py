@@ -1,11 +1,20 @@
-"""What every root verb needs: a command that has to work, a file that is whole or untouched, and the two levels of what
-is protected (contracts 10.2)."""
+"""What every root verb needs: a command that has to work, a file that is whole or untouched, steps that belong
+together, and the two levels of what is protected (contracts 10.2)."""
 import asyncio
 import base64
+from weakref import WeakKeyDictionary
 
 from vpc.common import mask
+from vpc.common.files.names import JOINERS
 from vpc.common.files.paths import errors
 from vpc.common.protocol import VpcError
+
+_TURNS: WeakKeyDictionary = WeakKeyDictionary()         # vpc-root -> {subject: its lock}
+
+
+def turn(rctx, subject: str) -> asyncio.Lock:
+    """For looking and then changing as one step: of two devices at once, the second looks when the first is done."""
+    return _TURNS.setdefault(rctx.core, {}).setdefault(subject, asyncio.Lock())
 
 
 def last(text: str, default: str, line: int = -1) -> str:
@@ -47,7 +56,9 @@ def strictest(found) -> tuple[str, str] | None:
 
 
 def plain(text: str, what: str, most: int = 200) -> str:
-    """A text of his for a program or a file: one line, without control characters."""
-    if not text.strip() or len(text) > most or not text.isprintable():
-        raise VpcError("bad_args", f"{what}: one line of at most {most} characters.")
+    """A text of his for a program or a file: one line, without control characters. JOINERS hold letters of Hindi or
+    Kannada and emoji together, so they stay."""
+    seen = "".join(c for c in text if c not in JOINERS)
+    if not seen.strip() or len(text) > most or not seen.isprintable():
+        raise VpcError("bad_args", f"{what}: one line of at most {most} characters, without invisible ones.")
     return text

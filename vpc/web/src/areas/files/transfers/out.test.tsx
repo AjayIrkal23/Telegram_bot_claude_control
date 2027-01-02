@@ -120,7 +120,8 @@ it('sends files to the chat after a question, and no folder', async () => {
   await mark('report.pdf', 'notes.txt');
   await press('More');
   await press('Send to chat', sheet());
-  expect(await askedText()).toBe('Send 2 files to your chat on mercy? Telegram keeps a copy of them.');
+  // What goes into the chat of one PC can be fetched through the other one, on which colleagues work too.
+  expect(await askedText()).toBe('Send 2 files from mercy to your chat? Telegram keeps a copy. Everybody who can log in to girni can fetch it too.');
   await sayYes();
   await waitFor(() => expect(mercy.of('files.to_chat')).toEqual([{ items: ['/home/mercy/report.pdf', '/home/mercy/notes.txt'] }]));
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
@@ -146,12 +147,20 @@ it('lets the chat save into a folder, after a question, and takes it back withou
   await waitFor(() => expect(link.ran.some(({ id }) => id === 'files.places')).toBe(true));
   const toggle = () => screen.getByRole('switch', { name: 'Allow the chat to save here' });
   await settle(async () => { fireEvent.click(toggle()); });
-  expect(await askedText()).toBe('Let files from the chat be saved in RLIPL on mercy?');
+  expect(await askedText()).toBe('Let files from the chat be saved in RLIPL on mercy? A file that arrives there can be one that programs read on their own, such as CLAUDE.md or conftest.py.');
   await sayYes();
   await waitFor(() => expect(toggle().getAttribute('aria-checked')).toBe('true'));
   await settle(async () => { fireEvent.click(toggle()); });
   await waitFor(() => expect(toggle().getAttribute('aria-checked')).toBe('false'));
   expect(link.ran.filter(({ id }) => id === 'chat.folder').map(({ args }) => args)).toEqual([{ path: '/home/mercy/RLIPL', on: true }, { path: '/home/mercy/RLIPL', on: false }]);
+});
+
+it('says one file, not one files', async () => {
+  await openApp(['mercy', 'files'], { before: ({ links: { mercy: link } }) => link.set({ caps: { ...link.get().caps, chat: true } }) });
+  await mark('report.pdf');
+  await press('More');
+  await press('Send to chat', sheet());
+  expect(await askedText()).toMatch(/^Send 1 file from mercy to your chat\?/);
 });
 
 it('speaks the words of Windows', async () => {

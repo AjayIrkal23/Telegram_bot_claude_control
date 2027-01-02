@@ -24,6 +24,10 @@ def test_how_often_a_monitor_changes():
 def test_rows_of_girni_without_the_outputs_of_its_board():
     assert from_xrandr(GIRNI) == [{"id": "DP-3", "name": "DP-3", "x": 0, "y": 0, "w": 1920, "h": 1080, "primary": True}]
     assert from_xrandr("Monitors: 0\n") == []
+    # a monitor that somebody set up by hand has no `+`, and the child lists it too
+    by_hand = "Monitors: 2\n 0: *left 400/100x720/190+0+0  DP-3\n 1: right 880/200x720/190+400+0\n"
+    assert [(row["id"], row["x"], row["primary"]) for row in from_xrandr(by_hand)] == [("left", 0, True),
+                                                                                      ("right", 400, False)]
 
 
 def test_rows_with_scale_turned_and_twice_the_same():

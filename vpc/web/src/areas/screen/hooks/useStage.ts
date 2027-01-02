@@ -46,6 +46,7 @@ export function useStage(monitor: Monitor, parts: Parts, kept: Kept, ask: (text:
   // The stream ends with the connection it was opened over, and with the unlock (build-run/P4.md): after either it is opened anew.
   useEffect(() => { void stage?.viewer.start(); }, [stage, state, unlocked]);
   useEffect(() => { stage?.again(); }, [stage, kept.quality]);
+  useEffect(() => { stage?.resized(monitor); }, [stage, monitor.w, monitor.h]);
 
   return {
     stage,

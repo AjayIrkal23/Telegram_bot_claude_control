@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { getAreas, setPref, useAct, useLinkState, usePref } from '../../../core/index.ts';
+import { getAreas, keep, setPref, useAct, useLinkState, usePref } from '../../../core/index.ts';
 import { EVERYWHERE, placeFor, readCommands } from '../commands/commands.ts';
 import { readPages, type Pages } from '../keys/keys.ts';
 import type { Command } from '../types/term.ts';
@@ -43,13 +43,13 @@ export function usualFont(touch: boolean): number {
 }
 export function useFont(touch: boolean): [number, (px: number) => void] {
   const [font, setFont] = useState(() => {
-    const kept = Number(localStorage.getItem(FONT));
+    const kept = Number(keep.getItem(FONT));
     return kept >= FONTS.least && kept <= FONTS.most ? kept : usualFont(touch);
   });
   return [font, (px) => {
     const next = Math.min(FONTS.most, Math.max(FONTS.least, Math.round(px)));
     setFont(next);
-    try { localStorage.setItem(FONT, String(next)); } catch { /* it holds until he leaves */ }
+    try { keep.setItem(FONT, String(next)); } catch { /* it holds until he leaves */ }
   }];
 }
 

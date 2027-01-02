@@ -200,6 +200,33 @@ test('sound starts with his tap, is off after every opening, and ends when the P
   expect(calls).toContain('No output.');
 });
 
+test('what he changes while it is opening is said with the first picture', async () => {
+  let kbit = 1500;
+  viewer = new Viewer('DP-4', need({ rate: () => ({ maxw: 1280, fps: 30, kbit }) }));
+  await viewer.start();
+  kbit = 4000;                                                              // "Sharp text" before there is a line
+  last().open();
+  last().picture(1);
+  expect(last().input).toEqual([{ t: 'rate', maxw: 1280, fps: 30, kbit: 4000 }]);
+});
+
+test('sound that this app cannot play is said, not only switched off', async () => {
+  let failed = () => {};
+  viewer = new Viewer('DP-4', need({ player: (on) => { failed = on; return { put: () => {}, close: () => {} }; } }));
+  await live();
+  viewer.listen(true);
+  failed();
+  expect(viewer.get().listening).toBe(false);
+  expect(calls).toEqual(['paint', 'This app cannot play the sound.']);
+  viewer.stop();
+  calls.length = 0;
+  viewer = new Viewer('DP-4', need({ player: () => { throw new Error('NotSupportedError'); } }));
+  await live();
+  viewer.listen(true);
+  expect(viewer.get().listening).toBe(false);
+  expect(calls).toContain('This app cannot play the sound.');
+});
+
 test('leaving says release before the line closes', async () => {
   await live();
   viewer.stop();

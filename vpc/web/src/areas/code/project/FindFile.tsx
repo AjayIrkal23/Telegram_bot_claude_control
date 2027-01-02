@@ -8,6 +8,7 @@ import { best } from './names.ts';
 import { Lines } from './Lines.tsx';
 import rows_ from './lines.module.css';
 import css from './project.module.css';
+import { FileName } from '../../../core/kit/FileName.tsx';
 
 type Names = { names: string[]; more: boolean; at: number };
 /** The last list of each project stands there at once. A large one has 3 MB, so on a phone it is not fetched at every opening; but always when what he wants is not in it. */
@@ -54,11 +55,11 @@ export function FindFile({ desk, project, onOpen, onClose }: { desk: Desk; proje
         event.preventDefault();
         setAt((Math.max(0, now) + step + names.length) % names.length);
       }}>
-        <SearchField autoFocus value={text} placeholder={`A part of the name in ${project.name}`} onChange={(next) => { setText(next); setAt(0); }} onSubmit={() => open(names[Math.max(0, now)])} />
+        <SearchField autoFocus value={text} placeholder="A part of the name" onChange={(next) => { setText(next); setAt(0); }} onSubmit={() => open(names[Math.max(0, now)])} />
         <div className={css.results}>
           {error && !found ? <ErrorState error={error} onRetry={() => again()} /> : !found ? <Loading count={6} /> : names.length ? (
             <Lines items={names} role="listbox" label="Files" chosen={now} keyOf={(name) => name} onOpen={open}
-              render={(name) => <div className={rows_.file}><span className={rows_.name} data-cut><b>{path.name(name)}</b> <small>{path.folder(name)}</small></span></div>} />
+              render={(name) => <div className={rows_.file}><span className={rows_.name} data-cut><b><FileName name={path.name(name)} /></b> <small>{path.folder(name)}</small></span></div>} />
           ) : wanted.trim() ? <Empty text={<span className={css.long}>{`No file of ${project.name} has "${wanted.trim()}" in its name.`}</span>} /> : null}
         </div>
         {found?.more && <p className={css.says}>{`${project.name} has more than ${found.names.length.toLocaleString('en-GB')} files. The others are not in this list.`}</p>}

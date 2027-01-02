@@ -16,7 +16,7 @@ const ours = "https://" + mercy
 func TestSocketReachesTheAgent(t *testing.T) {
 	r := newRig(t)
 	r.agent.handle = echo
-	for _, path := range []string{"/ws/rpc", "/ws/term", "/ws/screen"} {
+	for _, path := range []string{"/ws/rpc", "/ws/term", "/ws/screen", "/ws/talk"} {
 		v := r.visit("203.0.113.9:51234", "http/1.1")
 		io.WriteString(v, upgrade(path, ours, "X-Vpc-Addr: 6.6.6.6:1", "x-vpc-addr: 6.6.6.7:1", "X-VPC-Root: yes", "X-Forwarded-For: 6.6.6.8"))
 		res, err := http.ReadResponse(bufio.NewReader(v), nil)
@@ -66,6 +66,9 @@ func TestSocketsOfOtherPages(t *testing.T) {
 		if res.StatusCode != 403 {
 			t.Errorf("%s: %s", name, res.Status)
 		}
+	}
+	if res, _ := r.do(upgrade("/ws/talk", "https://example.org")); res.StatusCode != 403 { // the room of a PC is behind the same check
+		t.Errorf("foreign page at /ws/talk: %s", res.Status)
 	}
 	if n := len(r.agent.asked); n != 0 {
 		t.Errorf("%d of them reached the agent", n)

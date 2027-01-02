@@ -180,14 +180,17 @@ async def test_the_core_actions_on_devices(lab):
         await phone.act("vpc.devices.rename", {"device": other.device, "label": "Old <b>phone</b>\n"})
         rows = (await it.admin("devices", root=False))["rows"]
         assert {r["label"] for r in rows} == {"phone", "Old <b>phone</b>", "pc"}
-        assert all(set(r) == {"id", "label", "door", "phone", "origin", "browser", "last_used"} for r in rows)
+        assert all(set(r) == {"id", "label", "door", "phone", "origin", "browser", "last_used", "since", "control",
+                              "login"} for r in rows)                                       # contracts 10.4
         await refused(phone.act("vpc.devices.rename", {"device": other.device, "label": "\n"}), "bad_args")
         await refused(phone.act("vpc.devices.remove", {"device": "0" * 16}), "not_found")
         await phone.act("vpc.devices.remove", {"device": other.device})
         await refused(other.act("push.get"), "locked")
         await phone.act("vpc.devices.remove_browsers")
         await refused(it.op("check", sid=pc.sid), "locked")
-        assert await it.admin("status", root=False) == {"on": True, "pin_set": True, "devices": 1, "browser_door": True}
+        assert await it.admin("status", root=False) == {"on": True, "pin_set": True, "devices": 1, "browser_door": True,
+                                                        "login": False, "web": "none", "clock": True,
+                                                        "joining": None, "invite": None}
         await phone.act("auth.bio.remove")
         await phone.act("vpc.lock_all")
         await phone.unlock()
@@ -220,9 +223,7 @@ async def test_every_core_action_of_ours_has_its_verb(lab):
             for i, e in registry.load().items()
             if e["by"] == "R" and i.split(".")[0] in ("auth", "vpc", "change", "job")
         }
-        # P21 builds the web login (contracts 25): until then all of its verbs are missing, and P21 takes this out
-        login = {i for i in ours if i.startswith("vpc.login.")}
-        assert ours - set(it.core.areas.verbs) in (set(), login) and it.core.areas.broken == []
+        assert ours - set(it.core.areas.verbs) == set() and it.core.areas.broken == []
 
 
 @scenario

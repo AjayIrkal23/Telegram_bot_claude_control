@@ -9,7 +9,9 @@ from test_agent_core_world import eventually
 import agent as bot  # the bot's own program: its marks and ours have to be the same
 import sessions
 from vpc.agent.term import claude
-from vpc.agent.term.tmux import Tmux
+from vpc.agent.term import view as view_module
+from vpc.agent.term.tmux import Tmux, surroundings
+from vpc.common.ptybridge import Viewer
 from vpc.tests.data.term_files.terms import SIZE, desk, do, own_shell, refused, shows, text, view  # noqa: F401
 
 FAKE = Path(__file__).parent / "data/term_files/fake_claude.py"
@@ -100,6 +102,38 @@ async def test_two_viewers_and_a_width_that_an_ended_agent_left(w, name, term):
     await w.restart()                                               # the agent ends without a chance to clean up
     await becomes(name, "220x50 0")
     await two.close()
+
+
+def chosen(name: str) -> list[str]:
+    """What is set for this session alone, of what a viewer of the app changes."""
+    return [subprocess.run(["tmux", "-L", sessions.SOCKET, "show-options", "-v", "-t", f"={name}:", option],
+                           capture_output=True, text=True).stdout.strip() for option in ("status", "prefix", "prefix2", "mouse")]
+
+
+@scenario
+async def test_afterwards_he_has_his_keys_back_at_the_pc(w, name, term):
+    """With no prefix key left he could not leave the session with the keyboard there."""
+    seen = await view(w, term, cols=60, rows=30)
+    await becomes(name, "60x30 1")
+    await eventually(lambda: chosen(name) == ["off", "None", "None", "off"], 5)
+    at_the_pc = Viewer([*claude.server().argv, "attach", "-t", f"={name}"], surroundings(), 80, 24, lambda _: None)
+    try:
+        await eventually(lambda: size(name).endswith(" 2"), 20)
+        looks, real = [], view_module.Claude.row
+
+        async def row(self, exactly=False):
+            looks.append(1)
+            return await real(self, exactly)
+        with patch.object(view_module.Claude, "row", row):
+            await seen.close()
+            await eventually(lambda: chosen(name) == ["", "", "", ""], 20)  # while he still sits at it
+        assert len(looks) < 20                                              # at once, not after the last of 100 looks
+        assert size(name).endswith(" 1") and not size(name).startswith("220x50")     # and keeps his size
+    finally:
+        at_the_pc.close()
+    await eventually(lambda: size(name).endswith(" 0"), 20)
+    await claude.widen_again()
+    assert size(name) == "220x50 0" and chosen(name) == ["", "", "", ""]
 
 
 @scenario

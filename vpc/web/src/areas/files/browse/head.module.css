@@ -72,8 +72,13 @@
     padding-right: var(--space-12);
   }
 
+  /* "/" and "etc" never give way: they are narrower than the least that a long name keeps */
   .head h1 {
-    flex: 0 1 auto;
+    flex: none;
+  }
+
+  .head h1[data-long] {
+    flex: 0 8 auto;
     min-width: 3rem;
   }
 
@@ -82,8 +87,16 @@
     font-size: var(--size-row);
   }
 
+  /* The way takes what the name of the folder that he is in leaves over. A long name gives way to it first, so it keeps room to say where
+     he is. Its width does not hang on what stands in it (Way.tsx `hideLeft`). */
   .who + .way {
-    margin-left: calc(-1 * var(--space-8));
+    flex: 1 1 12rem;
+    margin-left: calc(-1 * var(--space-12));
+  }
+
+  /* Pulled to the left as on a phone, "…" would stand at the PC's name, which then reads as cut */
+  .who + .way > button {
+    margin-left: 0;
   }
 
   .does {
@@ -96,6 +109,7 @@
   flex: 0 1 auto;
   align-items: center;
   min-width: 0;
+  padding-left: var(--space-12);
   overflow-x: auto;
   color: var(--hint);
   font-family: var(--mono);
@@ -112,8 +126,43 @@
   border-radius: var(--corner);
 }
 
+.way span[aria-hidden] {
+  pointer-events: none;
+}
+
+/* The first one begins where the words of the page do, and its sign stands as close to the next step as every other: the room that its key has more than the sign
+   lies before it and below the "/". `--signs`: the length of its name. */
+.way > span:first-of-type > button {
+  margin: 0 min(0px, 1ch * var(--signs) + var(--space-20) - var(--target)) 0 calc(-1 * var(--space-12));
+  padding-left: var(--space-16);
+  text-align: left;
+}
+
+/* "…" for the folders that had not the room begins where the first of them did. Written here, it is no part of the words of the way. */
+.way > button {
+  flex: none;
+  margin-left: calc(-1 * var(--space-12));
+}
+
+.way > button::before {
+  content: '…';
+}
+
+.way > [hidden] {
+  display: none;
+}
+
 .way button[aria-current] {
   color: var(--text);
+}
+
+/* A path of text in one line (PathTail.tsx). Only a last name that is wider than the line is cut, at its end. */
+.path {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .way button:focus-visible,
@@ -130,8 +179,26 @@
   scrollbar-width: none;
 }
 
+/* What goes on beyond the right edge fades out there until he has pushed the row to its end, as a table of the network does: a word cut by
+   the edge would read as a word of its own. A row that fits has nothing to push and no fade. */
+@supports (animation-timeline: scroll()) {
+  .places {
+    animation: beyond linear;
+    animation-timeline: scroll(self inline);
+  }
+}
+
+@keyframes beyond {
+  from,
+  90% {
+    mask-image: linear-gradient(to left, transparent, #000 3rem);
+  }
+}
+
+/* "/" is narrow */
 .places button {
   flex: none;
+  min-width: var(--target);
   min-height: var(--target);
   padding: 0 var(--space-8);
   border-radius: var(--corner);

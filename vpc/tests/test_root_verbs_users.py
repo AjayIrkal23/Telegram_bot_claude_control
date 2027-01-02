@@ -1,10 +1,12 @@
 """user.*: who may never be touched, and a password that only goes through standard input."""
 
+import asyncio
 import json
 import os
 
 import pytest
 
+from vpc.common.protocol import VpcError
 from vpc.root.verbs import users
 from vpc.tests.fixtures.rootlab import PIN, browser, lab, refused, scenario, telegram  # noqa: F401
 
@@ -57,6 +59,45 @@ def given(monkeypatch):
 def homes(monkeypatch, tmp_path):
     monkeypatch.setattr(users, "HOMES", str(tmp_path))
     return tmp_path
+
+
+@scenario
+async def test_two_devices_cannot_take_the_last_two_administrators_at_once(lab, monkeypatch):
+    """Both would see the other one still there, and then nobody could use sudo."""
+    admins = {"anna", "web"}
+
+    def run(self, argv, *_):
+        if argv[:2] == ["getent", "passwd"]:
+            return 0, PASSWD, ""
+        if argv[:2] == ["getent", "group"]:
+            return 0, f"sudo:x:27:{','.join(sorted(admins))}\n", ""
+        if argv[0] in ("userdel", "gpasswd"):
+            admins.discard(argv[-1] if argv[0] == "userdel" else argv[1].partition("=")[2])
+        return 0, "", ""
+
+    async with lab() as it:
+        monkeypatch.setattr(it.core.runner.__class__, "__call__", run)
+        done = await asyncio.gather(it.verb("user.delete", {"name": "anna", "remove_files": False}),
+                                    it.verb("user.admin", {"name": "web", "on": False}), return_exceptions=True)
+    assert len(admins) == 1 and sorted(type(end).__name__ for end in done) == ["NoneType", "VpcError"]
+
+
+@scenario
+async def test_deleting_much_is_not_cut_off_in_the_middle(lab, monkeypatch):
+    """A home folder of a colleague may take minutes to delete; a userdel that is killed leaves half of it."""
+    real = None
+
+    def run(self, argv, input=None, timeout=60, *rest):
+        if argv[0] == "userdel" and timeout < 300:
+            raise VpcError("timeout", "userdel took too long.")
+        return real(self, argv, input, timeout, *rest)
+
+    async with lab(answers=pc()) as it:
+        real = it.core.runner.__class__.__call__
+        monkeypatch.setattr(it.core.runner.__class__, "__call__", run)
+        monkeypatch.setattr(users, "HOMES", "/home")
+        await it.verb("user.delete", {"name": "anna", "remove_files": True})
+        assert runs(it) == [["userdel", "-r", "--", "anna"]]
 
 
 @scenario

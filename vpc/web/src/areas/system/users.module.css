@@ -1,0 +1,40 @@
+/* The fields of an account and of a password. */
+.form {
+  display: grid;
+  gap: var(--space-12);
+  padding: var(--space-8) 0;
+}
+
+.form label {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.form input {
+  min-height: var(--target);
+  padding: 0 var(--space-12);
+  border: var(--field-border);
+  border-radius: var(--corner);
+  background: var(--field-ground);
+  color: var(--text);
+  font-size: var(--size-row);
+}
+
+/* What a field of an account takes, said close under it while it does not. */
+.hint {
+  margin-top: calc(-1 * var(--space-8));
+  color: var(--hint);
+  font-size: var(--size-note);
+}
+
+/* The two ways to delete an account, away from the password above them. */
+.ends {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+  padding-top: var(--space-20);
+}
+
+.ends > * {
+  flex: 1 1 auto;
+}

@@ -35,6 +35,11 @@
   padding: 0 var(--space-8);
 }
 
+/* What deletes keeps its distance from "All" in the line above */
+.does:has(> button[data-kind='danger']) {
+  margin-top: var(--space-8);
+}
+
 .float[data-wide] {
   bottom: var(--space-24);
   gap: var(--space-4);
@@ -62,7 +67,22 @@
   padding: 0 var(--space-12);
 }
 
-/* Two lines of a finger's buttons are high: they need the room below (`.above` in list.module.css is what the list leaves free for them) */
+/* Two lists in a window that is hardly wide enough for them: closer together, all six stay in one line. What deletes keeps its distance */
+@media (min-width: 60rem) and (max-width: 68rem) {
+  .float[data-wide] .does {
+    gap: var(--space-4);
+  }
+
+  .float[data-wide] .does > button {
+    padding: 0 var(--space-8);
+  }
+
+  .float[data-wide] .does > button[data-kind='danger'] {
+    margin: 0 var(--space-4);
+  }
+}
+
+/* Two lines of a finger's buttons are high: they need the room below */
 @media (pointer: coarse) {
   .float[data-wide] {
     bottom: var(--space-8);

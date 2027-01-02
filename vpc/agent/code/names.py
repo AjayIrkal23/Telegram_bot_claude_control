@@ -1,4 +1,5 @@
 """The files of a project, relative to its folder: the same list for "Find file" and for the search (contracts 23.2)."""
+import json
 import os
 import stat
 from collections.abc import Iterator
@@ -61,5 +62,5 @@ def names(root: str) -> dict:
             return {"names": found, "more": True}
         if name.isascii() or name.encode("utf-8", "replace") == os.fsencode(name):      # else nobody can ask for it by name
             found.append(name)
-            room -= len(name) if name.isascii() else 6 * len(name)
+            room -= len(json.dumps(name))           # it writes some signs with six letters, and an emoji with twelve
     return {"names": found, "more": False}

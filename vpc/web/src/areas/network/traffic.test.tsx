@@ -1,4 +1,4 @@
-import { act, screen } from '@testing-library/react';
+import { act, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { QuickGrid, VpcError } from '../../core/index.ts';
 import { askedText, renderArea, sayYes } from '../../core/testing.tsx';
@@ -25,7 +25,8 @@ describe('the page Firewall', () => {
     await sayYes();
     await vi.waitFor(() => expect(view.link.ran.find((r) => r.id === 'net.firewall.rule')).toMatchObject({ args: { op: 'allow', port: 3000, proto: 'tcp' } }));
     await flip('Firewall');
-    expect(await askedText()).toMatch(/Turn the firewall on on mercy\? Other PCs then no longer reach: 3000 \(node\), 11434 \(ollama\)\./);
+    expect(await askedText()).toMatch(/Turn on the firewall on mercy\? Other PCs then no longer reach these ports\./);
+    expect(within(document.querySelector('dialog[open]:not([data-closing])')!).getAllByRole('listitem').map((one) => one.textContent)).toEqual(['3000/tcpnode', '11434/tcpollama']);
     await hold();
     await vi.waitFor(() => expect(view.link.ran.find((r) => r.id === 'net.firewall.enable')).toMatchObject({ args: { on: true }, signed: true }));
     expect(screen.getByText('Ports that Docker publishes are not blocked by this firewall.')).toBeTruthy();
@@ -51,6 +52,15 @@ describe('the page Firewall', () => {
     await vi.waitFor(() => expect(view.link.ran.filter((r) => r.id === 'net.firewall.rule').at(-1)).toMatchObject({ args: { op: 'allow', port: 8080, proto: 'tcp', from: '192.168.1.0/24' } }));
   });
 
+  it('deletes a rule that has no protocol, and sends none', async () => {
+    const view = show(firewall({ rules: [{ op: 'allow', port: 80, proto: '', from: '' }] }));
+    await press('Delete Allow 80');
+    expect(await askedText()).toMatch(/^Delete this rule on mercy\? /);
+    expect(within(document.querySelector('dialog[open]:not([data-closing])')!).getAllByRole('listitem').map((one) => one.textContent)).toEqual(['Allow 80from anywhere']);
+    await sayYes();
+    await vi.waitFor(() => expect(view.link.ran.find((r) => r.id === 'net.firewall.rule')?.args).toStrictEqual({ op: 'delete', port: 80 }));
+  });
+
   it('shows the PC\'s reason when the rules cannot be read', async () => {
     renderArea(<FirewallPage />, { act: () => { throw new VpcError('failed', 'The firewall does not say how it is.'); } });
     expect(await screen.findByText('The firewall does not say how it is.')).toBeTruthy();
@@ -59,17 +69,17 @@ describe('the page Firewall', () => {
 
 describe('the page Ports', () => {
   const acts = (id: string) => (id === 'net.ports' ? { rows: [{ proto: 'tcp', addr: '0.0.0.0', port: 3000, process: 'node', pid: 7, user: 'docketrun' }] }
-    : id === 'net.ping' ? { host: 'x', sent: 5, received: 5, loss_pct: 0, avg_ms: 19.4, min_ms: 18, max_ms: 20 } : true);
+    : id === 'net.ping' ? { host: '1.1.1.1', sent: 5, received: 5, loss_pct: 0, avg_ms: 19.4, min_ms: 18, max_ms: 20 } : true);
 
   it('shows the programs that listen, what containers publish, and pings', async () => {
     const view = renderArea(<PortsPage />, { act: acts, caps: { docker: true }, topics: { containers: { rows: [
       { id: 'c1', name: 'cvat_server', ports: ['0.0.0.0:8080->80/tcp', '9000/tcp'] }, { id: 'c2', name: 'hidden', ports: ['5432/tcp'] }] } } });
     expect(await screen.findByText('node')).toBeTruthy();
-    expect(screen.getByText('0.0.0.0:8080->80/tcp')).toBeTruthy();
+    expect(screen.getByText('0.0.0.0:8080→80/tcp')).toBeTruthy();                          // "->" broke in two at the end of a line
     expect(screen.queryByText('hidden')).toBeNull();
     type('Name or address', ' 1.1.1.1 ');
     await press('Ping');
-    expect(await screen.findByText('5 of 5 answered, 19.4 ms on average.')).toBeTruthy();
+    expect(await screen.findByText('1.1.1.1: 5 of 5 answered, 19.4 ms on average.')).toBeTruthy();
     expect(last(view)).toMatchObject({ id: 'net.ping', args: { host: '1.1.1.1' } });
   });
 
@@ -128,7 +138,7 @@ describe('the page Speed test', () => {
     const taken = { ...result, other_down_mbps: 20, other_up_mbps: 1 };
     renderArea(<SpeedPage />, { act: (id) => (id === 'speed.history' ? { rows: [taken, { ...taken, time: 1 }] } : true), topics: { speed: idle, net: busyLink } });
     expect(await screen.findByText(/mercy is using its line now \(10 Mbit\/s down, 0 up\)/)).toBeTruthy();
-    expect(screen.getByText(/· the line was in use$/)).toBeTruthy();                       // the earlier run says it too
+    expect(await screen.findByText(/· the line was in use$/)).toBeTruthy();                // the earlier run says it too; it comes with the history, after the topics
     expect(screen.getByText(/used the line during this test \(20 Mbit\/s down\)/)).toBeTruthy();
     expect(screen.getByText(/Other devices on the same line take their share too\./)).toBeTruthy();
   });

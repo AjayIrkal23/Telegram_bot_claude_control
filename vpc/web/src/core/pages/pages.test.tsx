@@ -53,6 +53,9 @@ test('a PC that this device never knew is offered, or, when it does not answer, 
   await act(async () => replace([]));
   expect(await screen.findByText('Not set up yet, or off.')).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Connect girni' })).toBeNull();
+  // The same sentence once more would look as if nothing had been asked.
+  await click(button('Look again'));
+  expect(await screen.findByText('girni still does not answer.')).toBeTruthy();
 });
 
 test('Home says that no phone knows girni\'s own page once its devices were read, and leads to where that is done', async () => {
@@ -125,6 +128,12 @@ test('when the PC locks, its sheet comes over the page that is on view, and not 
   await act(async () => { links.mercy.set({ unlocked: false }); links.mercy.emit({ type: 'locked', reason: 'idle' }); links.girni.emit({ type: 'locked', reason: 'idle' }); });
   expect(await screen.findByText('The PIN of mercy')).toBeTruthy();
   expect(screen.queryByText('The PIN of girni')).toBeNull();
+});
+
+test('the list of the settings of a PC that does not answer says so, and from when its values are', async () => {
+  const { link } = renderApp(['mercy', 'settings']);
+  await act(async () => link.set({ state: 'offline', lastSeen: Date.now() }));
+  expect(screen.getByText(/^mercy does not answer since \d\d:\d\d$/)).toBeTruthy();
 });
 
 // --- Paired devices, Activity, This app
@@ -207,10 +216,10 @@ test('the sentence about the certificate stands only for a PC whose entry is mis
   expect(screen.queryByText(/^But for mercy/)).toBeNull();
 });
 
-test('turning mercy off says that the page goes along, and that this phone has no other', async () => {
+test('turning mercy off says that the page goes along, and that his phone has no other', async () => {
   renderApp(['mercy', 'settings', 'app'], { topics: { devices: { rows: [device()], browser_door: true } } });
   await click(button(new RegExp(`^Turn off ${APP_NAME}`)));
-  expect(await screen.findByText(/This page goes with it: girni then opens only at pc-girni\.docketrun\.in, to which the chat's buttons lead\. This phone is not connected there yet\.$/)).toBeTruthy();
+  expect(await screen.findByText(/This page goes with it: girni then opens only at pc-girni\.docketrun\.in, to which the chat's buttons lead\. Your phone is not connected there yet\.$/)).toBeTruthy();
 });
 
 test('changing the PIN: the new one twice, then the old one, in one sealed action', async () => {

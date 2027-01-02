@@ -179,6 +179,8 @@ def test_a_program_that_takes_too_long_or_writes_too_much_is_ended(tmp_path, mon
         assert await preview._made_by(fd, ["/usr/bin/false"]) == b""
         assert await preview._made_by(fd, ["/usr/bin/cat", preview.IT]) == open("/etc/hostname", "rb").read()
         assert time.monotonic() - began < 5
+        monkeypatch.setattr(preview, "LARGE", 2)            # also one that ends well and in time
+        assert await preview._made_by(fd, ["/usr/bin/cat", preview.IT]) == b""
     asyncio.run(run())
     os.close(fd)
     assert subprocess.run(["pgrep", "-f", "sleep 71.5"], capture_output=True).returncode == 1

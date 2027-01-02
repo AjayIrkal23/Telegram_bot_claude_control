@@ -41,10 +41,13 @@ async def _state(ctx, env: dict):
     return json.loads(out)["data"] if rc == 0 else None
 
 
+def _x11(env: dict) -> bool:
+    return (env.get("XDG_SESSION_TYPE") or ("wayland" if env.get("WAYLAND_DISPLAY") else "x11")) == "x11"
+
+
 async def _backend(ctx, env: dict) -> str | None:
     """By the kind of session: `mutter` for GNOME on Wayland, `x11` for an X server."""
-    kind = env.get("XDG_SESSION_TYPE") or ("wayland" if env.get("WAYLAND_DISPLAY") else "x11")
-    if kind == "x11":
+    if _x11(env):
         return "x11" if env.get("DISPLAY") else None
     return "mutter" if await _state(ctx, env) else None
 
@@ -54,7 +57,7 @@ async def monitors(ctx) -> list[dict]:
     env = await ctx.env()
     state = await _state(ctx, env)
     rows = from_mutter(state) if state else []
-    if env.get("XDG_SESSION_TYPE") == "x11" and env.get("DISPLAY"):
+    if _x11(env) and env.get("DISPLAY"):
         rc, out, _ = await ctx.run(["xrandr", "--listmonitors"], timeout=5, env=env)
         names = {row["id"]: row["name"] for row in rows}
         rows = [row | {"name": names.get(row["id"], row["name"])} for row in from_xrandr(out)] if rc == 0 else []
@@ -64,10 +67,15 @@ async def monitors(ctx) -> list[dict]:
 async def _watch_monitors(ctx, args, emit):
     told = None
     while True:
-        rows = await monitors(ctx)
-        if rows != told:
-            told = rows
-            await emit({"rows": rows})
+        try:
+            rows = await monitors(ctx)
+        except (VpcError, ValueError):          # a desktop too busy to answer: what was told last still holds
+            if told is None:
+                raise                           # an error ends a topic, so only when there is nothing to show
+        else:
+            if rows != told:
+                told = rows
+                await emit({"rows": rows})
         await asyncio.sleep(LOOK)
 
 
@@ -96,10 +104,17 @@ async def caps(ctx) -> dict:
 
 # ---- one viewer
 
+def _nobody(ctx) -> VpcError:
+    return VpcError("not_supported", f"Nobody is logged in at {ctx.pc}, so there is no desktop.")
+
+
 async def open_screen(ctx, args) -> dict:
     if len(_children.get(ctx.app, ())) >= MOST:
         raise VpcError("busy", f"{MOST} screens are open already. Close one first.")
-    if args["monitor"] not in {row["id"] for row in await monitors(ctx)}:
+    rows = await monitors(ctx)
+    if not rows:
+        raise _nobody(ctx)
+    if args["monitor"] not in {row["id"] for row in rows}:
         raise VpcError("not_found", "This monitor is not connected any more.")
     return {"ticket": ctx.ticket("screen", args)}
 
@@ -125,8 +140,10 @@ class Child:
         await asyncio.shield(self.ending)
 
     async def tell(self, message: dict) -> None:
+        # not escaped: that would double a paste in another script, past the longest line that the child takes
+        line = json.dumps(message, separators=(",", ":"), ensure_ascii=False).encode(errors="replace") + b"\n"
         try:
-            self.proc.stdin.write(json.dumps(message, separators=(",", ":")).encode() + b"\n")
+            self.proc.stdin.write(line)
             await self.proc.stdin.drain()
         except (ConnectionError, RuntimeError):         # it has ended; `listen` notices that too
             pass
@@ -191,7 +208,7 @@ async def serve(ctx, ws, params) -> None:
         env, hold = await ctx.env(), await _guard_locked(True)
         backend = await _backend(ctx, env)
         if backend is None:
-            raise VpcError("not_supported", f"Nobody is logged in at {ctx.pc}, so there is no desktop.")
+            raise _nobody(ctx)
         proc = await programs.start(ctx.config.get("screen_cmd") or [*PYTHON, str(PROGRAM)],
                                     env | {"NO_AT_BRIDGE": "1", "CUDA_DEVICE_ORDER": "PCI_BUS_ID"},
                                     stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, limit=1 << 20)

@@ -15,7 +15,7 @@ HANDLERS = {
     "guard.lock": faceguard.lock, "guard.unlock": faceguard.unlock,
     "color.set": color.set_, "sys.sharing": sharing.sharing,
 }
-TOPICS = {"displays": Stream(topic.watch),"apps": Topic(None, apps.topic), "windows": Topic(2, windows.topic),
+TOPICS = {"displays": Stream(topic.watch), "apps": Stream(apps.watch), "windows": Topic(2, windows.topic),
           "guard": Topic(2, faceguard.topic)}
 
 

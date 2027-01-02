@@ -6,7 +6,11 @@ export type Live = {
   cpu: { pct: number; temp_c: number | null }; mem: { total: number; used: number }; gpu: { name: string; util: number | null; temp_c: number | null }[];
   net: { rx_bps: number; tx_bps: number };
 };
-export type Slow = { disks: { mount: string; total: number; used: number; avail?: number }[]; temps: { label: string; c: number }[] };
+export type Slow = {
+  disks: { mount: string; total: number; used: number; avail?: number }[]; temps: { label: string; c: number }[];
+  /** The processor in per cent, a value for 6 s, newest last: what happened before this page was open. */
+  course?: number[];
+};
 export type Updates = { apt: { security: boolean }[]; snap: unknown[]; firmware: unknown[] };
 export type Term = { id: string; title: string; root: boolean; folder: string; command: string; created: number; dead: boolean };
 export type ClaudeSession = { key: string; label: string; folder: string; dead: boolean };

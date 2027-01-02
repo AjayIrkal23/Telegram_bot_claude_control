@@ -160,7 +160,8 @@ async def test_a_seal_opens_once_and_only_here(lab):
         ):
             await refused(it.op("unlock", sid=phone.sid, seal={**good, **change}), "bad_args")
         await refused(it.op("unlock", sid=phone.sid, seal={}), "bad_args")
-        for plain in ({"n": 0}, {"n": "1"}, {"pin": 5}, {"pin": PIN, "bio": "x"}, {"secret": "x"}, {"other": 1}):
+        odd = ({"n": 0}, {"n": 2**53}, {"n": "1"}, {"n": True}, {"pin": 5})
+        for plain in (*odd, {"pin": PIN, "bio": "x"}, {"secret": "x"}, {"other": 1}):
             seal = it.browser(
                 "seal",
                 root_pub=(await it.op("hello"))["root_pub"],

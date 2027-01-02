@@ -1,12 +1,14 @@
 #!/usr/bin/python3
-"""Says what changes at the PC, for as long as a page is open: the GSettings keys it is told to watch, Mutter's monitors
-and the signals of the services that rows are read from. Lines of JSON, until stdin ends.
+"""Says what changes at the PC, for as long as a page is open: the GSettings keys it is told to watch, Mutter's monitors,
+the signals of the services that rows are read from, apps that are installed or removed and windows that come or go.
+Lines of JSON, until stdin ends.
 
     in   {"seq": 1, "keys": [[schema, key, path|null], …]}          the whole set, each time
     out  {"watching": 1}   {"changed": [schema, key, path]}   {"from": "power"}
 
 A value is not sent from here: the agent reads it where it reads every value."""
 import json
+import os
 import sys
 import threading
 
@@ -29,6 +31,8 @@ SIGNALS = [
     ("system", "org.freedesktop.NetworkManager", PROPERTIES, "PropertiesChanged", "network"),
     ("system", "com.ubuntu.WhoopsiePreferences", PROPERTIES, "PropertiesChanged", "report"),
     ("system", "org.freedesktop.ColorManager", None, None, "colour"),
+    # our extension, on Wayland: an app started or ended (X11 has `windows` below)
+    ("session", "in.docketrun.Pc1", "in.docketrun.Pc1", "AppsChanged", "windows"),
 ]
 
 
@@ -96,20 +100,67 @@ def services() -> list:
 
 
 def files() -> list:
-    """The default apps and what starts at login are files."""
+    """The default apps and what starts at login are files. When editors and dev servers have taken all that this user may
+    watch, only these two wait for the agent's slow look."""
     config = GLib.get_user_config_dir()
     monitors = []
     for path, look in ((f"{config}/mimeapps.list", "monitor_file"), (f"{config}/autostart", "monitor_directory")):
-        monitor = getattr(Gio.File.new_for_path(path), look)(Gio.FileMonitorFlags.NONE, None)
+        try:
+            monitor = getattr(Gio.File.new_for_path(path), look)(Gio.FileMonitorFlags.NONE, None)
+        except GLib.Error:
+            continue
         monitor.connect("changed", lambda *_: say({"from": "files"}))
         monitors.append(monitor)
     return monitors
 
 
+def apps() -> object:
+    """Apps that are installed or removed. GLib says `changed` for any file that moves in ~/.config as well, so the list
+    itself is compared."""
+    def listed() -> set:
+        return {(one.get_id(), one.get_name(), one.should_show()) for one in Gio.AppInfo.get_all()}
+
+    def look() -> bool:
+        now = listed()
+        if now != seen[0]:
+            seen[0] = now
+            say({"from": "apps"})
+        return False
+
+    def changed(*_) -> None:
+        look()                                  # without a new look GLib does not tell of the next change
+        GLib.timeout_add(500, look)             # a new file is often still empty when it is first told of
+    monitor = Gio.AppInfoMonitor.get()
+    monitor.connect("changed", changed)
+    seen = [listed()]
+    return monitor
+
+
+def windows() -> object | None:
+    """Windows that come or go on X11, where no extension says it: Wnck hears it from the window manager."""
+    if os.environ.get("XDG_SESSION_TYPE") != "x11" or not os.environ.get("DISPLAY"):
+        return None
+    try:
+        import gi
+        gi.require_version("Gdk", "3.0")
+        gi.require_version("Gtk", "3.0")
+        gi.require_version("Wnck", "3.0")
+        from gi.repository import Gdk, Wnck
+    except (ImportError, ValueError):
+        return None                             # the slow look of the list still finds them
+    if Gdk.Display.get_default() is None:
+        return None
+    Wnck.set_client_type(Wnck.ClientType.PAGER)
+    screen = Wnck.Screen.get_default()
+    for what in ("window-opened", "window-closed"):
+        screen.connect(what, lambda *_: say({"from": "windows"}))
+    return screen
+
+
 def main() -> None:
     loop = GLib.MainLoop()
     keys = Keys()
-    held = services(), files()
+    held = services(), files(), apps(), windows()
 
     def told(message: dict) -> bool:
         keys.watch({tuple(one) for one in message["keys"]})

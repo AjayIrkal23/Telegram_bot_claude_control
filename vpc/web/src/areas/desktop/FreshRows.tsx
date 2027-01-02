@@ -1,48 +1,39 @@
-import { useEffect, useRef, useState } from 'react';
-import { SettingRows, useAct, useSession, useTopic, VpcError, type SettingRow } from '../../core/index.ts';
+import { useCallback, useEffect, useState } from 'react';
+import { SettingRows, useAct, useChanges, useSession, VpcError, type SettingRow } from '../../core/index.ts';
+import { useNever } from '../overview/useNever.ts';
 import css from './desktop.module.css';
-import type { Displays } from './types.ts';
 
-/** Core's `SettingRows`, which follow the PC by themselves, in the wrapper that this area's styles hang on. */
-export function FreshRows({ panel, ids }: { panel: string; ids?: string[] }) {
-  return <div className={css.rows}><SettingRows panel={panel} ids={ids} /></div>;
+/**
+ * Core's `SettingRows`, which follow the PC by themselves, in the wrapper that this area's styles hang on. They draw bars for a PC that is
+ * away before they were read, so they are left out then, and the page says it. `unread`: the page has read nothing of its own either.
+ * While the PC does not answer, its fields and keys are grey: the core greys only the switches and choices.
+ */
+export function FreshRows({ panel, ids, unread }: { panel: string; ids?: string[]; unread?: boolean }) {
+  const never = useNever();
+  const { state } = useSession();
+  if (never || (unread && state === 'offline')) return null;
+  return (
+    <fieldset className={css.rows} disabled={state === 'offline' || state === 'connecting'}><SettingRows panel={panel} ids={ids} /></fieldset>
+  );
 }
 
-/** Counts every time the settings of this panel may be others: changed at the PC, or he comes back to the app. */
-function useRevision(panel: string): number {
-  const { data } = useTopic<Displays>('displays', { panel });
-  const mark = data?.settings_rev ?? null;
-  const known = useRef<string | null>(null);
-  const [turn, setTurn] = useState(0);
-  useEffect(() => {
-    if (mark === null) return;
-    if (known.current !== null && known.current !== mark) setTurn((n) => n + 1);   // the first one is what was just read
-    known.current = mark;
-  }, [mark]);
-  useEffect(() => {
-    const back = () => { if (!document.hidden) setTurn((n) => n + 1); };
-    document.addEventListener('visibilitychange', back);
-    return () => document.removeEventListener('visibilitychange', back);
-  }, []);
-  return turn;
-}
-
-/** The rows of a panel for a page that draws some of them itself; read again with every revision. */
+/** The rows of a panel for a page that draws some of them itself; read again when they may be others, or after the PC was away. */
 export function useRowList(panel: string): { rows: SettingRow[] | null; error: VpcError | null; reload: () => void } {
   const act = useAct();
-  const { unlocked } = useSession();
-  const turn = useRevision(panel);
+  const { unlocked, state } = useSession();
   const [rows, setRows] = useState<SettingRow[] | null>(null);
   const [error, setError] = useState<VpcError | null>(null);
-  const [again, setAgain] = useState(0);
+  const [turn, setTurn] = useState(0);
+  const reload = useCallback(() => setTurn((n) => n + 1), []);
+  useChanges(panel, undefined, unlocked, reload);
   useEffect(() => {
-    if (!unlocked) return undefined;
+    if (!unlocked || state === 'offline' || state === 'connecting') return undefined;
     let mine = true;
     act('settings.list', { panel }, { quiet: true }).then(
       (found: SettingRow[]) => { if (mine) { setRows(Array.isArray(found) ? found : []); setError(null); } },
       (reason: VpcError) => { if (mine) setError(reason); },
     );
     return () => { mine = false; };
-  }, [act, panel, unlocked, turn, again]);
-  return { rows, error, reload: () => setAgain((n) => n + 1) };
+  }, [act, panel, unlocked, state, turn]);
+  return { rows, error, reload };
 }

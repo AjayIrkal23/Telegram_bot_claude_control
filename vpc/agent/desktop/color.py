@@ -6,6 +6,7 @@ from ..context import VpcError
 from . import probe
 
 _FIELD = re.compile(r"^([A-Za-z ]+?(?: \d+)?):\s+(.*)$")
+_ENGLISH = {"LC_ALL": "C.UTF-8"}        # colormgr writes the names of its fields in the language of the session
 
 
 def parse(text: str) -> list[dict]:
@@ -19,7 +20,7 @@ def parse(text: str) -> list[dict]:
 
 
 async def _profile(ctx, profile_id: str, env: dict) -> tuple[str, str] | None:
-    out = await probe.output(ctx, ["colormgr", "find-profile", profile_id], env)
+    out = await probe.output(ctx, ["colormgr", "find-profile", profile_id], env | _ENGLISH)
     found = parse(out or "")
     if not found:
         return None
@@ -29,7 +30,7 @@ async def _profile(ctx, profile_id: str, env: dict) -> tuple[str, str] | None:
 async def devices(ctx, env: dict) -> list[dict]:
     """[{path, name, enabled, profiles: [(path, title)]}]; the first profile is the default one."""
     found = []
-    for one in parse(await probe.output(ctx, ["colormgr", "get-devices"], env) or ""):
+    for one in parse(await probe.output(ctx, ["colormgr", "get-devices"], env | _ENGLISH) or ""):
         ids = [value for name, value in sorted(one.items()) if re.fullmatch(r"Profile \d+", name)]
         profiles = [p for p in [await _profile(ctx, i, env) for i in ids[:10]] if p]
         name = " ".join(filter(None, (one.get("Vendor"), one.get("Model")))) or one.get("Device ID", "Device")
@@ -49,7 +50,8 @@ async def set_(ctx, args: dict) -> None:
             raise VpcError("not_found", "That profile is not one of this device.")
         commands.append(["colormgr", "device-make-profile-default", device["path"], args["profile"]])
     if args.get("enabled") is not None:
-        commands.append(["colormgr", "device-set-enabled", device["path"], "true" if args["enabled"] else "false"])
+        # "True" alone switches it on: any other word, also "true", switches it off and ends with 0
+        commands.append(["colormgr", "device-set-enabled", device["path"], "True" if args["enabled"] else "False"])
     if not commands:
         raise VpcError("bad_args", "Nothing to change.")
     for argv in commands:

@@ -1,6 +1,7 @@
 """One viewer of one monitor: joins picture, input, sound and the two paths, and obeys what the app says, the same way
 from both paths (contracts 14.4)."""
 import time
+import traceback
 
 import gi
 
@@ -13,8 +14,9 @@ from .encode import encoders  # noqa: E402
 from .input import KINDS, Gate  # noqa: E402
 from .loop import every, later, tried  # noqa: E402
 from .paths import Paths  # noqa: E402
-from .presence import People, Stamp  # noqa: E402
+from .presence import People  # noqa: E402
 from .sound import Sound  # noqa: E402
+from .stamp import Stamp, Watching  # noqa: E402
 from .video import Video  # noqa: E402
 
 LIMITS = {"maxw": (320, 3840), "fps": (1, 30), "kbit": (200, 12000)}
@@ -31,48 +33,53 @@ class Watch:
         self._stamp = Stamp(GLib.get_user_runtime_dir())
         self._paths = Paths(out, bool(config.get("rtc")), self.hear, self._other_path)
         self.say = self._paths.say
-        self._paused = self._over = self._listening = self._noticed = False
+        self._paused = self._over = self._listening = False
+        self._watching: Watching | None = None     # held while a notice says that somebody watches
         self._sounds, self._restarts = 0, []
         wants = {name: self._within(name, config.get(name), high) for name, (_, high) in LIMITS.items()}
         about = (self._desktop, config["monitor"], wants["fps"], self._picture, self._changed, self.closed)
         if config["backend"] == "x11":
             from .x11 import Screen
-            self._screen = Screen(*about, self.say, keeper, lambda: (self.closed("logout"), out.close(0.5)))
+            self._screen = Screen(*about, self.say, keeper, lambda: (self.closed("logout"), out.close(0.5)),
+                                  self._stamp.put)
         else:
             from .mutter import Screen
-            self._screen = Screen(*about, config.get("captured"), lambda: out.say({"t": "freed"}, frames.AGENT))
+            self._screen = Screen(*about, config.get("captured"), lambda: out.say({"t": "freed"}, frames.AGENT),
+                                  self._stamp.put)
         self._video = Video(encoders, self._after, time.monotonic, self._media, self.say, wants | {
             "codecs": [str(one) for one in config.get("codecs") or []],
             "about": {"monitor": config["monitor"], "cursor": self._screen.cursor}}, self.closed)
-        self._sound = Sound(self._packet, self._heard)
+        self._sound = Sound(self._packet, self._heard, self._no_sound)
         self.gate = Gate(self._screen.hands, self.say, time.monotonic, bool(config.get("view_only")),
                          bool(config.get("hold")))
 
     def start(self) -> None:
+        every(0.1, self.gate.silent)            # first: what follows may fail half way, with something held
+        every(0.5, lambda: self._paths.look(self._video.flow.waits))
         self.gate.tell()
         try:
             self._screen.start()
+            self._desktop.keep_awake(True)
+            if self._config.get("notice"):
+                self._watching = Watching(GLib.get_user_runtime_dir(), self._config["monitor"])
+                self._desktop.notice(f"Somebody is watching this screen ({self._config['monitor']}).")
+            if self._config.get("notice") or self._config.get("view_only"):
+                self._people = People(self._desktop, self._stamp, self._config["backend"] == "x11", self.gate.local,
+                                      self.say)
+            if self._config.get("audio"):
+                self._audio({"on": True})
         except Gone as gone:
             self.closed(str(gone))
-            return
-        self._desktop.keep_awake(True)
-        if self._config.get("notice"):
-            self._noticed = True
-            self._desktop.notice(f"Somebody is watching this screen ({self._config['monitor']}).")
-        if self._config.get("notice") or self._config.get("view_only"):
-            self._people = People(self._desktop, self._stamp, self._config["backend"] == "x11", self.gate.local,
-                                  self.say)
-        if self._config.get("audio"):
-            self._audio({"on": True})
-        every(0.1, self.gate.silent)
-        every(0.5, lambda: self._paths.look(self._video.flow.waits))
+        except Exception:                       # else a viewer would wait for ever for a picture that does not come
+            traceback.print_exc()
+            self.closed("stopped")
 
     def let_go(self) -> None:
         """The last thing that happens, also when the agent only takes the pipes away."""
         self._over = True
         tried(self.gate.release)
         tried(self._screen.hands.flush)
-        if self._noticed:
+        if self._watching and self._watching.last():
             self._desktop.notice(f"Nobody is watching this screen any more ({self._config['monitor']}).")
         tried(self._screen.stop)
         self._desktop.keep_awake(False)
@@ -96,8 +103,8 @@ class Watch:
     def closed(self, reason: str) -> None:
         if not self._over:
             self._over = True
-            self.gate.release()
-            self.say({"t": "closed", "reason": reason})
+            self.say({"t": "closed", "reason": reason})     # first: on a server that is gone, letting go fails
+            tried(self.gate.release)
             self._end()
 
     # ---- in
@@ -112,9 +119,8 @@ class Watch:
             return
         self.gate.alive()
         if kind in KINDS:
-            if not self._paused and self.gate.reason is None:
-                self._stamp.put()
-                self.gate.take_in(message)
+            if not self._paused:
+                self.gate.take_in(message)      # which asks itself who may
         elif kind in self._ORDERS:
             self._ORDERS[kind](self, message)
 
@@ -150,17 +156,20 @@ class Watch:
         self._restarts.clear()
         self._desktop.keep_awake(True)
         self._out.say({"t": "resume"}, frames.AGENT)
-        if self._listening:
-            self._sound.start()
+        if self._listening and not self._sound.start():
+            self._no_sound()
         self._changed()
 
     def _audio(self, message: dict) -> None:
         self._listening = bool(message.get("on"))
         if not self._listening:
             self._sound.stop()
-        elif not self._sound.start():
-            self._listening = False
-            self.say({"t": "error", "code": "no_sound", "msg": "This PC has no sound output to listen to."})
+        elif not self._paused and not self._sound.start():      # during a pause it starts with the resume
+            self._no_sound()
+
+    def _no_sound(self) -> None:
+        self._listening = False
+        self.say({"t": "error", "code": "no_sound", "msg": "This PC has no sound output to listen to."})
 
     def _heard(self, on: bool) -> None:
         self._out.say({"t": "audio", "on": on}, frames.AGENT)
@@ -199,6 +208,9 @@ class Watch:
                 self._after(AGAIN, lambda: self._changed(tries - 1))
             else:
                 self.closed(str(gone))
+        except Exception:
+            traceback.print_exc()
+            self.closed("stopped")
 
     _ORDERS = {"ack": lambda self, message: self._video.ack(message.get("seq")),
                "keyframe": lambda self, _: self._video.key(), "rate": _rate, "pause": _pause, "resume": _resume,

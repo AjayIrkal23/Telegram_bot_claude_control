@@ -18,8 +18,8 @@ def _text(name: bytes) -> str:
     return shown(os.fsdecode(name))
 
 
-def parse(out: bytes) -> dict:
-    """`rows` and `ignored` with every path; `head` holds what the lines with # say."""
+def parse(out: bytes, text=_text) -> dict:
+    """`rows` and `ignored` with every path; `head` holds what the lines with # say. text: how a name is written."""
     head, rows, ignored = {}, [], []
     fields = iter(out.split(b"\0"))
     for line in fields:
@@ -30,16 +30,16 @@ def parse(out: bytes) -> dict:
         elif kind in (b"1", b"2"):
             # XY sub mH mI mW hH hI [score] path; a renamed one has its old name in the next field
             parts = rest.split(b" ", 7 if kind == b"1" else 8)
-            row = {"path": _text(parts[-1]), "index": chr(parts[0][0]), "work": chr(parts[0][1])}
+            row = {"path": text(parts[-1]), "index": chr(parts[0][0]), "work": chr(parts[0][1])}
             if kind == b"2":
-                row["from"] = _text(next(fields, b""))
+                row["from"] = text(next(fields, b""))
             rows.append(row)
         elif kind == b"u":
-            rows.append({"path": _text(rest.split(b" ", 9)[-1]), "index": "U", "work": "U"})
+            rows.append({"path": text(rest.split(b" ", 9)[-1]), "index": "U", "work": "U"})
         elif kind == b"?":
-            rows.append({"path": _text(rest), "index": ".", "work": "?"})
+            rows.append({"path": text(rest), "index": ".", "work": "?"})
         elif kind == b"!":
-            ignored.append(_text(rest))
+            ignored.append(text(rest))
     return {"head": head, "rows": rows, "ignored": ignored}
 
 
@@ -59,11 +59,12 @@ def state(root: str) -> str | None:
     return next((word for name, word in _STATES if os.path.lexists(os.path.join(folder, name))), None)
 
 
-def look(root: str) -> dict:
+def look(root: str, text=_text) -> dict:
+    """text: `os.fsdecode` gives each name as git can be asked for it again; the page gets what can be shown."""
     code, out = git.run(root, *_ARGS)
     if code:
         raise VpcError("failed", "git cannot read this folder.", {"reason": "failed"})
-    return parse(out)
+    return parse(out, text)
 
 
 def _facts(head: dict) -> dict:

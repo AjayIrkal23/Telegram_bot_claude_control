@@ -1,4 +1,3 @@
-import { IconCode, IconCopy, IconExternalLink, IconFolder } from '@tabler/icons-react';
 import { useEffect, useState } from 'react';
 import { Button, formatBytes, go, Loading, openOutside, Sheet, useAct, usePc, useSystem, VpcError } from '../../../core/index.ts';
 import { copyText } from '../lib/copy.ts';
@@ -13,8 +12,8 @@ export function LinkSheet({ address, onClose }: { address: string; onClose: () =
   return (
     <Sheet open onClose={onClose} title="Link" actions={(
       <>
-        <Button icon={IconCopy} onClick={() => { void copyText(address); onClose(); }}>Copy</Button>
-        {web && <Button kind="primary" icon={IconExternalLink} onClick={() => { openOutside(address); onClose(); }}>Open</Button>}
+        <Button onClick={() => { void copyText(address); onClose(); }}>Copy</Button>
+        {web && <Button kind="primary" onClick={() => { openOutside(address); onClose(); }}>Open</Button>}
       </>
     )}>
       <p className={css.whole}>{address}</p>
@@ -27,7 +26,7 @@ export function LinkSheet({ address, onClose }: { address: string; onClose: () =
 export function CopiedSheet({ text, onClose }: { text: string; onClose: () => void }) {
   return (
     <Sheet open onClose={onClose} title="A program wants to copy this"
-      actions={<Button kind="primary" icon={IconCopy} onClick={() => { void copyText(text); onClose(); }}>Copy</Button>}>
+      actions={<Button kind="primary" onClick={() => { void copyText(text); onClose(); }}>Copy</Button>}>
       <pre className={css.copied}>{text}</pre>
     </Sheet>
   );
@@ -60,12 +59,13 @@ export function PathSheet({ link, folder, root, onOpen, onClose }: {
     return () => { over = true; };
   }, [link]);
   const place = link.line ? `line ${link.line}${link.column ? `, column ${link.column}` : ''}` : '';
-  const show = () => { go([pc.name, 'files', root ? 'root' : 'at', path]); onClose(); };
+  // The Files page lists what it is given, and a file there answers "That is not a folder.": for one, the folder that holds it.
+  const show = () => { go([pc.name, 'files', root ? 'root' : 'at', stat?.type === 'dir' ? path : system.path.folder(path)]); onClose(); };
   return (
     <Sheet open onClose={onClose} title={system.path.name(path || link.path)} pc={pc.name} actions={stat && (
       <>
-        <Button icon={IconFolder} onClick={show}>Show in Files</Button>
-        {stat.type !== 'dir' && hasEditor() && <Button kind="primary" icon={IconCode} onClick={() => { onOpen(path, link.line, link.column); onClose(); }}>Open in the editor</Button>}
+        <Button onClick={show}>Show in Files</Button>
+        {stat.type !== 'dir' && hasEditor() && <Button kind="primary" onClick={() => { onOpen(path, link.line, link.column); onClose(); }}>Open in the editor</Button>}
       </>
     )}>
       <p className={css.whole}>{path || link.path}</p>

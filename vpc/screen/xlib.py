@@ -103,20 +103,20 @@ INPUT = _library("libXi.so.6", {
     "XIQueryVersion": (I, P, Ip, Ip), "XISelectEvents": (I, P, UL, c.POINTER(Mask), I),
     "XIQueryDevice": (c.POINTER(Device), P, I, Ip), "XIFreeDeviceInfo": (None, c.POINTER(Device))})
 
-_kept: list = []                                # the callbacks, which Python would otherwise throw away
+_on_error = ON_ERROR(lambda *_: 0)
+_on_end = None                                  # kept here, or Python would throw the callback away
 
 
 def calm(ended=None) -> None:
     """An error of one request (a monitor changed its size at the wrong moment) must not end the process, which is what
-    Xlib does by itself. GTK sets a handler of its own, so this is called again after it has started.
-    ended(): the X server is gone; the process has to end in there."""
-    on_error = ON_ERROR(lambda *_: 0)
-    _kept.append(on_error)
-    X.XSetErrorHandler(c.cast(on_error, P))
+    Xlib does by itself. GTK sets handlers of its own, so this is called again after it has started.
+    ended(): the X server is gone; the process has to end in there. Left out: as said before."""
+    global _on_end
+    X.XSetErrorHandler(c.cast(_on_error, P))
     if ended:
-        on_end = ON_END(lambda *_: (ended(), os._exit(0)))
-        _kept.append(on_end)
-        X.XSetIOErrorHandler(c.cast(on_end, P))
+        _on_end = ON_END(lambda *_: (ended(), os._exit(0)))
+    if _on_end:
+        X.XSetIOErrorHandler(c.cast(_on_end, P))
 
 
 def connect() -> int:
@@ -146,6 +146,23 @@ def pointer(display) -> tuple[int, int]:
     X.XQueryPointer(display, X.XDefaultRootWindow(display), c.byref(root), c.byref(child), c.byref(x), c.byref(y),
                     c.byref(wx), c.byref(wy), c.byref(mask))
     return x.value, y.value
+
+
+def symbols(display) -> dict[int, list[int]]:
+    """What each key gives now, with Shift and without; nothing but zeros for a key that nobody uses."""
+    first, last, each = I(), I(), I()
+    X.XDisplayKeycodes(display, c.byref(first), c.byref(last))
+    count = last.value - first.value + 1
+    table = X.XGetKeyboardMapping(display, first.value, count, c.byref(each))
+    found = {first.value + key: table[key * each.value:(key + 1) * each.value] for key in range(count)}
+    X.XFree(table)
+    return found
+
+
+def learn(display, code: int, symbol: int) -> None:
+    """From now on this key gives this letter, 0 for none."""
+    X.XChangeKeyboardMapping(display, code, 2, (UL * 2)(symbol, symbol), 1)
+    X.XSync(display, 0)
 
 
 def events(display):

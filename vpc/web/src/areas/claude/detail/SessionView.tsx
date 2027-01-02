@@ -1,5 +1,7 @@
 import { useEffect, useRef } from 'react';
-import { ErrorState, Loading, replace, toast, usePc, useSession } from '../../../core/index.ts';
+import { replace, toast, usePc, useSession } from '../../../core/index.ts';
+import { Silent } from '../../overview/Silent.tsx';
+import { Unread } from '../../overview/Unread.tsx';
 import css from '../claude.module.css';
 import { useDetail, useStopping } from '../hooks/useClaude.ts';
 import { placeOf } from '../lib/reach.ts';
@@ -10,7 +12,7 @@ import { Running } from './Running.tsx';
 export function SessionView({ id }: { id: string }) {
   const { name } = usePc();
   const { state } = useSession();
-  const { detail, gone, error } = useDetail(id);
+  const { detail, gone, error, again } = useDetail(id);
   const stopping = useStopping(id);
   const stopped = useRef(false);
   if (stopping) stopped.current = true;
@@ -19,9 +21,10 @@ export function SessionView({ id }: { id: string }) {
     toast(stopped.current ? 'Stopped.' : 'This session has ended.', 'info', name);
     replace(placeOf(name));
   }, [gone, name]);
-  if (!detail) return <div className={css.scroll}>{error ? <ErrorState error={error} /> : <Loading shape="block" />}</div>;
+  if (!detail) return <div className={css.scroll}><Unread error={error} again={again} shape="block" /></div>;
   return (
     <div className={css.scroll} data-old={state !== 'ready' || undefined}>
+      <div className={css.alone}><Silent /></div>
       <Head label={detail.label} folder={detail.folder} />
       <Running detail={detail} />
     </div>

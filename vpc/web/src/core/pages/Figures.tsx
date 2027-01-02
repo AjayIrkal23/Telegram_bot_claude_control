@@ -4,7 +4,7 @@ import { go } from '../state/nav.ts';
 import type { Facts } from '../types/home.ts';
 import type { Pc } from '../types/pc.ts';
 import { courseOf, courseText, ROOM } from './course.ts';
-import css from './home.module.css';
+import css from './figures.module.css';
 import { room } from './needs.ts';
 
 const percent = (value: number): string => `${Math.round(value)} %`;
@@ -15,10 +15,10 @@ export function figuresOf({ live, free }: Facts): { label: string; value: string
   return [
     ...row('CPU', live ? percent(live.cpu.pct) : '—', ['overview', 'cpu']),
     ...row('Memory', live ? percent((100 * live.mem.used) / live.mem.total) : '—', ['overview', 'memory']),
-    ...row('Graphics', gpu === null ? null : percent(gpu), ['overview', 'gpu']),
     ...row('Temperature', typeof live?.cpu.temp_c === 'number' ? `${Math.round(live.cpu.temp_c)} °C` : null, ['overview', 'cpu']),
     ...row('Network', live ? formatRate(live.net.rx_bps + live.net.tx_bps) : '—', ['settings', 'usage']),
     ...row('Disk', free === null ? null : `${room(free)} free`, ['overview', 'disks']),
+    ...row('Graphics', gpu === null ? null : percent(gpu), ['overview', 'gpu']),       // last: two PCs of which one has none still have their rows on one line
   ];
 }
 

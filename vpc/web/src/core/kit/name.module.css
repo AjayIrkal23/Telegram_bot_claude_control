@@ -1,0 +1,21 @@
+/* The middle of a name gives way first: its beginning gets the dots, its ending stays. Only in a room narrower than the ending is that cut too, from its left. */
+.name {
+  display: flex;
+  min-width: 0;
+  white-space: pre;
+}
+
+.name > :first-child {
+  flex: 0 1000 auto;
+  min-width: 1.5em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.name > :last-child {
+  display: flex;
+  flex: 0 1 auto;
+  justify-content: flex-end;
+  min-width: 0;
+  overflow: hidden;
+}

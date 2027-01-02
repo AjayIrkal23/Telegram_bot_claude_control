@@ -61,6 +61,18 @@ export function openOutside(address: string): void {
   else window.open(address, '_blank', 'noopener');
 }
 
+/**
+ * A file from a PC goes to this device: the browser or Telegram saves it and shows how far it is. `press` clicks the link, for one who
+ * must know that this click does not leave the app.
+ */
+export function saveFile(address: string, name: string, press: (click: () => void) => void = (click) => click()): void {
+  if (tg?.initData && tg.isVersionAtLeast('8.0')) { tg.downloadFile({ url: address, file_name: name }); return; }
+  const link = Object.assign(document.createElement('a'), { href: address, download: name, rel: 'noopener' });
+  document.body.append(link);
+  press(() => link.click());
+  link.remove();
+}
+
 /** Back to the chat with the bot. */
 export function openChat(bot: string): void {
   if (inTelegram) tg!.close();

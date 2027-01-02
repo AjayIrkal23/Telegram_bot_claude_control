@@ -37,6 +37,15 @@
   pointer-events: none;
 }
 
+/* The main button of a page, the brightest thing at night and the darkest by day, may rest behind these bars: the denser glass, and no --hint on it. */
+.dock,
+.going,
+.find {
+  --hint: color-mix(in srgb, var(--text) 78%, transparent);
+
+  background: var(--over-ground);
+}
+
 .under > * {
   pointer-events: auto;
 }
@@ -85,7 +94,6 @@
 .dock {
   padding-bottom: var(--safe-bottom);
   border-radius: var(--corner-card) var(--corner-card) 0 0;
-  background: var(--bar-ground);
   box-shadow: var(--bar-edge);
   backdrop-filter: var(--bar-blur);
   view-transition-name: dock;
@@ -131,7 +139,6 @@
   margin: 0 var(--space-12) var(--space-8);
   overflow: hidden;
   border-radius: var(--corner-card);
-  background: var(--bar-ground);
   box-shadow: var(--bar-edge);
   backdrop-filter: var(--bar-blur);
 }
@@ -157,7 +164,6 @@
   margin: 0 var(--space-12) max(var(--space-12), var(--safe-bottom));
   padding: 0 var(--space-16);
   border-radius: var(--corner-card);
-  background: var(--bar-ground);
   box-shadow: var(--bar-edge);
   backdrop-filter: var(--bar-blur);
   color: var(--hint);
@@ -193,6 +199,12 @@
   min-height: 0;
 }
 
+/* A message that stands in place of a whole page (Boundary.tsx) has all of its room, and so stands in the middle of it. */
+.body > .alone {
+  flex: 1;
+  min-width: 0;
+}
+
 /* On a computer the four groups of the settings stand in two columns, in a narrower window in one. */
 .list {
   flex: none;
@@ -217,33 +229,4 @@
 .detail > :last-child {
   flex: 1;
   min-height: 0;
-}
-
-.unstarted {
-  display: grid;
-  align-content: center;
-  justify-items: center;
-  gap: var(--space-4);
-  height: var(--height);
-  padding: var(--space-24) 48px 96px;
-  text-align: center;
-}
-
-.unstarted svg {
-  margin-bottom: var(--space-16);
-  color: var(--hint);
-}
-
-.unstarted b {
-  font-size: var(--size-title);
-  font-weight: 600;
-}
-
-.unstarted p {
-  margin-bottom: var(--space-16);
-  color: var(--hint);
-}
-
-.unstarted button {
-  min-width: 10.5rem;
 }

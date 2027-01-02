@@ -1,4 +1,4 @@
-import { special, withHeld, type Held } from '../input/typing.ts';
+import { clean, special, withHeld, type Held } from '../input/typing.ts';
 
 /**
  * A key of the row above a phone's keyboard. `send`: the name of a key (`special`), `text`: characters as they are, `does`: something in the page.
@@ -13,22 +13,23 @@ const key = (id: string, label: string, name: string, more: Partial<RowKey> = {}
 const text = (id: string, label: string, name: string, typed: string): RowKey => ({ id, label, name, text: typed });
 const control = (letter: string, name: string): RowKey => text(`^${letter}`, `^${letter}`, name, String.fromCharCode(letter.charCodeAt(0) & 0x1f));
 
+/** Eight stand side by side (`keys.module.css`), so the first eight are those that he needs most, and a label is short. */
 const FIRST: RowKey[] = [
-  key('Esc', 'Esc', 'Escape'), key('Tab', 'Tab', 'Tab'), key('BackTab', '⇧Tab', 'Shift and Tab'),
-  { id: 'ctrl', label: 'Ctrl', name: 'Control for the next key', does: 'ctrl' }, { id: 'alt', label: 'Alt', name: 'Alt for the next key', does: 'alt' },
+  key('Esc', 'esc', 'Escape'), key('Tab', 'tab', 'Tab'),
+  { id: 'ctrl', label: 'ctrl', name: 'Control for the next key', does: 'ctrl' }, { id: 'alt', label: 'alt', name: 'Alt for the next key', does: 'alt' },
   key('Left', '←', 'Left', { repeat: true }), key('Down', '↓', 'Down', { repeat: true }), key('Up', '↑', 'Up', { repeat: true }), key('Right', '→', 'Right', { repeat: true }),
-  key('NewLine', '⏎ line', 'New line without sending'), { id: 'paste', label: 'Paste', name: 'Paste', does: 'paste' },
-  { id: 'commands', label: 'Commands', name: 'Saved commands', does: 'commands' },
+  key('BackTab', '⇧tab', 'Shift and Tab'), key('NewLine', '⏎ line', 'New line without sending'), { id: 'paste', label: 'paste', name: 'Paste', does: 'paste' },
+  { id: 'commands', label: 'cmds', name: 'Saved commands', does: 'commands' },
 ];
 const SECOND: RowKey[] = [
-  text('|', '|', 'Pipe', '|'), text('/', '/', 'Slash', '/'), text('-', '-', 'Dash', '-'), text('~', '~', 'Tilde', '~'),
-  key('PgUp', 'PgUp', 'Page up', { repeat: true }), key('PgDn', 'PgDn', 'Page down', { repeat: true }), key('Home', 'Home', 'Home'), key('End', 'End', 'End'),
-  { id: 'select', label: 'Select', name: 'Select text', does: 'select' }, { id: 'hide', label: 'Hide', name: 'Hide the keyboard', does: 'hide' },
+  text('|', '|', 'Pipe', '|'), text('/', '/', 'Slash', '/'), text('~', '~', 'Tilde', '~'), text('-', '-', 'Dash', '-'), text('_', '_', 'Underscore', '_'),
+  text('*', '*', 'Star', '*'), key('Home', 'home', 'Home'), key('End', 'end', 'End'), key('PgUp', 'pgup', 'Page up', { repeat: true }), key('PgDn', 'pgdn', 'Page down', { repeat: true }),
+  { id: 'select', label: 'select', name: 'Select text', does: 'select' }, { id: 'hide', label: 'hide', name: 'Hide the keyboard', does: 'hide' },
 ];
 /** What can be added from a list. */
 export const MORE: RowKey[] = [
   control('C', 'Control C, stop'), control('D', 'Control D, end of input'), control('Z', 'Control Z, into the background'), control('L', 'Control L, clear'),
-  control('R', 'Control R, search in the shell'), key('Delete', 'Del', 'Delete', { repeat: true }), key('Insert', 'Ins', 'Insert'),
+  control('R', 'Control R, search in the shell'), key('Delete', 'del', 'Delete', { repeat: true }), key('Insert', 'ins', 'Insert'),
   ...Array.from({ length: 12 }, (_, i) => key(`F${i + 1}`, `F${i + 1}`, `F${i + 1}`)),
 ];
 
@@ -90,6 +91,9 @@ export function ownText(typed: string): { id: string } | string {
   if (!typed) return 'Write what the key types.';
   return typed.length > LONGEST_TEXT ? `At most ${LONGEST_TEXT} characters. Longer ones go into Commands.` : { id: TEXT + typed };
 }
+
+/** Signs that can stand in a line, and not a control character like `^C`. */
+export const isText = ({ text: typed = '' }: RowKey): boolean => typed !== '' && clean(typed) === typed;
 
 /** What a key sends. A text goes through a held Ctrl or Alt, as a letter of the keyboard does. */
 export const bytesOf = (one: RowKey, held: Held, arrows: boolean): string => (one.send ? special(one.send, held, arrows) : withHeld(one.text ?? '', held));

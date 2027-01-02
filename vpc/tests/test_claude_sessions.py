@@ -8,19 +8,9 @@ import pytest
 from test_agent_core_world import eventually
 
 from vpc.agent.claude import running
-from vpc.tests.data.claude.world import NASTY, desk, do, ended, home, key_of, opened, refused, topic  # noqa: F401
+from vpc.tests.data.claude.world import NASTY, desk, do, ended, home, key_of, opened, refused, scenario, topic  # noqa: F401
 
 CHAT, OLDER = "0f3a1b2c-0000-4000-8000-000000000001", "0f3a1b2c-0000-4000-8000-000000000002"
-
-
-def scenario(work):
-    def test(home):  # noqa: F811
-        async def run():
-            async with desk(home) as w:
-                await work(w, home)
-        asyncio.run(run())
-    test.__name__, test.__doc__ = work.__name__, work.__doc__
-    return test
 
 
 @scenario

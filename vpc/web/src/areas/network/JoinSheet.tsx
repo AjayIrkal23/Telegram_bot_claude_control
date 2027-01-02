@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Sheet, useAct, usePc } from '../../core/index.ts';
 import { Field, Form } from './common.tsx';
+import css from './net.module.css';
 
 const b64u = (text: string): string =>
   btoa(String.fromCharCode(...new TextEncoder().encode(text))).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
@@ -24,6 +25,7 @@ export function JoinSheet({ ssid, b64, open, onClose }: { ssid?: string; b64?: s
         {hidden && <Field label="Name of the network" value={name} onChange={setName} max={32} />}
         <Field label="Password" type="password" value={password} onChange={setPassword} max={64} />
       </Form>
+      {password && password.length < 8 && <p className={css.note}>A Wi-Fi password has at least 8 characters.</p>}
     </Sheet>
   );
 }

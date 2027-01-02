@@ -1,19 +1,22 @@
-// What the build makes from vpc/pcs.json (contracts 20.1): one manifest for each PC, `manifests/<name>.webmanifest`, the first one's also
-// as `manifest.webmanifest`, where the installer puts that of its own PC; and the addresses in the plain text of both pages, which is
-// there for the day when their script does not start (ui-shell.md 10.7).   node scripts/manifests.mjs [folder]
+// What the build fills in: the colours of the offline page and the launch pictures in the head of the browser's page. With
+// `--manifests` (tests, pictures) also the manifests of vpc/pcs.json (contracts 20.1): `manifests/<name>.webmanifest`, the first one's
+// also as `manifest.webmanifest`. An installed PC makes its own from its own list (vpc/common/page.py), so a release has none.
+//   node scripts/manifests.mjs [folder] [--manifests]
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { APP_NAME, APP_SHORT } from '../src/core/name.ts';
 import { systemOf } from '../src/core/system.ts';
+import { launchPictures, withLaunchPictures } from './launch.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
+const PICTURES = resolve(here, '../public/icons');
 export const pcs = JSON.parse(readFileSync(resolve(here, '../../pcs.json'), 'utf8'));
 
 /** Pictures of the app with made-up figures (scripts/shots.mjs). The browser shows them before it installs. */
 export const SHOTS = [
-  { name: 'phone-home', size: '780x1688', form: 'narrow', label: 'Your PCs' },
-  { name: 'phone-terminal', size: '780x1688', form: 'narrow', label: systemOf(pcs[0]).terminal },
+  { name: 'phone-home', size: '780x1688', form: 'narrow', label: pcs.length === 2 ? 'Both PCs' : 'Your PCs' },
+  { name: 'phone-terminal', size: '780x1688', form: 'narrow', label: systemOf(pcs[0]).terminal === 'Terminal' ? 'A terminal' : systemOf(pcs[0]).terminal },
   { name: 'wide-home', size: '1440x900', form: 'wide', label: 'On a computer' },
 ];
 
@@ -22,11 +25,13 @@ const shortcut = (name, pc, icon, view) => ({
   name: view ? `${name} of ${pc.name}` : name, ...(view ? { short_name: name } : {}), url: `/?pc=${encodeURIComponent(pc.name)}${view ? `&view=${view}` : ''}`,
   icons: [picture(`${icon}-192`, 192)],
 });
+/** A PC has a picture of its own only when somebody drew one. */
+const own = ({ name }) => (existsSync(join(PICTURES, `${name}-192.png`)) ? name : 'icon');
 
-/** `shots`: the names of the pictures that there are. The page of the first PC serves all of them, every other only its own. */
-export function manifestFor(pc, shots = SHOTS.map(({ name }) => name)) {
-  const first = pc.name === pcs[0].name;
-  const others = first ? pcs.slice(1) : [];
+/** `shots`: the names of the pictures that there are. The page of the first PC of `list` serves all of them, every other only its own. */
+export function manifestFor(pc, shots = SHOTS.map(({ name }) => name), list = pcs) {
+  const first = pc.name === list[0].name;
+  const others = first ? list.slice(1) : [];
   return {
     id: '/', name: first ? APP_NAME : `${APP_NAME} ${pc.name}`, short_name: first ? APP_SHORT : `${APP_SHORT} ${pc.name}`,
     description: 'Your PCs: screen, terminal, files and settings.', lang: 'en', start_url: '/', scope: '/', display: 'standalone',
@@ -36,18 +41,15 @@ export function manifestFor(pc, shots = SHOTS.map(({ name }) => name)) {
       params: { title: 'title', text: 'text', url: 'url', files: [{ name: 'files', accept: ['*/*'] }] },
     },
     icons: [picture('icon-192', 192), picture('icon-512', 512), { ...picture('maskable-512', 512), purpose: 'maskable' }],
-    // Chrome on Android shows three: the PC whose page opens anyway comes last.
+    // Chrome on Android shows three: the PC whose page opens anyway comes last. A PC without a desktop has no screen.
     shortcuts: [
-      shortcut('Screen', pc, 'screen', 'screen'), shortcut(systemOf(pc).terminal, pc, 'terminal', 'terminal'),
-      ...[...others, pc].map((one) => shortcut(one.name, one, one.name)),
+      ...(pc.desktop === false ? [] : [shortcut('Screen', pc, 'screen', 'screen')]), shortcut(systemOf(pc).terminal, pc, 'terminal', 'terminal'),
+      ...[...others, pc].map((one) => shortcut(one.name, one, own(one))),
     ],
     screenshots: SHOTS.filter(({ name }) => shots.includes(name)).map(({ name, size, form, label }) => (
       { src: `/icons/shots/${name}.png`, sizes: size, type: 'image/png', form_factor: form, label })),
   };
 }
-
-/** Every page of the PCs, for a text that no script can fill. */
-export const addresses = pcs.map(({ name, host }) => `${name}: <a href="https://${host}/">${host}</a>`).join(' · ');
 
 const LOOK = ['page', 'text', 'hint', 'soft', 'corner'];
 
@@ -66,7 +68,7 @@ function missing(manifest, folder) {
   return [...new Set(named.map(({ src }) => src))].filter((src) => !existsSync(join(folder, src)));
 }
 
-export function run(folder) {
+function writeManifests(folder) {
   mkdirSync(join(folder, 'manifests'), { recursive: true });
   for (const [at, pc] of pcs.entries()) {
     const manifest = manifestFor(pc, SHOTS.map(({ name }) => name).filter((name) => existsSync(join(folder, `icons/shots/${name}.png`))));
@@ -76,10 +78,18 @@ export function run(folder) {
     writeFileSync(join(folder, `manifests/${pc.name}.webmanifest`), text);
     if (at === 0) writeFileSync(join(folder, 'manifest.webmanifest'), text);
   }
+}
+
+export function run(folder, { manifests = false } = {}) {
+  if (manifests) writeManifests(folder);
   const [light, dark] = offlineLook(readFileSync(resolve(here, '../src/styles/tokens.css'), 'utf8'));
-  for (const page of ['index.html', 'tg/index.html']) fill(join(folder, page), { PAGES: addresses });
-  fill(join(folder, 'offline.html'), { LIGHT: light, DARK: dark });
-  console.log(`made ${pcs.length} manifests and filled 3 pages`);
+  const offline = join(folder, 'offline.html');
+  fill(offline, { LIGHT: light, DARK: dark });
+  const lacks = launchPictures().filter(({ file }) => !existsSync(join(folder, 'icons', file)));
+  if (lacks.length) throw new Error(`launch pictures are not there: ${lacks.map(({ file }) => file).join(', ')}. node scripts/prebuild.mjs draws them.`);
+  const index = join(folder, 'index.html');          // Telegram's page is never put on a Home Screen
+  writeFileSync(index, withLaunchPictures(readFileSync(index, 'utf8')));
+  console.log(manifests ? `made ${pcs.length} manifests and filled 2 pages` : 'filled 2 pages');
 }
 
 function fill(path, places) {
@@ -91,4 +101,7 @@ function fill(path, places) {
   writeFileSync(path, text);
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) run(resolve(process.argv[2] ?? join(here, '../dist')));
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const [folder] = process.argv.slice(2).filter((one) => !one.startsWith('--'));
+  run(resolve(folder ?? join(here, '../dist')), { manifests: process.argv.includes('--manifests') });
+}

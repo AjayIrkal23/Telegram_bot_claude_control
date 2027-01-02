@@ -45,6 +45,11 @@ describe('the tree', () => {
     await waitFor(() => expect(view.desk.active?.path).toBe(at('src/guard.py')));
   });
 
+  it('says so when a folder has more than the tree takes, instead of ending silently', async () => {
+    await openPage({ path: [PROJECT.root], acts: { 'files.list': ({ page }: { page: number }) => ({ entries: page ? [] : [{ name: 'a.ts', type: 'file', size: 1 }], total: 6000 }) } });
+    expect(await screen.findByText(/Find file reaches the others/)).toBeTruthy();
+  });
+
   it('makes a file without going over one that is there, and gives another name to what is open', async () => {
     const view = await openPage({ acts: { 'files.rename': true } });
     await click(await screen.findByRole('button', { name: 'More for face_detect' }));
@@ -72,7 +77,7 @@ describe('the tree', () => {
     await waitFor(() => expect(entries()).toContain('guard.pyM'));
     fireEvent.contextMenu(item('guard.py').firstElementChild!);
     await click(await screen.findByText('Move to the trash'));
-    expect(await askedText()).toMatch(/^Move guard\.py to the trash [a-z]+ girni\? .*girni empties the trash every 10 minutes\./);
+    expect(await askedText()).toMatch(/^Move guard\.py to the trash [a-z]+ girni\? .*It may be emptied there without notice\./);
     expect(view.link.ran.some(({ id }) => id === 'files.trash')).toBe(false);
   });
 });
@@ -122,6 +127,13 @@ describe('the search', () => {
     await waitFor(() => expect(screen.getByText('This expression does not work: missing )')).toBeTruthy());
   });
 
+  it('that ran out of time before it found a place does not claim that there is none', async () => {
+    await openPage({ topics: { jobs: { rows: [{ ...found.jobs.rows[0], line: 'Stopped after 20 seconds', rows: [] }] } }, acts: { 'code.search': { job: 'j1' } } });
+    await look('guard');
+    await waitFor(() => expect(screen.getByText('Stopped after 20 seconds before anything was found.')).toBeTruthy());
+    expect(screen.queryByText(/is in no file/)).toBeNull();
+  });
+
   it('marks the place in a line that was cut', () => {
     expect(pieces(HITS[4])).toEqual([expect.stringMatching(/^….{16}$/), 'guard', expect.stringMatching(/^\.watch/)]);
     expect(pieces(HITS[1])).toEqual(['class ', 'Guard', ':']);
@@ -149,6 +161,7 @@ describe('what git says', () => {
     const view = await openPage({ path: [PROJECT.root], acts: { 'code.diff': (args: any) => { asked.push(args); return { old: OLD_APP, new: files()[AT] }; } } });
     await click(await screen.findByRole('tab', { name: 'Changes 5' }));
     expect(screen.getByText('camera-by-name, 2 ahead', { selector: 'p' })).toBeTruthy();
+    expect(screen.getAllByRole('option').map((row) => row.textContent)).not.toContain('Not staged');             // a heading is no choice
     await click(screen.getAllByRole('option').find((row) => row.textContent?.startsWith('app.ts'))!);
     await waitFor(() => expect(document.querySelectorAll('.cm-mergeView .cm-changedLine').length).toBeGreaterThan(1));
     expect(asked).toEqual([{ path: AT, base: 'index' }]);
@@ -187,6 +200,29 @@ it('Find file: the list is fetched once, and again when what he wants is not in 
   await look('claude');
   await waitFor(() => expect(screen.getAllByRole('option').map((one) => one.textContent)).toContain('by_claude.ts src'));
   expect(asked()).toBe(2);
+});
+
+it('Find file is within reach of a finger while a file is open, not only of Ctrl P', async () => {
+  agent(PHONE);
+  useLayout(390);
+  await openPage({ acts: { 'code.names': { names: ['src/guard.py'], more: false } } });
+  await click(screen.getByRole('button', { name: /^app\.ts: files, search and changes$/ }));
+  await click(await screen.findByRole('button', { name: 'Find file' }));
+  expect(await screen.findByPlaceholderText(/^A part of the name/)).toBeTruthy();
+});
+
+it('"Read the folder again" on a phone reads it, and the list of the files stays open', async () => {
+  agent(PHONE);
+  useLayout(390);
+  const view = await openPage();
+  await click(screen.getByRole('button', { name: /^app\.ts: files, search and changes$/ }));
+  await click(await screen.findByRole('button', { name: 'More for face_detect' }));
+  const reads = () => view.link.ran.filter(({ id }) => id === 'files.list').length;
+  const before = reads();
+  await click(screen.getByText('Read the folder again'));
+  await waitFor(() => expect(reads()).toBeGreaterThan(before));
+  // The sheet that stays, not one that is on its way out.
+  await waitFor(() => expect([...document.querySelectorAll<HTMLElement>('dialog[open]')].filter((one) => !('closing' in one.dataset)).map((one) => Boolean(one.querySelector('[role="tree"]')))).toEqual([true]));
 });
 
 it('Back closes the difference before it leaves the page', async () => {

@@ -1,0 +1,1499 @@
+{
+ "src/areas/code/diff/Diff.tsx#Diff/ErrorState.onRetry[0]": [
+  {
+   "pc": "mercy",
+   "id": "code.diff",
+   "args": {
+    "path": "/home/mercy/CODE_FILES/face_detect/src/app.ts",
+    "base": "index"
+   }
+  }
+ ],
+ "src/areas/code/diff/Diff.tsx#Diff/Segmented.onChange[0]": [
+  {
+   "pc": "mercy",
+   "id": "code.diff",
+   "args": {
+    "path": "/home/mercy/CODE_FILES/face_detect/src/guard.py",
+    "base": "head"
+   }
+  },
+  null
+ ],
+ "src/areas/code/editor/Editor.tsx#Editor/div.onFocus[0]": [
+  {
+   "pc": "mercy",
+   "id": "code.open",
+   "args": {
+    "path": "/home/mercy/CODE_FILES/face_detect"
+   }
+  },
+  null
+ ],
+ "src/areas/code/editor/LookInto.tsx#LookInto/ErrorState.onRetry[0]": [
+  {
+   "pc": "mercy",
+   "id": "files.stat",
+   "args": {
+    "path": "/home/mercy/CODE_FILES/face_detect/models/face.onnx"
+   }
+  }
+ ],
+ "src/areas/code/editor/LookInto.tsx#LookInto/Preview.onSeen[0]": [
+  {
+   "pc": "mercy",
+   "id": "files.stat",
+   "args": {
+    "path": "/home/mercy/CODE_FILES/face_detect/models/data.json"
+   }
+  },
+  {
+   "pc": "mercy",
+   "id": "files.read",
+   "args": {
+    "path": "/home/mercy/CODE_FILES/face_detect/models/data.json",
+    "offset": 0,
+    "limit": 262144,
+    "tail": false
+   }
+  }
+ ],
+ "src/areas/code/editor/Pane.tsx#Denied/Button.onClick[0]": [
+  {
+   "pc": "mercy",
+   "id": "term.folders",
+   "args": {}
+  },
+  {
+   "pc": "mercy",
+   "id": "rfiles.read",
+   "args": {
+    "path": "/etc/shadow",
+    "offset": 0,
+    "limit": 262144,
+    "tail": false
+   }
+  },
+  {
+   "pc": "mercy",
+   "id": "rfiles.stat",
+   "args": {
+    "path": "/etc/shadow"
+   }
+  }
+ ],
+ "src/areas/code/editor/Pane.tsx#Failed/Button.onClick[0]": [
+  {
+   "pc": "mercy",
+   "id": "term.folders",
+   "args": {}
+  }
+ ],
+ "src/areas/code/editor/Pane.tsx#Failed/Button.onClick[2]": [
+  {
+   "pc": "mercy",
+   "id": "files.download",
+   "args": {
+    "items": [
+     "/home/mercy/CODE_FILES/face_detect/models/data.json"
+    ]
+   }
+  }
+ ],
+ "src/areas/code/editor/Pane.tsx#Failed/Button.onClick[3]": [
+  {
+   "pc": "mercy",
+   "id": "code.open",
+   "args": {
+    "path": "/home/mercy/CODE_FILES/face_detect/src/app.ts"
+   }
+  }
+ ],
+ "src/areas/code/editor/Pane.tsx#Failed/ErrorState.onRetry[0]": [
+  {
+   "pc": "mercy",
+   "id": "code.open",
+   "args": {
+    "path": "/home/mercy/CODE_FILES/face_detect/src/app.ts"
+   }
+  }
+ ],
+ "src/areas/code/editor/Pane.tsx#Pane/Loading.onRetry[0]": [
+  {
+   "pc": "mercy",
+   "id": "code.open",
+   "args": {
+    "path": "/home/mercy/CODE_FILES/face_detect/src/part_1/index.ts"
+   }
+  },
+  {
+   "pc": "mercy",
+   "id": "files.list",
+   "args": {
+    "path": "/home/mercy/CODE_FILES/face_detect/src/part_1",
+    "hidden": true,
+    "sort": "name",
+    "desc": false,
+    "page": 0
+   }
+  }
+ ],
+ "src/areas/code/editor/Trouble.tsx#Trouble/Button.onClick[3]": [
+  {
+   "pc": "mercy",
+   "id": "code.save",
+   "args": {
+    "path": "/home/mercy/CODE_FILES/face_detect/src/app.ts",
+    "text": "import { holdPage, type Reason } from '../core/hold.ts';\nimport type { Camera, Face } from './types.ts';\n\n/** How long a face may be away before the screen is locked. */\nconst AWAY_MS = 30_000;\nconst NAMES = new Map<string, Face>([['mercy', { id: 7, score: 0.94 }]]);\n\nexport type State = 'open' | 'locked' | 'learning';\n\n/** Looks at every picture of the camera, and says who is there. */\nexport async function* guard(camera: Camera, limit = AWAY_MS): AsyncGenerator<State> {\n  let seen = Date.now();\n  let state: State = 'open';\n  for await (const frame of camera.frames({ every: 250, size: [640, 480// mine\n  ] })) {\n    const found = frame.faces.filter(({ score }) => score > 0.8 && NAMES.has(frame.nameOf(score) ?? ''));\n    if (found.length) seen = frame.at;                          // somebody whom it knows\n    const next = frame.at - seen > limit ? 'locked' : 'open';\n    if (next === state) continue;\n    state = next;\n    if (state === 'locked') {\n      return hold(`nobody for ${Math.round((frame.at - seen) / 1000)} s`);\n    }\n    yield state;\n  }\n}\n\nfunction hold(reason: Reason): void {\n  const release = holdPage();\n  try { camera.pause(); } finally { release(); }\n  console.info('locked:', reason, /^nobody for (\\d+) s$/.test(reason) ? null : undefined);\n}\n\nexport class Learning {\n  #faces: Face[] = [];\n  static readonly least = 12;\n\n  add(face: Face): boolean {\n    this.#faces.push(face);\n    return this.#faces.length >= Learning.least;\n  }\n}\n",
+    "sha256": "09f8a018d1002ae545fe72b7fc231612852a6196d091102f0232421c99de9349"
+   }
+  },
+  {
+   "pc": "mercy",
+   "id": "code.diff",
+   "args": {
+    "path": "/home/mercy/CODE_FILES/face_detect/src/app.ts",
+    "base": "head"
+   }
+  },
+  {
+   "pc": "mercy",
+   "id": "code.save",
+   "args": {
+    "path": "/home/mercy/CODE_FILES/face_detect/src/app.ts",
+    "text": "import { holdPage, type Reason } from '../core/hold.ts';\nimport type { Camera, Face } from './types.ts';\n\n/** How long a face may be away before the screen is locked. */\nconst AWAY_MS = 30_000;\nconst NAMES = new Map<string, Face>([['mercy', { id: 7, score: 0.94 }]]);\n\nexport type State = 'open' | 'locked' | 'learning';\n\n/** Looks at every picture of the camera, and says who is there. */\nexport async function* guard(camera: Camera, limit = AWAY_MS): AsyncGenerator<State> {\n  let seen = Date.now();\n  let state: State = 'open';\n  for await (const frame of camera.frames({ every: 250, size: [640, 480] })) {\n    const found = frame.faces.filter(({ score }) => score > 0.8 && NAMES.has(frame.nameOf(score) ?? ''));\n    if (found.length) seen = frame.at;                          // somebody whom it knows\n    const next = frame.at - seen > limit ? 'locked' : 'open';\n    if (next === state) continue;\n    state = next;\n    if (state === 'locked') {// mine\n      \n      return hold(`nobody for ${Math.round((frame.at - seen) / 1000)} s`);\n    }\n    yield state;\n  }\n}\n\nfunction hold(reason: Reason): void {\n  const release = holdPage();\n  try { camera.pause(); } finally { release(); }\n  console.info('locked:', reason, /^nobody for (\\d+) s$/.test(reason) ? null : undefined);\n}\n\nexport class Learning {\n  #faces: Face[] = [];\n  static readonly least = 12;\n\n  add(face: Face): boolean {\n    this.#faces.push(face);\n    return this.#faces.length >= Learning.least;\n  }\n}\n",
+    "sha256": "09f8a018d1002ae545fe72b7fc231612852a6196d091102f0232421c99de9349"
+   }
+  }
+ ],
+ "src/areas/code/editor/Trouble.tsx#Trouble/Button.onClick[4]": [
+  {
+   "pc": "mercy",
+   "id": "code.diff",
+   "args": {
+    "path": "/home/mercy/CODE_FILES/face_detect/src/app.ts",
+    "base": "head"
+   }
+  }
+ ],
+ "src/areas/code/editor/Trouble.tsx#Trouble/Button.onClick[5]": [
+  {
+   "pc": "mercy",
+   "id": "code.diff",
+   "args": {
+    "path": "/home/mercy/CODE_FILES/face_detect/src/app.ts",
+    "base": "head"
+   }
+  }
+ ],
+ "src/areas/code/editor/Trouble.tsx#Trouble/Button.onClick[7]": [
+  {
+   "pc": "mercy",
+   "id": "code.diff",
+   "args": {
+    "path": "/home/mercy/CODE_FILES/face_detect/src/app.ts",
+    "base": "head"
+   }
+  }
+ ],
+ "src/areas/code/editor/Trouble.tsx#Trouble/Button.onClick[9]": [
+  {
+   "pc": "mercy",
+   "id": "code.save",
+   "args": {
+    "path": "/home/mercy/CODE_FILES/face_detect/src/app.ts",
+    "text": "import { holdPage, type Reason } from '../core/hold.ts';\nimport type { Camera, Face } from './types.ts';\n\n/** How long a face may be away before the screen is locked. */\nconst AWAY_MS = 30_000;\nconst NAMES = new Map<string, Face>([['mercy', { id: 7, score: 0.94 }]]);\n\nexport type State = 'open' | 'locked' | 'learning';\n\n/** Looks at every picture of the camera, and says who is there. */\nexport async function* guard(camera: Camera, limit = AWAY_MS): AsyncGenerator<State> {\n  let seen = Date.now();\n  let state: State = 'open';\n  for await (const frame of camera.frames({ every: 250, size: [640, 480] })) {\n    const found = frame.faces.filter(({ score }) => score > 0.8 && NAMES.has(frame.nameOf(score) ?? ''));\n    if (found.length) seen = frame.at;                          // somebody whom it knows\n    const next = frame.at - seen > limit ? 'locked' : 'open';\n    if (next === state) continue;\n    state = next;\n    if (state === 'locked') {\n      return hold(`nobody for ${Math.round((frame.at - seen) / 1000)} s`);\n    }\n    yield state;\n  }\n}\n\nfunction hold(reason: Reason): void {\n  const release = holdPage();\n  try { camera.pause(); } finally { release(); }\n  console.info('locked:', reason, /^nobody for (\\d+) s$/.test(reason) ? null : undefined);\n}\n\nexport class Learning {\n  #faces: Face[] = [];\n  static readonly least = 12;\n\n  add(face: Face): boolean {\n    this.#faces.push(face);\n    return this.#faces.length >= Learning.least;\n  }\n}\n",
+    "sha256": ""
+   }
+  }
+ ],
+ "src/areas/code/frame/Head.tsx#PhoneHead/Button.onClick[3]": [
+  {
+   "pc": "mercy",
+   "id": "code.save",
+   "args": {
+    "path": "/home/mercy/CODE_FILES/face_detect/src/app.ts",
+    "text": "import { holdPage, type Reason } from '../core/hold.ts';\nimport type { Camera, Face } from './types.ts';\n\n/** How long a face may be away before the screen is locked. */\nconst AWAY_MS = 30_000;\nconst NAMES = new Map<string, Face>([['mercy', { id: 7, score: 0.94 }]]);\n\nexport type State = 'open' | 'locked' | 'learning';\n\n/** Looks at every picture of the camera, and says who is there. */\nexport async function* guard(camera: Camera, limit = AWAY_MS): AsyncGenerator<State> {\n  let seen = Date.now();\n  let state: State = 'open';\n  for await (const frame of camera.frames({ every: 250, size: [640, 480const x = 1;] })) {\n    const found = frame.faces.filter(({ score }) => score > 0.8 && NAMES.has(frame.nameOf(score) ?? ''));\n    if (found.length) seen = frame.at;                          // somebody whom it knows\n    const next = frame.at - seen > limit ? 'locked' : 'open';\n    if (next === state) continue;\n    state = next;\n    if (state === 'locked') {\n      return hold(`nobody for ${Math.round((frame.at - seen) / 1000)} s`);\n    }\n    yield state;\n  }\n}\n\nfunction hold(reason: Reason): void {\n  const release = holdPage();\n  try { camera.pause(); } finally { release(); }\n  console.info('locked:', reason, /^nobody for (\\d+) s$/.test(reason) ? null : undefined);\n}\n\nexport class Learning {\n  #faces: Face[] = [];\n  static readonly least = 12;\n\n  add(face: Face): boolean {\n    this.#faces.push(face);\n    return this.#faces.length >= Learning.least;\n  }\n}\n",
+    "sha256": "900fadeccee69695f86eb85e6a51a6fa7407f73784df641128fdbc99c86497b4"
+   }
+  },
+  {
+   "pc": "mercy",
+   "id": "code.diff",
+   "args": {
+    "path": "/home/mercy/CODE_FILES/face_detect/src/app.ts",
+    "base": "head"
+   }
+  },
+  null
+ ],
+ "src/areas/code/frame/Head.tsx#PhoneHead/button.onClick[0]": [
+  {
+   "pc": "mercy",
+   "id": "files.list",
+   "args": {
+    "path": "/home/mercy/CODE_FILES/face_detect",
+    "hidden": true,
+    "sort": "name",
+    "desc": false,
+    "page": 0
+   }
+  },
+  {
+   "pc": "mercy",
+   "id": "files.list",
+   "args": {
+    "path": "/home/mercy/CODE_FILES/face_detect/src",
+    "hidden": true,
+    "sort": "name",
+    "desc": false,
+    "page": 0
+   }
+  },
+  {
+   "pc": "mercy",
+   "id": "term.folders",
+   "args": {}
+  },
+  {
+   "pc": "mercy",
+   "id": "files.list",
+   "args": {
+    "path": "C:\\Users\\x\\code",
+    "hidden": true,
+    "sort": "name",
+    "desc": false,
+    "page": 0
+   }
+  },
+  {
+   "pc": "mercy",
+   "id": "files.list",
+   "args": {
+    "path": "/home/mercy/CODE_FILES/face_detect/services",
+    "hidden": true,
+    "sort": "name",
+    "desc": false,
+    "page": 0
+   }
+  },
+  {
+   "pc": "mercy",
+   "id": "files.list",
+   "args": {
+    "path": "/home/mercy/CODE_FILES/face_detect/services/recording",
+    "hidden": true,
+    "sort": "name",
+    "desc": false,
+    "page": 0
+   }
+  },
+  {
+   "pc": "mercy",
+   "id": "files.list",
+   "args": {
+    "path": "/home/mercy/CODE_FILES/face_detect/services/recording/migrations",
+    "hidden": true,
+    "sort": "name",
+    "desc": false,
+    "page": 0
+   }
+  },
+  {
+   "pc": "mercy",
+   "id": "files.list",
+   "args": {
+    "path": "/home/mercy/CODE_FILES/face_detect/services/recording/migrations/new_database",
+    "hidden": true,
+    "sort": "name",
+    "desc": false,
+    "page": 0
+   }
+  },
+  {
+   "pc": "mercy",
+   "id": "files.list",
+   "args": {
+    "path": "/home/mercy/CODE_FILES/face_detect/services/recording/migrations/new_database/attachments",
+    "hidden": true,
+    "sort": "name",
+    "desc": false,
+    "page": 0
+   }
+  },
+  {
+   "pc": "mercy",
+   "id": "files.list",
+   "args": {
+    "path": "/home/mercy/CODE_FILES/face_detect/services/recording/migrations/new_database/attachments/handlers",
+    "hidden": true,
+    "sort": "name",
+    "desc": false,
+    "page": 0
+   }
+  },
+  {
+   "pc": "mercy",
+   "id": "files.list",
+   "args": {
+    "path": "/home/mercy/CODE_FILES/face_detect/services/recording/migrations/new_database/attachments/handlers/retries",
+    "hidden": true,
+    "sort": "name",
+    "desc": false,
+    "page": 0
+   }
+  },
+  {
+   "pc": "mercy",
+   "id": "files.list",
+   "args": {
+    "path": "/home/mercy/CODE_FILES/face_detect/services/recording/migrations/new_database/attachments/handlers/retries/older",
+    "hidden": true,
+    "sort": "name",
+    "desc": false,
+    "page": 0
+   }
+  }
+ ],
+ "src/areas/code/frame/Head.tsx#WideHead/Button.onClick[5]": [
+  {
+   "pc": "mercy",
+   "id": "code.save",
+   "args": {
+    "path": "/home/mercy/CODE_FILES/face_detect/src/app.ts",
+    "text": "import { holdPage, type Reason } from '../core/hold.ts';\nimport type { Camera, Face } from './types.ts';\n\n/** How long a face may be away before the screen is locked. */\nconst AWAY_MS = 30_000;\nconst NAMES = new Map<string, Face>([['mercy', { id: 7, score: 0.94 }]]);\n\nexport type State = 'open' | 'locked' | 'learning';\n\n/** Looks at every picture of the camera, and says who is there. */\nexport async function* guard(camera: Camera, limit = AWAY_MS): AsyncGenerator<State> {\n  let seen = Date.now();\n  let state: State = 'open';\n  for await (const frame of camera.frames({ every: 250, size: [640, 480] })) {\n    const found = frame.faces.filter(({ score }) => score > 0.8 && NAMES.has(frame.nameOf(score) ?? ''));\n    if (found.length) seen = frame.at;                          // somebody whom it knows\n    const next = frame.at - seen > limit ? 'locked' : 'open';\n    if (next === state) continue;\n    state = next;\n    if (state === 'locked') {const x = 1;\n      return hold(`nobody for ${Math.round((frame.at - seen) / 1000)} s`);\n    }\n    yield state;\n  }\n}\n\nfunction hold(reason: Reason): void {\n  const release = holdPage();\n  try { camera.pause(); } finally { release(); }\n  console.info('locked:', reason, /^nobody for (\\d+) s$/.test(reason) ? null : undefined);\n}\n\nexport class Learning {\n  #faces: Face[] = [];\n  static readonly least = 12;\n\n  add(face: Face): boolean {\n    this.#faces.push(face);\n    return this.#faces.length >= Learning.least;\n  }\n}\n",
+    "sha256": "900fadeccee69695f86eb85e6a51a6fa7407f73784df641128fdbc99c86497b4"
+   }
+  },
+  {
+   "pc": "mercy",
+   "id": "code.diff",
+   "args": {
+    "path": "/home/mercy/CODE_FILES/face_detect/src/app.ts",
+    "base": "head"
+   }
+  },
+  null
+ ],
+ "src/areas/code/frame/Head.tsx#WideHead/Tabs.onShown[0]": [
+  {
+   "pc": "mercy",
+   "id": "code.open",
+   "args": {
+    "path": "/home/mercy/CODE_FILES/face_detect/src/part_4/index.ts"
+   }
+  },
+  {
+   "pc": "mercy",
+   "id": "files.list",
+   "args": {
+    "path": "/home/mercy/CODE_FILES/face_detect/src/part_4",
+    "hidden": true,
+    "sort": "name",
+    "desc": false,
+    "page": 0
+   }
+  },
+  {
+   "pc": "mercy",
+   "id": "code.open",
+   "args": {
+    "path": "/home/mercy/CODE_FILES/face_detect/src/part_1/index.ts"
+   }
+  },
+  {
+   "pc": "mercy",
+   "id": "files.list",
+   "args": {
+    "path": "/home/mercy/CODE_FILES/face_detect/src/part_1",
+    "hidden": true,
+    "sort": "name",
+    "desc": false,
+    "page": 0
+   }
+  },
+  {
+   "pc": "mercy",
+   "id": "code.open",
+   "args": {
+    "path": "/home/mercy/CODE_FILES/face_detect/src/part_9/index.ts"
+   }
+  },
+  {
+   "pc": "mercy",
+   "id": "files.list",
+   "args": {
+    "path": "/home/mercy/CODE_FILES/face_detect/src/part_9",
+    "hidden": true,
+    "sort": "name",
+    "desc": false,
+    "page": 0
+   }
+  },
+  null
+ ],
+ "src/areas/code/frame/Start.tsx#Start/ErrorState.onRetry[0]": [
+  {
+   "pc": "mercy",
+   "id": "term.folders",
+   "args": {}
+  }
+ ],
+ "src/areas/code/frame/Tabs.tsx#Tabs/button.onClick[1]": [
+  {
+   "pc": "mercy",
+   "id": "term.folders",
+   "args": {}
+  },
+  null
+ ],
+ "src/areas/code/frame/Workbench.tsx#Workbench/Beside.onPath[0]": [
+  {
+   "pc": "mercy",
+   "id": "code.open",
+   "args": {
+    "path": "/home/mercy/CODE_FILES/face_detect"
+   }
+  }
+ ],
+ "src/areas/code/frame/Workbench.tsx#Workbench/Button.onClick[0]": [
+  {
+   "pc": "mercy",
+   "id": "code.names",
+   "args": {
+    "root": "/home/mercy/CODE_FILES/face_detect"
+   }
+  }
+ ],
+ "src/areas/code/frame/Workbench.tsx#Workbench/Button.onClick[1]": [
+  {
+   "pc": "mercy",
+   "id": "files.list",
+   "args": {
+    "path": "/home/mercy/CODE_FILES/face_detect",
+    "hidden": true,
+    "sort": "name",
+    "desc": false,
+    "page": 0
+   }
+  }
+ ],
+ "src/areas/code/frame/Workbench.tsx#Workbench/Button.onClick[2]": [
+  {
+   "pc": "mercy",
+   "id": "files.list",
+   "args": {
+    "path": "/home/mercy/CODE_FILES/face_detect",
+    "hidden": true,
+    "sort": "name",
+    "desc": false,
+    "page": 0
+   }
+  },
+  {
+   "pc": "mercy",
+   "id": "files.list",
+   "args": {
+    "path": "/home/mercy/CODE_FILES/face_detect/src",
+    "hidden": true,
+    "sort": "name",
+    "desc": false,
+    "page": 0
+   }
+  }
+ ],
+ "src/areas/code/frame/Workbench.tsx#Workbench/CloseSheet.onClose[0]": [
+  {
+   "pc": "mercy",
+   "id": "code.save",
+   "args": {
+    "path": "/home/mercy/CODE_FILES/face_detect/src/app.ts",
+    "text": "import { holdPage, type Reason } from '../core/hold.ts';\nimport type { Camera, Face } from './types.ts';\n\n/** How long a face may be away before the screen is locked. */\nconst AWAY_MS = 30_000;\nconst NAMES = new Map<string, Face>([['mercy', { id: 7, score: 0.94 }]]);\n\nexport type State = 'open' | 'locked' | 'learning';\n\n/** Looks at every picture of the camera, and says who is there. */\nexport async function* guard(camera: Camera, limit = AWAY_MS): AsyncGenerator<State> {\n  let seen = Date.now();\n  let state: State = 'open';\n  for await (const frame of camera.frames({ every: 250, size: [640, 480x] })) {\n    const found = frame.faces.filter(({ score }) => score > 0.8 && NAMES.has(frame.nameOf(score) ?? ''));\n    if (found.length) seen = frame.at;                          // somebody whom it knows\n    const next = frame.at - seen > limit ? 'locked' : 'open';\n    if (next === state) continue;\n    state = next;\n    if (state === 'locked') {\n      return hold(`nobody for ${Math.round((frame.at - seen) / 1000)} s`);\n    }\n    yield state;\n  }\n}\n\nfunction hold(reason: Reason): void {\n  const release = holdPage();\n  try { camera.pause(); } finally { release(); }\n  console.info('locked:', reason, /^nobody for (\\d+) s$/.test(reason) ? null : undefined);\n}\n\nexport class Learning {\n  #faces: Face[] = [];\n  static readonly least = 12;\n\n  add(face: Face): boolean {\n    this.#faces.push(face);\n    return this.#faces.length >= Learning.least;\n  }\n}\n",
+    "sha256": "900fadeccee69695f86eb85e6a51a6fa7407f73784df641128fdbc99c86497b4"
+   }
+  },
+  {
+   "pc": "mercy",
+   "id": "code.diff",
+   "args": {
+    "path": "/home/mercy/CODE_FILES/face_detect/src/app.ts",
+    "base": "head"
+   }
+  },
+  {
+   "pc": "mercy",
+   "id": "code.save",
+   "args": {
+    "path": "/home/mercy/CODE_FILES/face_detect/src/app.ts",
+    "text": "import { holdPage, type Reason } from '../core/hold.ts';\nimport type { Camera, Face } from './types.ts';\n\n/** How long a face may be away before the screen is locked. */\nconst AWAY_MS = 30_000;\nconst NAMES = new Map<string, Face>([['mercy', { id: 7, score: 0.94 }]]);\n\nexport type State = 'open' | 'locked' | 'learning';\n\n/** Looks at every picture of the camera, and says who is there. */\nexport async function* guard(camera: Camera, limit = AWAY_MS): AsyncGenerator<State> {\n  let seen = Date.now();\n  let state: State = 'open';\n  for await (const frame of camera.frames({ every: 250, size: [640, 480] })) {\n    const found = frame.faces.filter(({ score }) => score > 0.8 && NAMES.has(frame.nameOf(score) ?? ''));\n    if (found.length) seen = frame.at;                          // somebody whom it knows\n    const next = frame.at - seen > limit ? 'locked' : 'open';\n    if (next === state) continue;\n    state = next;\n    if (state === 'locked') {x\n      return hold(`nobody for ${Math.round((frame.at - seen) / 1000)} s`);\n    }\n    yield state;\n  }\n}\n\nfunction hold(reason: Reason): void {\n  const release = holdPage();\n  try { camera.pause(); } finally { release(); }\n  console.info('locked:', reason, /^nobody for (\\d+) s$/.test(reason) ? null : undefined);\n}\n\nexport class Learning {\n  #faces: Face[] = [];\n  static readonly least = 12;\n\n  add(face: Face): boolean {\n    this.#faces.push(face);\n    return this.#faces.length >= Learning.least;\n  }\n}\n",
+    "sha256": "900fadeccee69695f86eb85e6a51a6fa7407f73784df641128fdbc99c86497b4"
+   }
+  },
+  {
+   "pc": "mercy",
+   "id": "code.save",
+   "args": {
+    "path": "/home/mercy/CODE_FILES/face_detect/.env",
+    "text": "CAMERA=/dev/video0\nTHRESHOLD=0.8\nA=1\n",
+    "sha256": "a9602f2b8a7fdb119e267e55be414e5431611502bbb8e9aed5cdd5ffc3d4143b"
+   }
+  },
+  null
+ ],
+ "src/areas/code/frame/Workbench.tsx#Workbench/EntrySheet.onClose[0]": [
+  {
+   "pc": "mercy",
+   "id": "files.places",
+   "args": {}
+  },
+  {
+   "pc": "mercy",
+   "id": "files.list",
+   "args": {
+    "path": "/home/mercy/CODE_FILES/face_detect",
+    "hidden": false,
+    "sort": "name",
+    "desc": false,
+    "page": 0
+   }
+  },
+  {
+   "pc": "girni",
+   "id": "files.places",
+   "args": {}
+  },
+  {
+   "pc": "mercy",
+   "id": "files.trash",
+   "args": {
+    "items": [
+     "/home/mercy/CODE_FILES/face_detect/.github"
+    ]
+   }
+  },
+  {
+   "pc": "mercy",
+   "id": "code.open",
+   "args": {
+    "path": "/home/mercy/CODE_FILES/face_detect/src/guard.py"
+   }
+  },
+  {
+   "pc": "mercy",
+   "id": "code.diff",
+   "args": {
+    "path": "/home/mercy/CODE_FILES/face_detect/src/guard.py",
+    "base": "head"
+   }
+  },
+  {
+   "pc": "mercy",
+   "id": "files.trash",
+   "args": {
+    "items": [
+     "/home/mercy/CODE_FILES/face_detect/src/guard.py"
+    ]
+   }
+  },
+  {
+   "pc": "mercy",
+   "id": "term.new",
+   "args": {
+    "folder": "/home/mercy/CODE_FILES/face_detect",
+    "title": "face_detect",
+    "cols": 80,
+    "rows": 24
+   }
+  },
+  {
+   "pc": "mercy",
+   "id": "term.attach",
+   "args": {
+    "id": "t00000009",
+    "cols": 61,
+    "rows": 33
+   }
+  },
+  {
+   "pc": "mercy",
+   "id": "files.list",
+   "args": {
+    "path": "/home/mercy/CODE_FILES/face_detect",
+    "hidden": true,
+    "sort": "name",
+    "desc": false,
+    "page": 0
+   }
+  },
+  {
+   "pc": "mercy",
+   "id": "files.list",
+   "args": {
+    "path": "/home/mercy/CODE_FILES/face_detect/src",
+    "hidden": true,
+    "sort": "name",
+    "desc": false,
+    "page": 0
+   }
+  },
+  {
+   "pc": "mercy",
+   "id": "term.new",
+   "args": {
+    "folder": "/home/mercy/CODE_FILES/face_detect/src",
+    "title": "src",
+    "cols": 80,
+    "rows": 24
+   }
+  },
+  {
+   "pc": "mercy",
+   "id": "files.list",
+   "args": {
+    "path": "/home/mercy/CODE_FILES/face_detect/src",
+    "hidden": false,
+    "sort": "name",
+    "desc": false,
+    "page": 0
+   }
+  },
+  {
+   "pc": "mercy",
+   "id": "term.new",
+   "args": {
+    "folder": "C:\\Users\\x\\code",
+    "title": "code",
+    "cols": 80,
+    "rows": 24
+   }
+  },
+  null
+ ],
+ "src/areas/code/frame/Workbench.tsx#Workbench/FindFile.onOpen[0]": [
+  {
+   "pc": "mercy",
+   "id": "code.open",
+   "args": {
+    "path": "/home/mercy/CODE_FILES/face_detect/src/guard.py"
+   }
+  },
+  {
+   "pc": "mercy",
+   "id": "code.diff",
+   "args": {
+    "path": "/home/mercy/CODE_FILES/face_detect/src/guard.py",
+    "base": "head"
+   }
+  },
+  null
+ ],
+ "src/areas/code/frame/Workbench.tsx#Workbench/MoreSheet.onClose[0]": [
+  {
+   "pc": "mercy",
+   "id": "code.diff",
+   "args": {
+    "path": "/home/mercy/CODE_FILES/face_detect/src/app.ts",
+    "base": "head"
+   }
+  },
+  null
+ ],
+ "src/areas/code/frame/Workbench.tsx#Workbench/NameSheet.onClose[0]": [
+  {
+   "pc": "mercy",
+   "id": "code.save",
+   "args": {
+    "path": "/home/mercy/CODE_FILES/face_detect/second_camera.py",
+    "text": "",
+    "sha256": ""
+   }
+  },
+  {
+   "pc": "mercy",
+   "id": "code.open",
+   "args": {
+    "path": "/home/mercy/CODE_FILES/face_detect/second_camera.py"
+   }
+  },
+  null
+ ],
+ "src/areas/code/frame/Workbench.tsx#Workbench/Pane.onTyping[0]": [
+  {
+   "pc": "mercy",
+   "id": "files.list",
+   "args": {
+    "path": "/home/mercy/CODE_FILES/face_detect",
+    "hidden": true,
+    "sort": "name",
+    "desc": false,
+    "page": 0
+   }
+  },
+  {
+   "pc": "mercy",
+   "id": "files.list",
+   "args": {
+    "path": "/home/mercy/CODE_FILES/face_detect/src",
+    "hidden": true,
+    "sort": "name",
+    "desc": false,
+    "page": 0
+   }
+  },
+  {
+   "pc": "mercy",
+   "id": "code.open",
+   "args": {
+    "path": "/home/mercy/CODE_FILES/face_detect/src/guard.py"
+   }
+  },
+  {
+   "pc": "mercy",
+   "id": "code.diff",
+   "args": {
+    "path": "/home/mercy/CODE_FILES/face_detect/src/guard.py",
+    "base": "head"
+   }
+  },
+  {
+   "pc": "mercy",
+   "id": "code.open",
+   "args": {
+    "path": "/home/mercy/CODE_FILES/face_detect"
+   }
+  },
+  null
+ ],
+ "src/areas/code/frame/Workbench.tsx#Workbench/Segmented.onChange[0]": [
+  {
+   "pc": "mercy",
+   "id": "term.attach",
+   "args": {
+    "id": "t00000001",
+    "cols": 61,
+    "rows": 33
+   }
+  },
+  {
+   "pc": "mercy",
+   "id": "term.new",
+   "args": {
+    "folder": "C:\\Users\\x\\code",
+    "title": "code",
+    "cols": 80,
+    "rows": 24
+   }
+  },
+  {
+   "pc": "mercy",
+   "id": "term.attach",
+   "args": {
+    "id": "t00000009",
+    "cols": 61,
+    "rows": 33
+   }
+  },
+  null
+ ],
+ "src/areas/code/frame/Workbench.tsx#Workbench/Side.onOpened[0]": [
+  {
+   "pc": "mercy",
+   "id": "code.open",
+   "args": {
+    "path": "/home/mercy/CODE_FILES/face_detect/src/new_face.py"
+   }
+  },
+  {
+   "pc": "mercy",
+   "id": "code.open",
+   "args": {
+    "path": "/home/mercy/CODE_FILES/face_detect/tsconfig.json"
+   }
+  },
+  {
+   "pc": "mercy",
+   "id": "code.diff",
+   "args": {
+    "path": "/home/mercy/CODE_FILES/face_detect/src/app.ts",
+    "base": "index"
+   }
+  },
+  {
+   "pc": "mercy",
+   "id": "code.diff",
+   "args": {
+    "path": "/home/mercy/CODE_FILES/face_detect/src/hold.ts",
+    "base": "head"
+   }
+  },
+  {
+   "pc": "mercy",
+   "id": "code.open",
+   "args": {
+    "path": "/home/mercy/CODE_FILES/face_detect/tests/guard_test.py"
+   }
+  },
+  {
+   "pc": "mercy",
+   "id": "code.diff",
+   "args": {
+    "path": "/home/mercy/CODE_FILES/face_detect/src/guard.py",
+    "base": "index"
+   }
+  }
+ ],
+ "src/areas/code/frame/Workbench.tsx#Workbench/Side.onOpened[1]": [
+  {
+   "pc": "mercy",
+   "id": "code.open",
+   "args": {
+    "path": "/home/mercy/CODE_FILES/face_detect/tsconfig.json"
+   }
+  },
+  {
+   "pc": "mercy",
+   "id": "code.diff",
+   "args": {
+    "path": "/home/mercy/CODE_FILES/face_detect/tests/old_test.py",
+    "base": "index"
+   }
+  },
+  {
+   "pc": "mercy",
+   "id": "code.diff",
+   "args": {
+    "path": "/home/mercy/CODE_FILES/face_detect/src/app.ts",
+    "base": "index"
+   }
+  },
+  {
+   "pc": "mercy",
+   "id": "code.diff",
+   "args": {
+    "path": "/home/mercy/CODE_FILES/face_detect/src/hold.ts",
+    "base": "head"
+   }
+  },
+  {
+   "pc": "mercy",
+   "id": "code.open",
+   "args": {
+    "path": "/home/mercy/CODE_FILES/face_detect/src/guard.py"
+   }
+  },
+  {
+   "pc": "mercy",
+   "id": "code.diff",
+   "args": {
+    "path": "/home/mercy/CODE_FILES/face_detect/src/guard.py",
+    "base": "head"
+   }
+  },
+  {
+   "pc": "mercy",
+   "id": "code.open",
+   "args": {
+    "path": "/home/mercy/CODE_FILES/face_detect/tests/guard_test.py"
+   }
+  },
+  {
+   "pc": "mercy",
+   "id": "code.diff",
+   "args": {
+    "path": "/home/mercy/CODE_FILES/face_detect/src/guard.py",
+    "base": "index"
+   }
+  },
+  null
+ ],
+ "src/areas/code/frame/Workbench.tsx#Workbench/Start.onOpen[0]": [
+  {
+   "pc": "mercy",
+   "id": "code.open",
+   "args": {
+    "path": "/home/mercy/CODE_FILES/SLR_VIDEOS"
+   }
+  },
+  {
+   "pc": "mercy",
+   "id": "code.open",
+   "args": {
+    "path": "/home/mercy/CODE_FILES/face_detect"
+   }
+  },
+  {
+   "pc": "mercy",
+   "id": "code.open",
+   "args": {
+    "path": "/home/mercy/CODE_FILES/DOCKETRUN_NVR_LAUNCHER/services/recording/migrations-to-the-new-database"
+   }
+  },
+  {
+   "pc": "mercy",
+   "id": "code.open",
+   "args": {
+    "path": "/home/mercy/CODE_FILES/TokenEconomizer"
+   }
+  },
+  {
+   "pc": "mercy",
+   "id": "files.list",
+   "args": {
+    "path": "/home/mercy/CODE_FILES/face_detect",
+    "hidden": true,
+    "sort": "name",
+    "desc": false,
+    "page": 0
+   }
+  },
+  {
+   "pc": "mercy",
+   "id": "code.open",
+   "args": {
+    "path": "/home/mercy/CODE_FILES/agentic-mercy"
+   }
+  },
+  {
+   "pc": "mercy",
+   "id": "code.open",
+   "args": {
+    "path": "/home/mercy/CODE_FILES/PPL_COUNT"
+   }
+  }
+ ],
+ "src/areas/code/frame/Workbench.tsx#Workbench/Start.onOpen[1]": [
+  {
+   "pc": "mercy",
+   "id": "code.open",
+   "args": {
+    "path": "/home/mercy/CODE_FILES/face_detect"
+   }
+  },
+  {
+   "pc": "mercy",
+   "id": "code.open",
+   "args": {
+    "path": "/home/mercy/CODE_FILES/DOCKETRUN_NVR_LAUNCHER/services/recording/migrations-to-the-new-database"
+   }
+  }
+ ],
+ "src/areas/code/frame/Workbench.tsx#Workbench/Start.onOpen[2]": [
+  {
+   "pc": "mercy",
+   "id": "code.open",
+   "args": {
+    "path": "/home/mercy/CODE_FILES/face_detect"
+   }
+  },
+  {
+   "pc": "mercy",
+   "id": "code.open",
+   "args": {
+    "path": "/home/mercy/CODE_FILES/agentic-mercy"
+   }
+  },
+  {
+   "pc": "mercy",
+   "id": "code.open",
+   "args": {
+    "path": "/home/mercy/CODE_FILES/TokenEconomizer"
+   }
+  },
+  {
+   "pc": "mercy",
+   "id": "code.open",
+   "args": {
+    "path": "C:\\Users\\x\\code"
+   }
+  },
+  {
+   "pc": "mercy",
+   "id": "code.open",
+   "args": {
+    "path": "/home/mercy/CODE_FILES/PPL_COUNT"
+   }
+  }
+ ],
+ "src/areas/code/frame/Workbench.tsx#Workbench/Tabs.onShown[0]": [
+  {
+   "pc": "mercy",
+   "id": "code.open",
+   "args": {
+    "path": "/home/mercy/CODE_FILES/face_detect/src/part_1/index.ts"
+   }
+  },
+  {
+   "pc": "mercy",
+   "id": "files.list",
+   "args": {
+    "path": "/home/mercy/CODE_FILES/face_detect/src/part_1",
+    "hidden": true,
+    "sort": "name",
+    "desc": false,
+    "page": 0
+   }
+  },
+  null
+ ],
+ "src/areas/code/frame/Workbench.tsx#Workbench/WideHead.onSide[0]": [
+  {
+   "pc": "mercy",
+   "id": "term.folders",
+   "args": {}
+  },
+  null
+ ],
+ "src/areas/code/frame/Workbench.tsx#Workbench/div.onFocusCapture[0]": [
+  {
+   "pc": "mercy",
+   "id": "files.read",
+   "args": {
+    "path": "/home/mercy/CODE_FILES/face_detect/models/data.json",
+    "limit": 262144,
+    "offset": 0,
+    "tail": true
+   }
+  },
+  {
+   "pc": "mercy",
+   "id": "files.read",
+   "args": {
+    "path": "/home/mercy/CODE_FILES/face_detect/models/data.json",
+    "limit": 262144,
+    "offset": 28,
+    "tail": false
+   }
+  },
+  null
+ ],
+ "src/areas/code/frame/Workbench.tsx#Workbench/div.onFocusCapture[1]": [
+  {
+   "pc": "mercy",
+   "id": "term.attach",
+   "args": {
+    "id": "t00000001",
+    "cols": 166,
+    "rows": 12
+   }
+  },
+  {
+   "pc": "mercy",
+   "id": "term.history",
+   "args": {
+    "id": "t00000001",
+    "lines": 1000
+   }
+  },
+  {
+   "pc": "mercy",
+   "id": "term.history",
+   "args": {
+    "id": "t00000001",
+    "lines": 10000
+   }
+  },
+  {
+   "pc": "mercy",
+   "id": "term.folders",
+   "args": {}
+  },
+  {
+   "pc": "mercy",
+   "id": "term.new",
+   "args": {
+    "folder": "C:\\Users\\x\\code",
+    "title": "code",
+    "cols": 80,
+    "rows": 24
+   }
+  },
+  {
+   "pc": "mercy",
+   "id": "term.attach",
+   "args": {
+    "id": "t00000009",
+    "cols": 166,
+    "rows": 12
+   }
+  },
+  {
+   "pc": "mercy",
+   "id": "term.new",
+   "args": {
+    "folder": "/home/mercy/CODE_FILES/face_detect",
+    "title": "face_detect",
+    "cols": 80,
+    "rows": 24
+   }
+  },
+  {
+   "pc": "mercy",
+   "id": "term.new",
+   "args": {
+    "folder": "/home/mercy/CODE_FILES/face_detect/src",
+    "title": "src",
+    "cols": 80,
+    "rows": 24
+   }
+  },
+  {
+   "pc": "mercy",
+   "id": "vpc.prefs.set",
+   "args": {
+    "key": "term.keys",
+    "value": "*"
+   }
+  },
+  {
+   "pc": "girni",
+   "id": "vpc.prefs.set",
+   "args": {
+    "key": "term.keys",
+    "value": "*"
+   }
+  },
+  null
+ ],
+ "src/areas/code/frame/useDropBeside.ts#useDropBeside/handlers.onDrop[0]": [
+  {
+   "pc": "mercy",
+   "id": "code.open",
+   "args": {
+    "path": "/home/mercy/CODE_FILES/face_detect/src/part_1/index.ts"
+   }
+  },
+  {
+   "pc": "mercy",
+   "id": "code.open",
+   "args": {
+    "path": "/home/mercy/CODE_FILES/face_detect/src/guard.py"
+   }
+  },
+  {
+   "pc": "mercy",
+   "id": "code.diff",
+   "args": {
+    "path": "/home/mercy/CODE_FILES/face_detect/src/guard.py",
+    "base": "head"
+   }
+  }
+ ],
+ "src/areas/code/project/FindFile.tsx#FindFile/ErrorState.onRetry[0]": [
+  {
+   "pc": "mercy",
+   "id": "code.names",
+   "args": {
+    "root": "/home/mercy/CODE_FILES/face_detect"
+   }
+  }
+ ],
+ "src/areas/code/project/FindFile.tsx#FindFile/SearchField.onSubmit[0]": [
+  {
+   "pc": "mercy",
+   "id": "code.open",
+   "args": {
+    "path": "/home/mercy/CODE_FILES/face_detect/src/guard.py"
+   }
+  },
+  {
+   "pc": "mercy",
+   "id": "code.diff",
+   "args": {
+    "path": "/home/mercy/CODE_FILES/face_detect/src/guard.py",
+    "base": "head"
+   }
+  }
+ ],
+ "src/areas/code/project/SearchPart.tsx#SearchPart/button.onClick[0]": [
+  {
+   "pc": "mercy",
+   "id": "code.search",
+   "args": {
+    "root": "/home/mercy/CODE_FILES/face_detect",
+    "q": "guard",
+    "case": true,
+    "word": false,
+    "regex": false,
+    "only": []
+   }
+  },
+  {
+   "pc": "mercy",
+   "id": "code.search",
+   "args": {
+    "root": "/home/mercy/CODE_FILES/face_detect",
+    "q": "guard",
+    "case": false,
+    "word": true,
+    "regex": false,
+    "only": []
+   }
+  },
+  {
+   "pc": "mercy",
+   "id": "code.search",
+   "args": {
+    "root": "/home/mercy/CODE_FILES/face_detect",
+    "q": "guard",
+    "case": false,
+    "word": false,
+    "regex": true,
+    "only": []
+   }
+  }
+ ],
+ "src/areas/code/project/SearchPart.tsx#SearchPart/form.onSubmit[0]": [
+  {
+   "pc": "mercy",
+   "id": "code.search",
+   "args": {
+    "root": "/home/mercy/CODE_FILES/face_detect",
+    "q": "guard",
+    "case": false,
+    "word": false,
+    "regex": false,
+    "only": []
+   }
+  },
+  {
+   "pc": "mercy",
+   "id": "job.cancel",
+   "args": {
+    "id": "j1"
+   }
+  },
+  {
+   "pc": "mercy",
+   "id": "code.search",
+   "args": {
+    "root": "/home/mercy/CODE_FILES/face_detect",
+    "q": "(a",
+    "case": false,
+    "word": false,
+    "regex": false,
+    "only": []
+   }
+  }
+ ],
+ "src/areas/code/project/Side.tsx#Side/Button.onClick[0]": [
+  {
+   "pc": "mercy",
+   "id": "code.names",
+   "args": {
+    "root": "/home/mercy/CODE_FILES/face_detect"
+   }
+  }
+ ],
+ "src/areas/code/project/Side.tsx#Side/Segmented.onChange[0]": [
+  {
+   "pc": "mercy",
+   "id": "files.list",
+   "args": {
+    "path": "/home/mercy/CODE_FILES/face_detect",
+    "hidden": true,
+    "sort": "name",
+    "desc": false,
+    "page": 0
+   }
+  },
+  {
+   "pc": "mercy",
+   "id": "files.list",
+   "args": {
+    "path": "/home/mercy/CODE_FILES/face_detect/src",
+    "hidden": true,
+    "sort": "name",
+    "desc": false,
+    "page": 0
+   }
+  },
+  null
+ ],
+ "src/areas/code/project/Side.tsx#Side/button.onClick[0]": [
+  {
+   "pc": "mercy",
+   "id": "term.folders",
+   "args": {}
+  }
+ ],
+ "src/areas/code/project/Tree.tsx#Tree/ErrorState.onRetry[0]": [
+  {
+   "pc": "mercy",
+   "id": "files.list",
+   "args": {
+    "path": "/home/mercy/CODE_FILES/face_detect",
+    "hidden": true,
+    "sort": "name",
+    "desc": false,
+    "page": 0
+   }
+  },
+  {
+   "pc": "mercy",
+   "id": "files.list",
+   "args": {
+    "path": "/home/mercy/CODE_FILES/face_detect/src",
+    "hidden": true,
+    "sort": "name",
+    "desc": false,
+    "page": 0
+   }
+  }
+ ],
+ "src/areas/code/project/Tree.tsx#Tree/Lines.onOpen[0]": [
+  {
+   "pc": "mercy",
+   "id": "files.list",
+   "args": {
+    "path": "/home/mercy/CODE_FILES/face_detect/src/camera",
+    "hidden": true,
+    "sort": "name",
+    "desc": false,
+    "page": 0
+   }
+  },
+  {
+   "pc": "mercy",
+   "id": "files.list",
+   "args": {
+    "path": "/home/mercy/CODE_FILES/face_detect/.github",
+    "hidden": true,
+    "sort": "name",
+    "desc": false,
+    "page": 0
+   }
+  },
+  {
+   "pc": "mercy",
+   "id": "files.list",
+   "args": {
+    "path": "/home/mercy/CODE_FILES/face_detect/docs",
+    "hidden": true,
+    "sort": "name",
+    "desc": false,
+    "page": 0
+   }
+  }
+ ],
+ "src/areas/code/project/useTree.ts#useTree/document.on:visibilitychange[0]": [
+  {
+   "pc": "mercy",
+   "id": "files.list",
+   "args": {
+    "path": "/home/mercy/CODE_FILES/face_detect",
+    "hidden": true,
+    "sort": "name",
+    "desc": false,
+    "page": 0
+   }
+  },
+  {
+   "pc": "mercy",
+   "id": "files.list",
+   "args": {
+    "path": "/home/mercy/CODE_FILES/face_detect/src",
+    "hidden": true,
+    "sort": "name",
+    "desc": false,
+    "page": 0
+   }
+  }
+ ],
+ "src/areas/code/work/drafting.ts#top/document.on:visibilitychange[0]": [
+  {
+   "pc": "mercy",
+   "id": "files.list",
+   "args": {
+    "path": "/home/mercy/CODE_FILES/face_detect",
+    "hidden": true,
+    "sort": "name",
+    "desc": false,
+    "page": 0
+   }
+  },
+  {
+   "pc": "mercy",
+   "id": "files.list",
+   "args": {
+    "path": "/home/mercy/CODE_FILES/face_detect/src",
+    "hidden": true,
+    "sort": "name",
+    "desc": false,
+    "page": 0
+   }
+  }
+ ],
+ "src/areas/code/terminal/Beside.tsx#Beside/Button.onClick[0]": [
+  {
+   "pc": "mercy",
+   "id": "term.new",
+   "args": {
+    "folder": "/home/mercy/CODE_FILES/face_detect",
+    "title": "face_detect",
+    "cols": 80,
+    "rows": 24
+   }
+  },
+  {
+   "pc": "mercy",
+   "id": "term.attach",
+   "args": {
+    "id": "t00000009",
+    "cols": 61,
+    "rows": 33
+   }
+  },
+  {
+   "pc": "mercy",
+   "id": "term.attach",
+   "args": {
+    "id": "t00000009",
+    "cols": 166,
+    "rows": 12
+   }
+  }
+ ],
+ "src/areas/code/terminal/Beside.tsx#Beside/Button.onClick[3]": [
+  {
+   "pc": "mercy",
+   "id": "term.new",
+   "args": {
+    "folder": "/home/mercy/CODE_FILES/face_detect",
+    "title": "face_detect",
+    "cols": 80,
+    "rows": 24
+   }
+  }
+ ],
+ "src/areas/code/terminal/Beside.tsx#Beside/TerminalPane.onGone[0]": [
+  {
+   "pc": "mercy",
+   "id": "term.close",
+   "args": {
+    "id": "t00000001",
+    "everything": false
+   }
+  }
+ ],
+ "src/areas/code/terminal/Beside.tsx#Beside/button.onClick[0]": [
+  {
+   "pc": "mercy",
+   "id": "term.attach",
+   "args": {
+    "id": "c0123456789",
+    "cols": 61,
+    "rows": 33
+   }
+  },
+  {
+   "pc": "mercy",
+   "id": "term.attach",
+   "args": {
+    "id": "c0123456789",
+    "cols": 166,
+    "rows": 12
+   }
+  },
+  null
+ ]
+}

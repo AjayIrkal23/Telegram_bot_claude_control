@@ -6,6 +6,11 @@ export type Wanted = { search: string; replace: string; caseSensitive: boolean; 
 /** What he types is text: `\n` is a backslash and an n, unless he asked for an expression. */
 export const queryOf = (wanted: Wanted): SearchQuery => new SearchQuery({ ...wanted, literal: !wanted.regexp });
 
+/** What the search is to look for after Ctrl F. The library takes what is marked as it stands; where he looks for an expression, its signs have to count as themselves. */
+export function asMarked({ selection: { main }, doc }: EditorState, { search, regexp }: SearchQuery): string {
+  return regexp && doc.sliceString(main.from, main.to) === search ? search.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&') : search;
+}
+
 const MOST = 5000;
 const LONG_MS = 60;
 

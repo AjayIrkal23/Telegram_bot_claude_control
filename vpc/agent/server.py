@@ -1,31 +1,37 @@
-"""What the door reaches (contracts 4): three sockets, downloads and uploads, on a Unix socket of the user."""
+"""What the door reaches (contracts 4): the sockets of the browsers and of the other PCs, downloads and uploads, on a
+Unix socket of the user."""
 import logging
 import os
-from collections import Counter
 
 from aiohttp import web
 
-from .handshake import Handshake
+from ..common.protocol import CLOSE_NO_AUTH
+from .config import origins
+from .handshake import FIRST, Handshake
 from .known import household
 from .outbox import Socket
+from .places import Places
 from .session import Session
 
 log = logging.getLogger("vpc.agent")
 STRANGERS = 256                         # sockets that have not proven themselves, on the PC and from one address
 STRANGERS_EACH = 8
 KEPT = 64                               # of them for addresses that he has logged in from lately
+PEERS, PEERS_EACH = 8, 2                # of them on /ws/peer (27.4)
 
 
 class Server:
     def __init__(self, app):
         self.app = app
-        self.strangers: Counter = Counter()
+        self._places, self._peers = Places(STRANGERS_EACH), Places(PEERS_EACH)
+        self.strangers = self._places.count
         self._runner: web.AppRunner | None = None
 
     async def start(self, path: str) -> None:
         site = web.Application()
         site.router.add_get("/ws/rpc", self._rpc, allow_head=False)
-        site.router.add_get("/ws/{kind:term|screen}", self._socket, allow_head=False)
+        site.router.add_get("/ws/{kind:term|screen|talk}", self._socket, allow_head=False)
+        site.router.add_get("/ws/peer", self._peer, allow_head=False)
         site.router.add_get("/dl/{token}", self.app.transfers.serve)
         site.router.add_put("/up/{token}", self.app.transfers.serve)
         # handler_cancellation: a lost connection ends its handler at once, whatever it waits for
@@ -40,60 +46,77 @@ class Server:
         if self._runner:
             await self._runner.cleanup()
 
-    async def _admit(self, request: web.Request) -> tuple[Socket, str, "_Slot"]:
-        """A place among the strangers and the open WebSocket, or a refusal before it is one."""
+    async def _admit(self, request: web.Request, pages: list[str] | None = None) -> tuple[Socket, str, list]:
+        """A place among the strangers and the open WebSocket, or a refusal before it is one. pages: the origins of
+        the socket of the other PCs, which has places of its own besides."""
         origin, addr = request.headers.get("Origin", ""), request.headers.get("X-Vpc-Addr", "")
-        if origin not in self.app.config["origins"]:
+        if origin not in (pages or origins(self.app.config)):
             raise web.HTTPForbidden()
-        house = household(addr)
-        places = STRANGERS if self.app.known.has(house) else STRANGERS - KEPT
-        if self.app.off or not self.app.root.up or self.strangers.total() >= places \
-                or self.strangers[house] >= STRANGERS_EACH:
+        if self.app.off or self.app.stopping or not self.app.root.up:
             raise web.HTTPServiceUnavailable()
-        slot, ws = _Slot(self.strangers, house), Socket()
+        slots = self._take(household(addr), pages is not None)
+        ws = Socket()
+        ws.on_proven = lambda: _free(slots)
         try:
             await ws.prepare(request)
         except BaseException:
-            slot.free()
+            _free(slots)
             raise
-        return ws, addr, slot
+        for slot in slots:
+            slot.ws = ws
+        return ws, addr, slots
+
+    def _take(self, house: str, peer: bool) -> list:
+        known = self.app.known.has(house)
+        wanted = [(self._peers, PEERS, lambda other: True)] if peer else []
+        wanted.append((self._places, STRANGERS if known else STRANGERS - KEPT,
+                       lambda other: known or not self.app.known.has(other)))
+        # every table is asked before one takes, because taking may cut: whom one refuses cuts nobody's silent socket
+        if not all(table.fits(house, most, spare) for table, most, spare in wanted):
+            raise web.HTTPServiceUnavailable()
+        return [table.take(house, most, spare) for table, most, spare in wanted]
 
     async def _rpc(self, request: web.Request) -> web.StreamResponse:
-        ws, addr, slot = await self._admit(request)
+        ws, addr, slots = await self._admit(request)
         session = Session(self.app, ws, addr, request.headers["Origin"])
         sending = self.app.spawn(session.out.run())
         try:
             if await Handshake(session).run():
-                slot.free()
                 await session.serve()
         finally:
-            slot.free()
+            _free(slots)
             sending.cancel()
             self.app.spawn(session.gone())          # on its own: this handler may be cancelled a second time
         await ws.close()
         return ws
 
     async def _socket(self, request: web.Request) -> web.StreamResponse:
-        ws, _, slot = await self._admit(request)
-
-        def trusted() -> None:
-            ws.trusted()
-            slot.free()
+        ws, _, slots = await self._admit(request)
         try:
-            await self.app.sockets.serve(ws, request.match_info["kind"], trusted)
+            await self.app.sockets.serve(ws, request.match_info["kind"], ws.trusted)
         finally:
-            slot.free()
+            _free(slots)
         return ws
 
+    async def _peer(self, request: web.Request) -> web.StreamResponse:
+        """Another PC (27.4). app.peers checks who it is and calls ws.trusted() when it knows."""
+        if self.app.peers is None:
+            raise web.HTTPNotFound()
+        ws, addr, slots = await self._admit(request, [f"https://{self.app.config['host']}"])
+        watch = self.app.spawn(self._prove(ws))
+        try:
+            await self.app.peers.serve(ws, addr)
+        finally:
+            watch.cancel()
+            _free(slots)
+        return ws
 
-class _Slot:
-    def __init__(self, strangers: Counter, house: str):
-        self.strangers, self.house, self.taken = strangers, house, True
-        strangers[house] += 1
+    async def _prove(self, ws: Socket) -> None:
+        await self.app.clock.sleep(FIRST)           # so long it has for its first right message
+        if not ws.proven:
+            await ws.close(code=CLOSE_NO_AUTH)
 
-    def free(self) -> None:
-        if self.taken:
-            self.taken = False
-            self.strangers[self.house] -= 1
-            if not self.strangers[self.house]:
-                del self.strangers[self.house]
+
+def _free(slots) -> None:
+    for slot in slots:
+        slot.free()

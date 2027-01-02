@@ -21,12 +21,13 @@ export type CodeAnswer = { result: 'ok' | 'failed' | 'pending' | 'gone'; screen:
 export type GithubAnswer = { state: 'ok' | 'failed' | 'pending' | 'gone'; user: string | null; screen: string };
 
 /**
- * Where a Claude login stands. `since` (ms): he waits for the sign-in page. `url` is lost with a reload of the page: only the step and the
- * address are kept, never a code.
+ * Where a Claude login stands. `since` (ms): he waits for the PC, for the sign-in page or for what it says to the code. `url` is lost with a
+ * reload of the page: only the step and the address are kept, never a code. `renewing`: a new sign-in page is on its way, with which the PC ends
+ * the login of the one before.
  */
 export type ClaudeLogin =
   | { step: 'email'; email: string; since?: number; failed?: { msg: string; screen: string } }
-  | { step: 'code'; email: string; url: string | null }
+  | { step: 'code'; email: string; url: string | null; since?: number; renewing?: boolean }
   | { step: 'over'; email: string; answer: CodeAnswer };
 /** `until` in ms: GitHub takes a code for 15 minutes. */
 export type GithubLogin = { step: 'code'; code: string; url: string; until: number } | { step: 'over'; answer: GithubAnswer };

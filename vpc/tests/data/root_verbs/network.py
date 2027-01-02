@@ -3,6 +3,7 @@
 
 import base64
 import json
+import subprocess
 
 import pytest
 
@@ -74,6 +75,20 @@ def shown(uuid, **values) -> dict:
     }
 
 
+# girni as nmcli 1.36.6 printed it on 24 December 2026, ids and the address of the USB port changed: no Wi-Fi card, one
+# cable with its own address, an unused USB port, a port without a cable, the bridges and container ends of Docker
+_GIRNI_PORTS = """eth0:ethernet:connected:538116d1-bd7d-39ec-bd21-28583b122638
+br-1973f3d40ab2:bridge:connected:11111111-1111-4111-8111-111111111111
+br-6c575c22c8a4:bridge:connected (externally):22222222-2222-4222-8222-222222222222
+docker0:bridge:connected:33333333-3333-4333-8333-333333333333
+enx0200000000aa:ethernet:disconnected:
+eno1:ethernet:unavailable:
+veth0921775:ethernet:unmanaged:
+veth0b94601:ethernet:unmanaged:
+lo:loopback:unmanaged:
+"""
+GIRNI = [DEVICE, POINT, {"argv": nmcli.PORTS, "out": _GIRNI_PORTS}, profiles(home="", cable="eth0"), *routes("eth0")]
+
 # mercy as it is: Wi-Fi alone. And with a cable beside it
 ALONE = [DEVICE, POINT, profiles(), ports(), *routes("wlp13s0"), radio(), blocked()]
 BOTH = [
@@ -109,6 +124,34 @@ def writes(it) -> list[list[str]]:
 async def made(it) -> None:
     """Waits until the change is applied and waits for Keep."""
     await it.settle(lambda: states(it)[-1:] == ["pending"])
+
+
+# NetworkManager's own reader of keyfiles, the one its daemon uses. It is a module of the system (no venv has `gi`), and
+# `nmcli --offline`, the other way to it, is not there before 1.38
+_KEYFILE = """
+import json, sys, gi
+gi.require_version("NM", "1.0")
+from gi.repository import GLib, NM
+file = GLib.KeyFile()
+file.load_from_bytes(GLib.Bytes.new(sys.stdin.buffer.read()), GLib.KeyFileFlags.NONE)
+found = NM.keyfile_read(file, "/tmp", NM.KeyfileHandlerFlags.NONE, None, None)
+found.verify()
+own, wifi, secret = found.get_setting_connection(), found.get_setting_wireless(), found.get_setting_wireless_security()
+print(json.dumps({
+    "uuid": own.get_uuid(), "autoconnect": own.get_autoconnect(), "ssid": list(wifi.get_ssid().get_data()),
+    "mode": wifi.get_mode(), "method": found.get_setting_ip4_config().get_method(),
+    "key-mgmt": secret and secret.get_key_mgmt(), "psk": secret and secret.get_psk()}))
+"""
+
+
+def nm_reads(data: bytes) -> dict:
+    """What NetworkManager takes a keyfile to say. Fails the test when it does not take it."""
+    argv = ["/usr/bin/python3", "-I", "-B", "-c", _KEYFILE]
+    done = subprocess.run(argv, input=data, capture_output=True, timeout=30)
+    if b"Namespace NM not available" in done.stderr:
+        pytest.skip("gir1.2-nm-1.0 is not installed")
+    assert done.returncode == 0, done.stderr.decode()[-500:]
+    return json.loads(done.stdout)
 
 
 @pytest.fixture

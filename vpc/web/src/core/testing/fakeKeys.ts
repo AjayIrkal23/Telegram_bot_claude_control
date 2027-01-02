@@ -15,6 +15,24 @@ export async function verify(pub: Bytes, sig: string, data: Bytes): Promise<bool
   return crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, key, unb64u(sig), data);
 }
 
+/** The login PC's key for passes (25.3). */
+export async function makeLoginKey(): Promise<{ priv: CryptoKey; pub: Bytes }> {
+  const pair = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+  return { priv: pair.privateKey, pub: new Uint8Array(await crypto.subtle.exportKey('raw', pair.publicKey)) };
+}
+
+export const signWith = async (key: CryptoKey, data: Bytes): Promise<string> =>
+  b64u(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key, data));
+
+/** The name and password of a `login` (25.2), bound to the nonce of the socket and to the browser's key. */
+export async function unsealLogin(root: RootKey, nonce: Bytes, host: string, pub: Bytes, seal: Seal): Promise<Record<string, unknown>> {
+  const eph = await crypto.subtle.importKey('raw', unb64u(seal.epk), { name: 'ECDH', namedCurve: 'P-256' }, false, []);
+  const ikm = new Uint8Array(await crypto.subtle.deriveBits({ name: 'ECDH', public: eph }, root.priv, 256));
+  const plain = await crypto.subtle.decrypt(
+    { name: 'AES-GCM', iv: unb64u(seal.iv), additionalData: lp('vpc1 login', host, pub) }, await hkdf(ikm, nonce, 'vpc1 login'), unb64u(seal.ct));
+  return JSON.parse(new TextDecoder().decode(plain));
+}
+
 async function hkdf(ikm: Bytes, salt: Bytes, info: string): Promise<CryptoKey> {
   const base = await crypto.subtle.importKey('raw', ikm, 'HKDF', false, ['deriveKey']);
   return crypto.subtle.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt, info: utf8(info) }, base,

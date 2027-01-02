@@ -1,0 +1,284 @@
+{
+ "src/areas/terminal/commands/CommandSheet.tsx#row/Button.onClick[1]": [
+  {"pc": "mercy","id": "vpc.prefs.set","args": {"key": "term.cmd.all","value": "[{\"name\":\"df -h\",\"text\":\"df -h\"}]"}},
+  {"pc": "mercy","id": "vpc.prefs.set","args": {"key": "term.cmd.all","value": "[{\"name\":\"Everything that is new\",\"text\":\"git log --oneline --since=yesterday --all\"}]"}}
+ ],
+ "src/areas/terminal/desk/Chooser.tsx#Choices/Button.onClick[0]": [
+  {"pc": "mercy","id": "term.folders","args": {}}
+ ],
+ "src/areas/terminal/desk/Chooser.tsx#Chooser/Segmented.onChange[0]": [
+  {"pc": "mercy","id": "term.folders","args": {}},
+  {"pc": "girni","id": "term.folders","args": {}},
+  null
+ ],
+ "src/areas/terminal/desk/Desk.tsx#Desk/Button.onClick[0]": [
+  {"pc": "mercy","id": "term.folders","args": {}},
+  null
+ ],
+ "src/areas/terminal/desk/Desk.tsx#Desk/Button.onClick[1]": [
+  {"pc": "mercy","id": "term.folders","args": {}}
+ ],
+ "src/areas/terminal/desk/Desk.tsx#Desk/Button.onClick[3]": [
+  {"pc": "mercy","id": "term.folders","args": {}},
+  null
+ ],
+ "src/areas/terminal/desk/Desk.tsx#Desk/Button.onClick[4]": [
+  {"pc": "mercy","id": "term.folders","args": {}}
+ ],
+ "src/areas/terminal/desk/Desk.tsx#Desk/List.onNew[0]": [
+  {"pc": "mercy","id": "term.folders","args": {}}
+ ],
+ "src/areas/terminal/desk/Desk.tsx#Desk/List.onOpen[0]": [
+  {"pc": "mercy","id": "term.attach","args": {"id": "t00000001","cols": 61,"rows": 40}},
+  {"pc": "mercy","id": "term.root.attach","args": {"id": "t00000002","cols": 61,"rows": 40}},
+  {"pc": "mercy","id": "term.new","args": {"cols": 80,"rows": 24,"folder": "/etc"}},
+  {"pc": "mercy","id": "term.attach","args": {"id": "t00000009","cols": 61,"rows": 40}},
+  {"pc": "mercy","id": "term.new","args": {"cols": 80,"rows": 24,"folder": "/home/mercy/CODE_FILES/face_detect"}},
+  {"pc": "mercy","id": "term.new","args": {"cols": 80,"rows": 24,"folder": "/home/mercy/CODE_FILES/rokotoko/server"}},
+  {"pc": "mercy","id": "term.attach","args": {"id": "t00000004","cols": 61,"rows": 40}},
+  {"pc": "mercy","id": "term.root.attach","args": {"id": "t00000001","cols": 61,"rows": 40}},
+  {"pc": "mercy","id": "term.attach","args": {"id": "t00000003","cols": 61,"rows": 40}},
+  {"pc": "mercy","id": "term.new","args": {"cols": 80,"rows": 24,"folder": "/var/log"}},
+  {"pc": "mercy","id": "term.attach","args": {"id": "t00000010","cols": 61,"rows": 40}},
+  {"pc": "mercy","id": "term.attach","args": {"id": "t00000011","cols": 61,"rows": 40}},
+  {"pc": "mercy","id": "term.attach","args": {"id": "t00000012","cols": 61,"rows": 40}},
+  null,
+  {"pc": "mercy","id": "term.attach","args": {"id": "t00000015","cols": 61,"rows": 40}}
+ ],
+ "src/areas/terminal/desk/Desk.tsx#Desk/NewSheet.onDone[0]": [
+  {"pc": "mercy","id": "term.new","args": {"cols": 80,"rows": 24}},
+  {"pc": "mercy","id": "term.attach","args": {"id": "t00000009","cols": 61,"rows": 40}},
+  {"pc": "mercy","id": "term.root.new","args": {"cols": 80,"rows": 24}},
+  {"pc": "mercy","id": "term.root.attach","args": {"id": "t00000009","cols": 61,"rows": 40}}
+ ],
+ "src/areas/terminal/desk/Desk.tsx#Desk/TerminalPane.onBack[0]": [
+  {"pc": "mercy","id": "term.folders","args": {}},
+  null
+ ],
+ "src/areas/terminal/desk/Desk.tsx#Desk/TerminalPane.onBack[1]": [
+  {"pc": "mercy","id": "term.folders","args": {}},
+  null
+ ],
+ "src/areas/terminal/desk/Desk.tsx#Desk/TerminalPane.onFocus[0]": [
+  {"pc": "mercy","id": "term.attach","args": {"id": "t00000001","cols": 203,"rows": 41}},
+  {"pc": "mercy","id": "term.root.attach","args": {"id": "t00000002","cols": 203,"rows": 41}},
+  {"pc": "mercy","id": "term.new","args": {"cols": 80,"rows": 24}},
+  {"pc": "mercy","id": "term.attach","args": {"id": "t00000009","cols": 203,"rows": 41}},
+  {"pc": "mercy","id": "term.attach","args": {"id": "t00000004","cols": 203,"rows": 41}},
+  {"pc": "mercy","id": "term.attach","args": {"id": "t00000015","cols": 203,"rows": 41}},
+  {"pc": "mercy","id": "term.root.attach","args": {"id": "t00000002","cols": 157,"rows": 41}},
+  {"pc": "mercy","id": "term.attach","args": {"id": "t00000004","cols": 157,"rows": 41}},
+  {"pc": "mercy","id": "term.folders","args": {}},
+  {"pc": "mercy","id": "term.attach","args": {"id": "t00000003","cols": 157,"rows": 41}},
+  null,
+  {"pc": "mercy","id": "term.root.attach","args": {"id": "t00000002","cols": 100,"rows": 41}},
+  {"pc": "mercy","id": "term.attach","args": {"id": "t00000004","cols": 100,"rows": 41}},
+  {"pc": "mercy","id": "term.attach","args": {"id": "t00000009","cols": 100,"rows": 41}}
+ ],
+ "src/areas/terminal/desk/Desk.tsx#Desk/TerminalPane.onFocus[1]": [
+  {"pc": "mercy","id": "term.root.attach","args": {"id": "t00000002","cols": 100,"rows": 41}},
+  {"pc": "mercy","id": "term.attach","args": {"id": "t00000003","cols": 100,"rows": 41}},
+  {"pc": "mercy","id": "term.attach","args": {"id": "t00000004","cols": 100,"rows": 41}},
+  {"pc": "mercy","id": "term.new","args": {"cols": 80,"rows": 24}},
+  {"pc": "mercy","id": "term.attach","args": {"id": "t00000009","cols": 100,"rows": 41}}
+ ],
+ "src/areas/terminal/desk/Desk.tsx#Desk/TerminalPane.onGone[0]": [
+  {"pc": "mercy","id": "term.close","args": {"id": "t00000004","everything": false}},
+  {"pc": "mercy","id": "term.attach","args": {"id": "t00000003","cols": 203,"rows": 41}},
+  {"pc": "mercy","id": "term.close","args": {"id": "t00000001","everything": false}},
+  {"pc": "mercy","id": "term.attach","args": {"id": "t00000004","cols": 61,"rows": 40}},
+  {"pc": "mercy","id": "term.folders","args": {}},
+  {"pc": "mercy","id": "term.attach","args": {"id": "t00000004","cols": 203,"rows": 41}},
+  {"pc": "mercy","id": "term.attach","args": {"id": "t00000004","cols": 100,"rows": 41}},
+  {"pc": "mercy","id": "term.root.close","args": {"id": "t00000002","everything": false}},
+  {"pc": "mercy","id": "term.attach","args": {"id": "t00000001","cols": 61,"rows": 40}}
+ ],
+ "src/areas/terminal/desk/Desk.tsx#Desk/TerminalPane.onGone[1]": [
+  {"pc": "mercy","id": "term.folders","args": {}},
+  null
+ ],
+ "src/areas/terminal/desk/Desk.tsx#Desk/TerminalPane.onOwnKey[0]": [
+  {"pc": "mercy","id": "term.root.attach","args": {"id": "t00000002","cols": 157,"rows": 41}}
+ ],
+ "src/areas/terminal/desk/Desk.tsx#Desk/TerminalPane.onOwnKey[1]": [
+  {"pc": "mercy","id": "term.root.attach","args": {"id": "t00000002","cols": 100,"rows": 41}}
+ ],
+ "src/areas/terminal/desk/Desk.tsx#Desk/TerminalPane.onPrinted[0]": [
+  {"pc": "mercy","id": "term.attach","args": {"id": "t00000004","cols": 157,"rows": 41}}
+ ],
+ "src/areas/terminal/emulator/touch.ts#bindTouch/host.on:GESTURE[0]": [
+  {"pc": "mercy","id": "term.history","args": {"id": "t00000001","lines": 1000}}
+ ],
+ "src/areas/terminal/emulator/touch.ts#bindTouch/host.on:touchmove[0]": [
+  {"pc": "mercy","id": "term.history","args": {"id": "t00000001","lines": 1000}}
+ ],
+ "src/areas/terminal/history/History.tsx#History/ErrorState.onRetry[0]": [
+  {"pc": "mercy","id": "term.history","args": {"id": "t00000001","lines": 1000}}
+ ],
+ "src/areas/terminal/history/History.tsx#History/div.onKeyDown[0]": [
+  {"pc": "mercy","id": "term.history","args": {"id": "t00000001","lines": 10000}},
+  null
+ ],
+ "src/areas/terminal/history/History.tsx#History/input.onChange[0]": [
+  {"pc": "mercy","id": "term.history","args": {"id": "t00000001","lines": 10000}}
+ ],
+ "src/areas/terminal/history/Lines.tsx#Lines/div.onScroll[0]": [
+  {"pc": "mercy","id": "term.history","args": {"id": "t00000004","lines": 10000}},
+  {"pc": "mercy","id": "term.history","args": {"id": "t00000001","lines": 1000}},
+  {"pc": "mercy","id": "term.history","args": {"id": "t00000001","lines": 10000}},
+  {"pc": "mercy","id": "term.history","args": {"id": "t00000004","lines": 1000}},
+  null,
+  {"pc": "mercy","id": "term.root.history","args": {"id": "t00000002","lines": 1000}},
+  {"pc": "mercy","id": "term.root.history","args": {"id": "t00000002","lines": 10000}}
+ ],
+ "src/areas/terminal/keys/EditKeys.tsx#EditKeys/Button.onClick[0]": [
+  {"pc": "mercy","id": "vpc.prefs.set","args": {"key": "term.keys","value": "null"}},
+  {"pc": "girni","id": "vpc.prefs.set","args": {"key": "term.keys","value": "null"}}
+ ],
+ "src/areas/terminal/keys/EditKeys.tsx#EditKeys/Button.onClick[1]": [
+  {"pc": "mercy","id": "vpc.prefs.set","args": {"key": "term.keys","value": "{\"first\":[\"Tab\",\"Esc\",\"ctrl\",\"alt\",\"Left\",\"Down\",\"Up\",\"Right\",\"BackTab\",\"NewLine\",\"paste\",\"commands\"],\"second\":[\"|\",\"/\",\"~\",\"-\",\"_\",\"*\",\"Home\",\"End\",\"PgUp\",\"PgDn\",\"select\",\"hide\"]}"}},
+  {"pc": "girni","id": "vpc.prefs.set","args": {"key": "term.keys","value": "{\"first\":[\"Tab\",\"Esc\",\"ctrl\",\"alt\",\"Left\",\"Down\",\"Up\",\"Right\",\"BackTab\",\"NewLine\",\"paste\",\"commands\"],\"second\":[\"|\",\"/\",\"~\",\"-\",\"_\",\"*\",\"Home\",\"End\",\"PgUp\",\"PgDn\",\"select\",\"hide\"]}"}},
+  {"pc": "mercy","id": "vpc.prefs.set","args": {"key": "term.keys","value": "{\"first\":[\"Esc\",\"ctrl\",\"Tab\",\"alt\",\"Left\",\"Down\",\"Up\",\"Right\",\"BackTab\",\"NewLine\",\"paste\",\"commands\"],\"second\":[\"|\",\"/\",\"~\",\"-\",\"_\",\"*\",\"Home\",\"End\",\"PgUp\",\"PgDn\",\"select\",\"hide\"]}"}},
+  {"pc": "girni","id": "vpc.prefs.set","args": {"key": "term.keys","value": "{\"first\":[\"Esc\",\"ctrl\",\"Tab\",\"alt\",\"Left\",\"Down\",\"Up\",\"Right\",\"BackTab\",\"NewLine\",\"paste\",\"commands\"],\"second\":[\"|\",\"/\",\"~\",\"-\",\"_\",\"*\",\"Home\",\"End\",\"PgUp\",\"PgDn\",\"select\",\"hide\"]}"}},
+  {"pc": "mercy","id": "vpc.prefs.set","args": {"key": "term.keys","value": "{\"first\":[\"Esc\",\"Tab\",\"alt\",\"ctrl\",\"Left\",\"Down\",\"Up\",\"Right\",\"BackTab\",\"NewLine\",\"paste\",\"commands\"],\"second\":[\"|\",\"/\",\"~\",\"-\",\"_\",\"*\",\"Home\",\"End\",\"PgUp\",\"PgDn\",\"select\",\"hide\"]}"}},
+  {"pc": "girni","id": "vpc.prefs.set","args": {"key": "term.keys","value": "{\"first\":[\"Esc\",\"Tab\",\"alt\",\"ctrl\",\"Left\",\"Down\",\"Up\",\"Right\",\"BackTab\",\"NewLine\",\"paste\",\"commands\"],\"second\":[\"|\",\"/\",\"~\",\"-\",\"_\",\"*\",\"Home\",\"End\",\"PgUp\",\"PgDn\",\"select\",\"hide\"]}"}},
+  {"pc": "mercy","id": "vpc.prefs.set","args": {"key": "term.keys","value": "{\"first\":[\"Esc\",\"Tab\",\"ctrl\",\"Left\",\"alt\",\"Down\",\"Up\",\"Right\",\"BackTab\",\"NewLine\",\"paste\",\"commands\"],\"second\":[\"|\",\"/\",\"~\",\"-\",\"_\",\"*\",\"Home\",\"End\",\"PgUp\",\"PgDn\",\"select\",\"hide\"]}"}},
+  {"pc": "girni","id": "vpc.prefs.set","args": {"key": "term.keys","value": "{\"first\":[\"Esc\",\"Tab\",\"ctrl\",\"Left\",\"alt\",\"Down\",\"Up\",\"Right\",\"BackTab\",\"NewLine\",\"paste\",\"commands\"],\"second\":[\"|\",\"/\",\"~\",\"-\",\"_\",\"*\",\"Home\",\"End\",\"PgUp\",\"PgDn\",\"select\",\"hide\"]}"}},
+  {"pc": "mercy","id": "vpc.prefs.set","args": {"key": "term.keys","value": "{\"first\":[\"Esc\",\"Tab\",\"ctrl\",\"alt\",\"Down\",\"Left\",\"Up\",\"Right\",\"BackTab\",\"NewLine\",\"paste\",\"commands\"],\"second\":[\"|\",\"/\",\"~\",\"-\",\"_\",\"*\",\"Home\",\"End\",\"PgUp\",\"PgDn\",\"select\",\"hide\"]}"}},
+  {"pc": "girni","id": "vpc.prefs.set","args": {"key": "term.keys","value": "{\"first\":[\"Esc\",\"Tab\",\"ctrl\",\"alt\",\"Down\",\"Left\",\"Up\",\"Right\",\"BackTab\",\"NewLine\",\"paste\",\"commands\"],\"second\":[\"|\",\"/\",\"~\",\"-\",\"_\",\"*\",\"Home\",\"End\",\"PgUp\",\"PgDn\",\"select\",\"hide\"]}"}},
+  {"pc": "mercy","id": "vpc.prefs.set","args": {"key": "term.keys","value": "{\"first\":[\"Esc\",\"Tab\",\"ctrl\",\"alt\",\"Left\",\"Up\",\"Down\",\"Right\",\"BackTab\",\"NewLine\",\"paste\",\"commands\"],\"second\":[\"|\",\"/\",\"~\",\"-\",\"_\",\"*\",\"Home\",\"End\",\"PgUp\",\"PgDn\",\"select\",\"hide\"]}"}},
+  {"pc": "girni","id": "vpc.prefs.set","args": {"key": "term.keys","value": "{\"first\":[\"Esc\",\"Tab\",\"ctrl\",\"alt\",\"Left\",\"Up\",\"Down\",\"Right\",\"BackTab\",\"NewLine\",\"paste\",\"commands\"],\"second\":[\"|\",\"/\",\"~\",\"-\",\"_\",\"*\",\"Home\",\"End\",\"PgUp\",\"PgDn\",\"select\",\"hide\"]}"}},
+  {"pc": "mercy","id": "vpc.prefs.set","args": {"key": "term.keys","value": "{\"first\":[\"Esc\",\"Tab\",\"ctrl\",\"alt\",\"Left\",\"Down\",\"Right\",\"Up\",\"BackTab\",\"NewLine\",\"paste\",\"commands\"],\"second\":[\"|\",\"/\",\"~\",\"-\",\"_\",\"*\",\"Home\",\"End\",\"PgUp\",\"PgDn\",\"select\",\"hide\"]}"}},
+  {"pc": "girni","id": "vpc.prefs.set","args": {"key": "term.keys","value": "{\"first\":[\"Esc\",\"Tab\",\"ctrl\",\"alt\",\"Left\",\"Down\",\"Right\",\"Up\",\"BackTab\",\"NewLine\",\"paste\",\"commands\"],\"second\":[\"|\",\"/\",\"~\",\"-\",\"_\",\"*\",\"Home\",\"End\",\"PgUp\",\"PgDn\",\"select\",\"hide\"]}"}},
+  {"pc": "mercy","id": "vpc.prefs.set","args": {"key": "term.keys","value": "{\"first\":[\"Esc\",\"Tab\",\"ctrl\",\"alt\",\"Left\",\"Down\",\"Up\",\"BackTab\",\"Right\",\"NewLine\",\"paste\",\"commands\"],\"second\":[\"|\",\"/\",\"~\",\"-\",\"_\",\"*\",\"Home\",\"End\",\"PgUp\",\"PgDn\",\"select\",\"hide\"]}"}},
+  {"pc": "girni","id": "vpc.prefs.set","args": {"key": "term.keys","value": "{\"first\":[\"Esc\",\"Tab\",\"ctrl\",\"alt\",\"Left\",\"Down\",\"Up\",\"BackTab\",\"Right\",\"NewLine\",\"paste\",\"commands\"],\"second\":[\"|\",\"/\",\"~\",\"-\",\"_\",\"*\",\"Home\",\"End\",\"PgUp\",\"PgDn\",\"select\",\"hide\"]}"}},
+  {"pc": "mercy","id": "vpc.prefs.set","args": {"key": "term.keys","value": "{\"first\":[\"Esc\",\"Tab\",\"ctrl\",\"alt\",\"Left\",\"Down\",\"Up\",\"Right\",\"NewLine\",\"BackTab\",\"paste\",\"commands\"],\"second\":[\"|\",\"/\",\"~\",\"-\",\"_\",\"*\",\"Home\",\"End\",\"PgUp\",\"PgDn\",\"select\",\"hide\"]}"}},
+  {"pc": "girni","id": "vpc.prefs.set","args": {"key": "term.keys","value": "{\"first\":[\"Esc\",\"Tab\",\"ctrl\",\"alt\",\"Left\",\"Down\",\"Up\",\"Right\",\"NewLine\",\"BackTab\",\"paste\",\"commands\"],\"second\":[\"|\",\"/\",\"~\",\"-\",\"_\",\"*\",\"Home\",\"End\",\"PgUp\",\"PgDn\",\"select\",\"hide\"]}"}},
+  {"pc": "mercy","id": "vpc.prefs.set","args": {"key": "term.keys","value": "{\"first\":[\"Esc\",\"Tab\",\"ctrl\",\"alt\",\"Left\",\"Down\",\"Up\",\"Right\",\"BackTab\",\"paste\",\"NewLine\",\"commands\"],\"second\":[\"|\",\"/\",\"~\",\"-\",\"_\",\"*\",\"Home\",\"End\",\"PgUp\",\"PgDn\",\"select\",\"hide\"]}"}},
+  {"pc": "girni","id": "vpc.prefs.set","args": {"key": "term.keys","value": "{\"first\":[\"Esc\",\"Tab\",\"ctrl\",\"alt\",\"Left\",\"Down\",\"Up\",\"Right\",\"BackTab\",\"paste\",\"NewLine\",\"commands\"],\"second\":[\"|\",\"/\",\"~\",\"-\",\"_\",\"*\",\"Home\",\"End\",\"PgUp\",\"PgDn\",\"select\",\"hide\"]}"}},
+  {"pc": "mercy","id": "vpc.prefs.set","args": {"key": "term.keys","value": "{\"first\":[\"Esc\",\"Tab\",\"ctrl\",\"alt\",\"Left\",\"Down\",\"Up\",\"Right\",\"BackTab\",\"NewLine\",\"commands\",\"paste\"],\"second\":[\"|\",\"/\",\"~\",\"-\",\"_\",\"*\",\"Home\",\"End\",\"PgUp\",\"PgDn\",\"select\",\"hide\"]}"}},
+  {"pc": "girni","id": "vpc.prefs.set","args": {"key": "term.keys","value": "{\"first\":[\"Esc\",\"Tab\",\"ctrl\",\"alt\",\"Left\",\"Down\",\"Up\",\"Right\",\"BackTab\",\"NewLine\",\"commands\",\"paste\"],\"second\":[\"|\",\"/\",\"~\",\"-\",\"_\",\"*\",\"Home\",\"End\",\"PgUp\",\"PgDn\",\"select\",\"hide\"]}"}}
+ ],
+ "src/areas/terminal/keys/EditKeys.tsx#EditKeys/Button.onClick[2]": [
+  {"pc": "mercy","id": "vpc.prefs.set","args": {"key": "term.keys","value": "{\"first\":[\"Tab\",\"Esc\",\"ctrl\",\"alt\",\"Left\",\"Down\",\"Up\",\"Right\",\"BackTab\",\"NewLine\",\"paste\",\"commands\"],\"second\":[\"|\",\"/\",\"~\",\"-\",\"_\",\"*\",\"Home\",\"End\",\"PgUp\",\"PgDn\",\"select\",\"hide\"]}"}},
+  {"pc": "girni","id": "vpc.prefs.set","args": {"key": "term.keys","value": "{\"first\":[\"Tab\",\"Esc\",\"ctrl\",\"alt\",\"Left\",\"Down\",\"Up\",\"Right\",\"BackTab\",\"NewLine\",\"paste\",\"commands\"],\"second\":[\"|\",\"/\",\"~\",\"-\",\"_\",\"*\",\"Home\",\"End\",\"PgUp\",\"PgDn\",\"select\",\"hide\"]}"}},
+  {"pc": "mercy","id": "vpc.prefs.set","args": {"key": "term.keys","value": "{\"first\":[\"Esc\",\"ctrl\",\"Tab\",\"alt\",\"Left\",\"Down\",\"Up\",\"Right\",\"BackTab\",\"NewLine\",\"paste\",\"commands\"],\"second\":[\"|\",\"/\",\"~\",\"-\",\"_\",\"*\",\"Home\",\"End\",\"PgUp\",\"PgDn\",\"select\",\"hide\"]}"}},
+  {"pc": "girni","id": "vpc.prefs.set","args": {"key": "term.keys","value": "{\"first\":[\"Esc\",\"ctrl\",\"Tab\",\"alt\",\"Left\",\"Down\",\"Up\",\"Right\",\"BackTab\",\"NewLine\",\"paste\",\"commands\"],\"second\":[\"|\",\"/\",\"~\",\"-\",\"_\",\"*\",\"Home\",\"End\",\"PgUp\",\"PgDn\",\"select\",\"hide\"]}"}},
+  {"pc": "mercy","id": "vpc.prefs.set","args": {"key": "term.keys","value": "{\"first\":[\"Esc\",\"Tab\",\"alt\",\"ctrl\",\"Left\",\"Down\",\"Up\",\"Right\",\"BackTab\",\"NewLine\",\"paste\",\"commands\"],\"second\":[\"|\",\"/\",\"~\",\"-\",\"_\",\"*\",\"Home\",\"End\",\"PgUp\",\"PgDn\",\"select\",\"hide\"]}"}},
+  {"pc": "girni","id": "vpc.prefs.set","args": {"key": "term.keys","value": "{\"first\":[\"Esc\",\"Tab\",\"alt\",\"ctrl\",\"Left\",\"Down\",\"Up\",\"Right\",\"BackTab\",\"NewLine\",\"paste\",\"commands\"],\"second\":[\"|\",\"/\",\"~\",\"-\",\"_\",\"*\",\"Home\",\"End\",\"PgUp\",\"PgDn\",\"select\",\"hide\"]}"}},
+  {"pc": "mercy","id": "vpc.prefs.set","args": {"key": "term.keys","value": "{\"first\":[\"Esc\",\"Tab\",\"ctrl\",\"Left\",\"alt\",\"Down\",\"Up\",\"Right\",\"BackTab\",\"NewLine\",\"paste\",\"commands\"],\"second\":[\"|\",\"/\",\"~\",\"-\",\"_\",\"*\",\"Home\",\"End\",\"PgUp\",\"PgDn\",\"select\",\"hide\"]}"}},
+  {"pc": "girni","id": "vpc.prefs.set","args": {"key": "term.keys","value": "{\"first\":[\"Esc\",\"Tab\",\"ctrl\",\"Left\",\"alt\",\"Down\",\"Up\",\"Right\",\"BackTab\",\"NewLine\",\"paste\",\"commands\"],\"second\":[\"|\",\"/\",\"~\",\"-\",\"_\",\"*\",\"Home\",\"End\",\"PgUp\",\"PgDn\",\"select\",\"hide\"]}"}},
+  {"pc": "mercy","id": "vpc.prefs.set","args": {"key": "term.keys","value": "{\"first\":[\"Esc\",\"Tab\",\"ctrl\",\"alt\",\"Left\",\"Up\",\"Down\",\"Right\",\"BackTab\",\"NewLine\",\"paste\",\"commands\"],\"second\":[\"|\",\"/\",\"~\",\"-\",\"_\",\"*\",\"Home\",\"End\",\"PgUp\",\"PgDn\",\"select\",\"hide\"]}"}},
+  {"pc": "girni","id": "vpc.prefs.set","args": {"key": "term.keys","value": "{\"first\":[\"Esc\",\"Tab\",\"ctrl\",\"alt\",\"Left\",\"Up\",\"Down\",\"Right\",\"BackTab\",\"NewLine\",\"paste\",\"commands\"],\"second\":[\"|\",\"/\",\"~\",\"-\",\"_\",\"*\",\"Home\",\"End\",\"PgUp\",\"PgDn\",\"select\",\"hide\"]}"}},
+  {"pc": "mercy","id": "vpc.prefs.set","args": {"key": "term.keys","value": "{\"first\":[\"Esc\",\"Tab\",\"ctrl\",\"alt\",\"Left\",\"Down\",\"Right\",\"Up\",\"BackTab\",\"NewLine\",\"paste\",\"commands\"],\"second\":[\"|\",\"/\",\"~\",\"-\",\"_\",\"*\",\"Home\",\"End\",\"PgUp\",\"PgDn\",\"select\",\"hide\"]}"}},
+  {"pc": "girni","id": "vpc.prefs.set","args": {"key": "term.keys","value": "{\"first\":[\"Esc\",\"Tab\",\"ctrl\",\"alt\",\"Left\",\"Down\",\"Right\",\"Up\",\"BackTab\",\"NewLine\",\"paste\",\"commands\"],\"second\":[\"|\",\"/\",\"~\",\"-\",\"_\",\"*\",\"Home\",\"End\",\"PgUp\",\"PgDn\",\"select\",\"hide\"]}"}},
+  {"pc": "mercy","id": "vpc.prefs.set","args": {"key": "term.keys","value": "{\"first\":[\"Esc\",\"Tab\",\"ctrl\",\"alt\",\"Left\",\"Down\",\"Up\",\"BackTab\",\"Right\",\"NewLine\",\"paste\",\"commands\"],\"second\":[\"|\",\"/\",\"~\",\"-\",\"_\",\"*\",\"Home\",\"End\",\"PgUp\",\"PgDn\",\"select\",\"hide\"]}"}},
+  {"pc": "girni","id": "vpc.prefs.set","args": {"key": "term.keys","value": "{\"first\":[\"Esc\",\"Tab\",\"ctrl\",\"alt\",\"Left\",\"Down\",\"Up\",\"BackTab\",\"Right\",\"NewLine\",\"paste\",\"commands\"],\"second\":[\"|\",\"/\",\"~\",\"-\",\"_\",\"*\",\"Home\",\"End\",\"PgUp\",\"PgDn\",\"select\",\"hide\"]}"}},
+  {"pc": "mercy","id": "vpc.prefs.set","args": {"key": "term.keys","value": "{\"first\":[\"Esc\",\"Tab\",\"ctrl\",\"alt\",\"Left\",\"Down\",\"Up\",\"Right\",\"NewLine\",\"BackTab\",\"paste\",\"commands\"],\"second\":[\"|\",\"/\",\"~\",\"-\",\"_\",\"*\",\"Home\",\"End\",\"PgUp\",\"PgDn\",\"select\",\"hide\"]}"}},
+  {"pc": "girni","id": "vpc.prefs.set","args": {"key": "term.keys","value": "{\"first\":[\"Esc\",\"Tab\",\"ctrl\",\"alt\",\"Left\",\"Down\",\"Up\",\"Right\",\"NewLine\",\"BackTab\",\"paste\",\"commands\"],\"second\":[\"|\",\"/\",\"~\",\"-\",\"_\",\"*\",\"Home\",\"End\",\"PgUp\",\"PgDn\",\"select\",\"hide\"]}"}},
+  {"pc": "mercy","id": "vpc.prefs.set","args": {"key": "term.keys","value": "{\"first\":[\"Esc\",\"Tab\",\"ctrl\",\"alt\",\"Left\",\"Down\",\"Up\",\"Right\",\"BackTab\",\"paste\",\"NewLine\",\"commands\"],\"second\":[\"|\",\"/\",\"~\",\"-\",\"_\",\"*\",\"Home\",\"End\",\"PgUp\",\"PgDn\",\"select\",\"hide\"]}"}},
+  {"pc": "girni","id": "vpc.prefs.set","args": {"key": "term.keys","value": "{\"first\":[\"Esc\",\"Tab\",\"ctrl\",\"alt\",\"Left\",\"Down\",\"Up\",\"Right\",\"BackTab\",\"paste\",\"NewLine\",\"commands\"],\"second\":[\"|\",\"/\",\"~\",\"-\",\"_\",\"*\",\"Home\",\"End\",\"PgUp\",\"PgDn\",\"select\",\"hide\"]}"}},
+  {"pc": "mercy","id": "vpc.prefs.set","args": {"key": "term.keys","value": "{\"first\":[\"Esc\",\"Tab\",\"ctrl\",\"alt\",\"Left\",\"Down\",\"Up\",\"Right\",\"BackTab\",\"NewLine\",\"commands\",\"paste\"],\"second\":[\"|\",\"/\",\"~\",\"-\",\"_\",\"*\",\"Home\",\"End\",\"PgUp\",\"PgDn\",\"select\",\"hide\"]}"}},
+  {"pc": "girni","id": "vpc.prefs.set","args": {"key": "term.keys","value": "{\"first\":[\"Esc\",\"Tab\",\"ctrl\",\"alt\",\"Left\",\"Down\",\"Up\",\"Right\",\"BackTab\",\"NewLine\",\"commands\",\"paste\"],\"second\":[\"|\",\"/\",\"~\",\"-\",\"_\",\"*\",\"Home\",\"End\",\"PgUp\",\"PgDn\",\"select\",\"hide\"]}"}}
+ ],
+ "src/areas/terminal/keys/EditKeys.tsx#EditKeys/Button.onClick[3]": [
+  {"pc": "mercy","id": "vpc.prefs.set","args": {"key": "term.keys","value": "{\"first\":[\"Tab\",\"ctrl\",\"alt\",\"Left\",\"Down\",\"Up\",\"Right\",\"BackTab\",\"NewLine\",\"paste\",\"commands\"],\"second\":[\"|\",\"/\",\"~\",\"-\",\"_\",\"*\",\"Home\",\"End\",\"PgUp\",\"PgDn\",\"select\",\"hide\"]}"}},
+  {"pc": "girni","id": "vpc.prefs.set","args": {"key": "term.keys","value": "{\"first\":[\"Tab\",\"ctrl\",\"alt\",\"Left\",\"Down\",\"Up\",\"Right\",\"BackTab\",\"NewLine\",\"paste\",\"commands\"],\"second\":[\"|\",\"/\",\"~\",\"-\",\"_\",\"*\",\"Home\",\"End\",\"PgUp\",\"PgDn\",\"select\",\"hide\"]}"}},
+  {"pc": "mercy","id": "vpc.prefs.set","args": {"key": "term.keys","value": "{\"first\":[\"Esc\",\"ctrl\",\"alt\",\"Left\",\"Down\",\"Up\",\"Right\",\"BackTab\",\"NewLine\",\"paste\",\"commands\"],\"second\":[\"|\",\"/\",\"~\",\"-\",\"_\",\"*\",\"Home\",\"End\",\"PgUp\",\"PgDn\",\"select\",\"hide\"]}"}},
+  {"pc": "girni","id": "vpc.prefs.set","args": {"key": "term.keys","value": "{\"first\":[\"Esc\",\"ctrl\",\"alt\",\"Left\",\"Down\",\"Up\",\"Right\",\"BackTab\",\"NewLine\",\"paste\",\"commands\"],\"second\":[\"|\",\"/\",\"~\",\"-\",\"_\",\"*\",\"Home\",\"End\",\"PgUp\",\"PgDn\",\"select\",\"hide\"]}"}},
+  {"pc": "mercy","id": "vpc.prefs.set","args": {"key": "term.keys","value": "{\"first\":[\"Esc\",\"Tab\",\"alt\",\"Left\",\"Down\",\"Up\",\"Right\",\"BackTab\",\"NewLine\",\"paste\",\"commands\"],\"second\":[\"|\",\"/\",\"~\",\"-\",\"_\",\"*\",\"Home\",\"End\",\"PgUp\",\"PgDn\",\"select\",\"hide\"]}"}},
+  {"pc": "girni","id": "vpc.prefs.set","args": {"key": "term.keys","value": "{\"first\":[\"Esc\",\"Tab\",\"alt\",\"Left\",\"Down\",\"Up\",\"Right\",\"BackTab\",\"NewLine\",\"paste\",\"commands\"],\"second\":[\"|\",\"/\",\"~\",\"-\",\"_\",\"*\",\"Home\",\"End\",\"PgUp\",\"PgDn\",\"select\",\"hide\"]}"}},
+  {"pc": "mercy","id": "vpc.prefs.set","args": {"key": "term.keys","value": "{\"first\":[\"Esc\",\"Tab\",\"ctrl\",\"Left\",\"Down\",\"Up\",\"Right\",\"BackTab\",\"NewLine\",\"paste\",\"commands\"],\"second\":[\"|\",\"/\",\"~\",\"-\",\"_\",\"*\",\"Home\",\"End\",\"PgUp\",\"PgDn\",\"select\",\"hide\"]}"}},
+  {"pc": "girni","id": "vpc.prefs.set","args": {"key": "term.keys","value": "{\"first\":[\"Esc\",\"Tab\",\"ctrl\",\"Left\",\"Down\",\"Up\",\"Right\",\"BackTab\",\"NewLine\",\"paste\",\"commands\"],\"second\":[\"|\",\"/\",\"~\",\"-\",\"_\",\"*\",\"Home\",\"End\",\"PgUp\",\"PgDn\",\"select\",\"hide\"]}"}},
+  {"pc": "mercy","id": "vpc.prefs.set","args": {"key": "term.keys","value": "{\"first\":[\"Esc\",\"Tab\",\"ctrl\",\"alt\",\"Down\",\"Up\",\"Right\",\"BackTab\",\"NewLine\",\"paste\",\"commands\"],\"second\":[\"|\",\"/\",\"~\",\"-\",\"_\",\"*\",\"Home\",\"End\",\"PgUp\",\"PgDn\",\"select\",\"hide\"]}"}},
+  {"pc": "girni","id": "vpc.prefs.set","args": {"key": "term.keys","value": "{\"first\":[\"Esc\",\"Tab\",\"ctrl\",\"alt\",\"Down\",\"Up\",\"Right\",\"BackTab\",\"NewLine\",\"paste\",\"commands\"],\"second\":[\"|\",\"/\",\"~\",\"-\",\"_\",\"*\",\"Home\",\"End\",\"PgUp\",\"PgDn\",\"select\",\"hide\"]}"}},
+  {"pc": "mercy","id": "vpc.prefs.set","args": {"key": "term.keys","value": "{\"first\":[\"Esc\",\"Tab\",\"ctrl\",\"alt\",\"Left\",\"Up\",\"Right\",\"BackTab\",\"NewLine\",\"paste\",\"commands\"],\"second\":[\"|\",\"/\",\"~\",\"-\",\"_\",\"*\",\"Home\",\"End\",\"PgUp\",\"PgDn\",\"select\",\"hide\"]}"}},
+  {"pc": "girni","id": "vpc.prefs.set","args": {"key": "term.keys","value": "{\"first\":[\"Esc\",\"Tab\",\"ctrl\",\"alt\",\"Left\",\"Up\",\"Right\",\"BackTab\",\"NewLine\",\"paste\",\"commands\"],\"second\":[\"|\",\"/\",\"~\",\"-\",\"_\",\"*\",\"Home\",\"End\",\"PgUp\",\"PgDn\",\"select\",\"hide\"]}"}},
+  {"pc": "mercy","id": "vpc.prefs.set","args": {"key": "term.keys","value": "{\"first\":[\"Esc\",\"Tab\",\"ctrl\",\"alt\",\"Left\",\"Down\",\"Right\",\"BackTab\",\"NewLine\",\"paste\",\"commands\"],\"second\":[\"|\",\"/\",\"~\",\"-\",\"_\",\"*\",\"Home\",\"End\",\"PgUp\",\"PgDn\",\"select\",\"hide\"]}"}},
+  {"pc": "girni","id": "vpc.prefs.set","args": {"key": "term.keys","value": "{\"first\":[\"Esc\",\"Tab\",\"ctrl\",\"alt\",\"Left\",\"Down\",\"Right\",\"BackTab\",\"NewLine\",\"paste\",\"commands\"],\"second\":[\"|\",\"/\",\"~\",\"-\",\"_\",\"*\",\"Home\",\"End\",\"PgUp\",\"PgDn\",\"select\",\"hide\"]}"}},
+  {"pc": "mercy","id": "vpc.prefs.set","args": {"key": "term.keys","value": "{\"first\":[\"Esc\",\"Tab\",\"ctrl\",\"alt\",\"Left\",\"Down\",\"Up\",\"BackTab\",\"NewLine\",\"paste\",\"commands\"],\"second\":[\"|\",\"/\",\"~\",\"-\",\"_\",\"*\",\"Home\",\"End\",\"PgUp\",\"PgDn\",\"select\",\"hide\"]}"}},
+  {"pc": "girni","id": "vpc.prefs.set","args": {"key": "term.keys","value": "{\"first\":[\"Esc\",\"Tab\",\"ctrl\",\"alt\",\"Left\",\"Down\",\"Up\",\"BackTab\",\"NewLine\",\"paste\",\"commands\"],\"second\":[\"|\",\"/\",\"~\",\"-\",\"_\",\"*\",\"Home\",\"End\",\"PgUp\",\"PgDn\",\"select\",\"hide\"]}"}},
+  {"pc": "mercy","id": "vpc.prefs.set","args": {"key": "term.keys","value": "{\"first\":[\"Esc\",\"Tab\",\"ctrl\",\"alt\",\"Left\",\"Down\",\"Up\",\"Right\",\"NewLine\",\"paste\",\"commands\"],\"second\":[\"|\",\"/\",\"~\",\"-\",\"_\",\"*\",\"Home\",\"End\",\"PgUp\",\"PgDn\",\"select\",\"hide\"]}"}},
+  {"pc": "girni","id": "vpc.prefs.set","args": {"key": "term.keys","value": "{\"first\":[\"Esc\",\"Tab\",\"ctrl\",\"alt\",\"Left\",\"Down\",\"Up\",\"Right\",\"NewLine\",\"paste\",\"commands\"],\"second\":[\"|\",\"/\",\"~\",\"-\",\"_\",\"*\",\"Home\",\"End\",\"PgUp\",\"PgDn\",\"select\",\"hide\"]}"}},
+  {"pc": "mercy","id": "vpc.prefs.set","args": {"key": "term.keys","value": "{\"first\":[\"Esc\",\"Tab\",\"ctrl\",\"alt\",\"Left\",\"Down\",\"Up\",\"Right\",\"BackTab\",\"paste\",\"commands\"],\"second\":[\"|\",\"/\",\"~\",\"-\",\"_\",\"*\",\"Home\",\"End\",\"PgUp\",\"PgDn\",\"select\",\"hide\"]}"}},
+  {"pc": "girni","id": "vpc.prefs.set","args": {"key": "term.keys","value": "{\"first\":[\"Esc\",\"Tab\",\"ctrl\",\"alt\",\"Left\",\"Down\",\"Up\",\"Right\",\"BackTab\",\"paste\",\"commands\"],\"second\":[\"|\",\"/\",\"~\",\"-\",\"_\",\"*\",\"Home\",\"End\",\"PgUp\",\"PgDn\",\"select\",\"hide\"]}"}},
+  {"pc": "mercy","id": "vpc.prefs.set","args": {"key": "term.keys","value": "{\"first\":[\"Esc\",\"Tab\",\"ctrl\",\"alt\",\"Left\",\"Down\",\"Up\",\"Right\",\"BackTab\",\"NewLine\",\"commands\"],\"second\":[\"|\",\"/\",\"~\",\"-\",\"_\",\"*\",\"Home\",\"End\",\"PgUp\",\"PgDn\",\"select\",\"hide\"]}"}},
+  {"pc": "girni","id": "vpc.prefs.set","args": {"key": "term.keys","value": "{\"first\":[\"Esc\",\"Tab\",\"ctrl\",\"alt\",\"Left\",\"Down\",\"Up\",\"Right\",\"BackTab\",\"NewLine\",\"commands\"],\"second\":[\"|\",\"/\",\"~\",\"-\",\"_\",\"*\",\"Home\",\"End\",\"PgUp\",\"PgDn\",\"select\",\"hide\"]}"}},
+  {"pc": "mercy","id": "vpc.prefs.set","args": {"key": "term.keys","value": "{\"first\":[\"Esc\",\"Tab\",\"ctrl\",\"alt\",\"Left\",\"Down\",\"Up\",\"Right\",\"BackTab\",\"NewLine\",\"paste\"],\"second\":[\"|\",\"/\",\"~\",\"-\",\"_\",\"*\",\"Home\",\"End\",\"PgUp\",\"PgDn\",\"select\",\"hide\"]}"}},
+  {"pc": "girni","id": "vpc.prefs.set","args": {"key": "term.keys","value": "{\"first\":[\"Esc\",\"Tab\",\"ctrl\",\"alt\",\"Left\",\"Down\",\"Up\",\"Right\",\"BackTab\",\"NewLine\",\"paste\"],\"second\":[\"|\",\"/\",\"~\",\"-\",\"_\",\"*\",\"Home\",\"End\",\"PgUp\",\"PgDn\",\"select\",\"hide\"]}"}}
+ ],
+ "src/areas/terminal/keys/EditKeys.tsx#EditKeys/button.onClick[0]": [
+  {"pc": "mercy","id": "vpc.prefs.set","args": {"key": "term.keys","value": "{\"first\":[\"Tab\",\"ctrl\",\"alt\",\"Left\",\"Down\",\"Up\",\"Right\",\"BackTab\",\"NewLine\",\"paste\",\"commands\"],\"second\":[\"Esc\",\"|\",\"/\",\"~\",\"-\",\"_\",\"*\",\"Home\",\"End\",\"PgUp\",\"PgDn\",\"select\",\"hide\"]}"}},
+  {"pc": "girni","id": "vpc.prefs.set","args": {"key": "term.keys","value": "{\"first\":[\"Tab\",\"ctrl\",\"alt\",\"Left\",\"Down\",\"Up\",\"Right\",\"BackTab\",\"NewLine\",\"paste\",\"commands\"],\"second\":[\"Esc\",\"|\",\"/\",\"~\",\"-\",\"_\",\"*\",\"Home\",\"End\",\"PgUp\",\"PgDn\",\"select\",\"hide\"]}"}},
+  {"pc": "mercy","id": "vpc.prefs.set","args": {"key": "term.keys","value": "{\"first\":[\"Esc\",\"ctrl\",\"alt\",\"Left\",\"Down\",\"Up\",\"Right\",\"BackTab\",\"NewLine\",\"paste\",\"commands\"],\"second\":[\"Tab\",\"|\",\"/\",\"~\",\"-\",\"_\",\"*\",\"Home\",\"End\",\"PgUp\",\"PgDn\",\"select\",\"hide\"]}"}},
+  {"pc": "girni","id": "vpc.prefs.set","args": {"key": "term.keys","value": "{\"first\":[\"Esc\",\"ctrl\",\"alt\",\"Left\",\"Down\",\"Up\",\"Right\",\"BackTab\",\"NewLine\",\"paste\",\"commands\"],\"second\":[\"Tab\",\"|\",\"/\",\"~\",\"-\",\"_\",\"*\",\"Home\",\"End\",\"PgUp\",\"PgDn\",\"select\",\"hide\"]}"}},
+  {"pc": "mercy","id": "vpc.prefs.set","args": {"key": "term.keys","value": "{\"first\":[\"Esc\",\"Tab\",\"ctrl\",\"alt\",\"Left\",\"Down\",\"Up\",\"Right\",\"BackTab\",\"NewLine\",\"paste\"],\"second\":[\"commands\",\"|\",\"/\",\"~\",\"-\",\"_\",\"*\",\"Home\",\"End\",\"PgUp\",\"PgDn\",\"select\",\"hide\"]}"}},
+  {"pc": "girni","id": "vpc.prefs.set","args": {"key": "term.keys","value": "{\"first\":[\"Esc\",\"Tab\",\"ctrl\",\"alt\",\"Left\",\"Down\",\"Up\",\"Right\",\"BackTab\",\"NewLine\",\"paste\"],\"second\":[\"commands\",\"|\",\"/\",\"~\",\"-\",\"_\",\"*\",\"Home\",\"End\",\"PgUp\",\"PgDn\",\"select\",\"hide\"]}"}}
+ ],
+ "src/areas/terminal/keys/EditKeys.tsx#EditKeys/button.onClick[1]": [
+  {"pc": "mercy","id": "vpc.prefs.set","args": {"key": "term.keys","value": "{\"first\":[\"Esc\",\"Tab\",\"ctrl\",\"alt\",\"Left\",\"Down\",\"Up\",\"Right\",\"BackTab\",\"NewLine\",\"paste\",\"commands\",\"^C\"],\"second\":[\"|\",\"/\",\"~\",\"-\",\"_\",\"*\",\"Home\",\"End\",\"PgUp\",\"PgDn\",\"select\",\"hide\"]}"}},
+  {"pc": "girni","id": "vpc.prefs.set","args": {"key": "term.keys","value": "{\"first\":[\"Esc\",\"Tab\",\"ctrl\",\"alt\",\"Left\",\"Down\",\"Up\",\"Right\",\"BackTab\",\"NewLine\",\"paste\",\"commands\",\"^C\"],\"second\":[\"|\",\"/\",\"~\",\"-\",\"_\",\"*\",\"Home\",\"End\",\"PgUp\",\"PgDn\",\"select\",\"hide\"]}"}},
+  {"pc": "mercy","id": "vpc.prefs.set","args": {"key": "term.keys","value": "{\"first\":[\"Esc\",\"Tab\",\"ctrl\",\"alt\",\"Left\",\"Down\",\"Up\",\"Right\",\"BackTab\",\"NewLine\",\"paste\",\"commands\",\"^D\"],\"second\":[\"|\",\"/\",\"~\",\"-\",\"_\",\"*\",\"Home\",\"End\",\"PgUp\",\"PgDn\",\"select\",\"hide\"]}"}},
+  {"pc": "girni","id": "vpc.prefs.set","args": {"key": "term.keys","value": "{\"first\":[\"Esc\",\"Tab\",\"ctrl\",\"alt\",\"Left\",\"Down\",\"Up\",\"Right\",\"BackTab\",\"NewLine\",\"paste\",\"commands\",\"^D\"],\"second\":[\"|\",\"/\",\"~\",\"-\",\"_\",\"*\",\"Home\",\"End\",\"PgUp\",\"PgDn\",\"select\",\"hide\"]}"}},
+  {"pc": "mercy","id": "vpc.prefs.set","args": {"key": "term.keys","value": "{\"first\":[\"Esc\",\"Tab\",\"ctrl\",\"alt\",\"Left\",\"Down\",\"Up\",\"Right\",\"BackTab\",\"NewLine\",\"paste\",\"commands\",\"F12\"],\"second\":[\"|\",\"/\",\"~\",\"-\",\"_\",\"*\",\"Home\",\"End\",\"PgUp\",\"PgDn\",\"select\",\"hide\"]}"}},
+  {"pc": "girni","id": "vpc.prefs.set","args": {"key": "term.keys","value": "{\"first\":[\"Esc\",\"Tab\",\"ctrl\",\"alt\",\"Left\",\"Down\",\"Up\",\"Right\",\"BackTab\",\"NewLine\",\"paste\",\"commands\",\"F12\"],\"second\":[\"|\",\"/\",\"~\",\"-\",\"_\",\"*\",\"Home\",\"End\",\"PgUp\",\"PgDn\",\"select\",\"hide\"]}"}}
+ ],
+ "src/areas/terminal/list/List.tsx#List/FoldersFailed.onRetry[0]": [
+  {"pc": "mercy","id": "term.folders","args": {}}
+ ],
+ "src/areas/terminal/list/NewSheet.tsx#NewSheet/FoldersFailed.onRetry[0]": [
+  {"pc": "mercy","id": "term.folders","args": {}}
+ ],
+ "src/areas/terminal/list/NewSheet.tsx#NewSheet/form.onSubmit[0]": [
+  {"pc": "mercy","id": "term.new","args": {"cols": 80,"rows": 24}},
+  {"pc": "mercy","id": "term.attach","args": {"id": "t00000009","cols": 61,"rows": 40}}
+ ],
+ "src/areas/terminal/pane.tsx#Pane/Bar.onCode[0]": [
+  {"pc": "mercy","id": "term.folders","args": {}},
+  {"pc": "mercy","id": "code.open","args": {"path": "/home/mercy/CODE_FILES/face_detect"}}
+ ],
+ "src/areas/terminal/pane.tsx#Pane/Bar.onCommands[0]": [
+  {"pc": "mercy","id": "term.folders","args": {}}
+ ],
+ "src/areas/terminal/pane.tsx#Pane/KeysField.onFocus[0]": [
+  {"pc": "mercy","id": "term.attach","args": {"id": "t00000001","cols": 61,"rows": 40}},
+  null
+ ],
+ "src/areas/terminal/pane.tsx#Pane/LineField.onBlur[0]": [
+  {"pc": "mercy","id": "term.folders","args": {}},
+  null
+ ],
+ "src/areas/terminal/pane.tsx#Pane/MoreSheet.onClose[0]": [
+  {"pc": "mercy","id": "claude.account","args": {}},
+  {"pc": "mercy","id": "claude.projects","args": {}},
+  null
+ ],
+ "src/areas/terminal/pane.tsx#Pane/MoreSheet.onCode[0]": [
+  {"pc": "mercy","id": "term.folders","args": {}},
+  {"pc": "mercy","id": "code.open","args": {"path": "/home/mercy/CODE_FILES/face_detect"}},
+  null
+ ],
+ "src/areas/terminal/pane.tsx#Pane/MoreSheet.onCommands[0]": [
+  {"pc": "mercy","id": "term.folders","args": {}},
+  null
+ ],
+ "src/areas/terminal/pane.tsx#Pane/Notice.onAgain[0]": [
+  {"pc": "mercy","id": "term.attach","args": {"id": "t00000001","cols": 201,"rows": 41}},
+  {"pc": "mercy","id": "term.attach","args": {"id": "t00000001","cols": 61,"rows": 40}}
+ ],
+ "src/areas/terminal/pane.tsx#Pane/PasteSheet.onClose[0]": [
+  {"pc": "mercy","id": "term.paste","args": {"id": "t00000001","text": "cd ~/CODE_FILES/face_detect\nnpm ci\nnpm test"}},
+  null
+ ],
+ "src/areas/terminal/pane.tsx#Pane/PathSheet.onClose[0]": [
+  {"pc": "mercy","id": "files.places","args": {}},
+  {"pc": "mercy","id": "term.folders","args": {}},
+  {"pc": "mercy","id": "code.open","args": {"path": "/home/mercy/CODE_FILES/face_detect/src/areas/ಕನ್ನಡ/a-very-long-file-name_that-goes-on-and-on.test.ts"}},
+  {"pc": "girni","id": "files.places","args": {}},
+  null,
+  {"pc": "mercy","id": "files.list","args": {"path": "/home/mercy/CODE_FILES/face_detect/src/areas/ಕನ್ನಡ","hidden": false,"sort": "name","desc": false,"page": 0}}
+ ],
+ "src/areas/terminal/parts/MoreSheet.tsx#MoreSheet/TextRow.onSave[0]": [
+  {"pc": "mercy","id": "term.rename","args": {"id": "t00000001","title": "release build"}}
+ ]
+}

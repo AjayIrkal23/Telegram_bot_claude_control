@@ -65,15 +65,20 @@ const parts = EditorView.theme({
   '&.cm-merge-b .cm-changedText': { background: mix(ADDED, 20) },
   '.cm-deletedChunk .cm-deletedText, &.cm-merge-a .cm-changedText': { background: mix(REMOVED, 20) },
   '.cm-changedText, .cm-changedText *, .cm-deletedText, .cm-deletedText *': { color: 'var(--term-text)' },
-  '.cm-changedLine .cm-remark, .cm-deletedChunk .cm-remark': { color: 'color-mix(in srgb, var(--hint), var(--term-text))' },
+  '.cm-changedLine .cm-remark, .cm-deletedChunk .cm-remark, .cm-came .cm-remark, .cm-went .cm-remark': { color: 'color-mix(in srgb, var(--hint), var(--term-text))' },
+  '.cm-came': { backgroundColor: mix(ADDED, 9), boxShadow: `inset 3px 0 ${ADDED}` }, '.cm-went': { backgroundColor: mix(REMOVED, 9), boxShadow: `inset 3px 0 ${REMOVED}` },
   '&.cm-merge-b .cm-changedLineGutter': { background: ADDED }, '.cm-deletedLineGutter, &.cm-merge-a .cm-changedLineGutter': { background: REMOVED },
   '.cm-deletedChunk': { paddingLeft: 'var(--code-side)' },
+  // `diff/twoVersions.ts` sets the exact indent; this one holds for lines that come later, with a tap on "more lines". In two columns the same name is a mark inside the line.
+  '.cm-deletedChunk .cm-deletedLine': { paddingLeft: '4ch', textIndent: '-4ch' },
   '.cm-deletedChunk .cm-chunkButtons': { position: 'static', display: 'flex', flexWrap: 'wrap', gap: 'var(--space-8)', padding: 'var(--space-4) 0' },
   '.cm-deletedChunk .cm-chunkButtons button': {
     minHeight: 'var(--target)', margin: '0', padding: '0 var(--space-12)', borderRadius: 'var(--corner)', color: 'var(--text)', background: 'var(--button-ground)', boxShadow: 'var(--button-edge)',
     font: '500 var(--size-label) var(--font)',
   },
   '.cm-collapsedLines': { display: 'flex', alignItems: 'center', minHeight: 'var(--target)', padding: '0 var(--code-side)', color: 'var(--hint)', background: 'var(--soft)', fontFamily: 'var(--font)', cursor: 'pointer' },
+  // The sign that the merge view sets on both sides is in no font of the app, and showed as an empty box.
+  '.cm-collapsedLines:before, .cm-collapsedLines:after': { content: 'none' },
 });
 
 export const look: Extension = [parts, syntaxHighlighting(colors)];

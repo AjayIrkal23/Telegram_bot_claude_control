@@ -22,7 +22,7 @@ export function SendSheet({ dir, root, onPicked, onFolder, onClose }: { dir: Ref
   return (
     <Sheet open onClose={onClose} title={`Add to ${placeName(pc.name, dir.path)}`} pc={pc.name} danger={root}>
       {has('upload') && (
-        <Section title="Send from this device" note={!isPhone && 'Or let files and folders go over the list, or paste them.'}>
+        <Section title="Send from this device" note={!isPhone && 'Or drag files and folders onto the list, or paste them.'}>
           {isPhone && <Row title="Photos and videos" onClick={() => photos.current?.click()} />}
           {hasCamera() && <Row title="Camera" onClick={() => camera.current?.click()} />}
           <Row title="Files" onClick={() => files.current?.click()} />

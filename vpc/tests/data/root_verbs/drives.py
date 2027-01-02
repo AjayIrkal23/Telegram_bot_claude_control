@@ -27,11 +27,12 @@ def _block(device, drive, system, uuid="", more=()) -> dict:
     }
 
 
-def _drive(bus, removable, media=True) -> dict:
+def _drive(bus, removable, media=True, media_removable=False) -> dict:
     return {
         "org.freedesktop.UDisks2.Drive": {
             "ConnectionBus": _value("s", bus),
             "Removable": _value("b", removable),
+            "MediaRemovable": _value("b", media_removable),
             "MediaAvailable": _value("b", media),
         }
     }
@@ -42,7 +43,10 @@ def _locked(cleartext="/") -> dict:
 
 
 DISK, STICK, OPEN = "Predator_SSD_GM7_512GB_X", "Kingston_DataTraveler_1", "SanDisk_Ultra_2"
+CARD = "SD64G_0x1234"  # a card in a built-in reader: the drive stays, what it holds comes out
 OBJECTS = {
+    f"{ROOT}/drives/{CARD}": _drive("sdio", False, media_removable=True),
+    f"{ROOT}/block_devices/mmcblk0p1": _block("/dev/mmcblk0p1", CARD, False, "dddd-4", _locked()),
     f"{ROOT}/Manager": {"org.freedesktop.UDisks2.Manager": {}},
     f"{ROOT}/drives/{DISK}": _drive("", False),
     f"{ROOT}/block_devices/nvme0n1p3": _block("/dev/nvme0n1p3", DISK, True, "sys-1", _locked()),

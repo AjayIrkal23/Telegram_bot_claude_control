@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Button, Empty, formatTime, Loading, requestUnlock, Row, Screen, Section, Segmented, toast, Toggle, useAct, useLink, usePc, useSession, useSystem } from '../../../core/index.ts';
+import { NoAnswer } from '../../overview/Unread.tsx';
 import { usePlaces } from '../hooks/usePlaces.ts';
 import { shortPath } from '../lib/words.ts';
 import { useChatYes } from './hooks/useChatYes.ts';
@@ -18,7 +19,7 @@ export function ChatPage() {
   const { until, silent, folders, say } = useChatYes();
   const [minutes, setMinutes] = useState<(typeof TIMES)[number]>('15');
   if (state === 'connecting') return <Screen title={TITLE}><Loading /></Screen>;
-  if (!link || (state !== 'ready' && state !== 'locked')) return <Screen title={TITLE}><Empty text={`${pc.name} does not answer`} note="Whether the chat may take its files now is not known." /></Screen>;
+  if (!link || (state !== 'ready' && state !== 'locked')) return <Screen title={TITLE}><NoAnswer note="Whether the chat may take its files now is not known." /></Screen>;
   if (!actions.has('vpc.chat.files') || !caps.chat) return <Screen title={TITLE}><Empty text={`${pc.name} has no bot`} note="So its files cannot go into the chat." /></Screen>;
   const allow = async () => say({ silent: false, until: (await act('vpc.chat.files', { minutes: Number(minutes) }, { vars: { minutes } })).until });
   // Not through `act`, which would ask a locked browser for the PIN first: this only takes something away.

@@ -189,6 +189,36 @@ test('the test says that it was sent and where to look, or what went wrong and w
   expect(await screen.findByText('The push service said 500. Try once more; if it says the same, switch mercy off and on here.')).toBeTruthy();
 });
 
+test('the browser\'s question closed without an answer is said, not swallowed', async () => {
+  browser.answer = 'default';
+  const { links } = await open();
+  await flip('Notifications of mercy');
+  expect(await screen.findByText('Not switched on: the browser’s question was closed without an answer.')).toBeTruthy();
+  expect(sets(links.mercy)).toEqual([]);
+});
+
+test('quiet hours that start when they end say why they cannot be saved', async () => {
+  await open();
+  await switchedOn('mercy');
+  await flip('Quiet hours');
+  await waitFor(() => expect(screen.getByLabelText('From')).toBeTruthy());
+  fireEvent.change(screen.getByLabelText('To'), { target: { value: '22:30' } });
+  expect(screen.getByText('From and To have to be two different times.')).toBeTruthy();
+  fireEvent.change(screen.getByLabelText('To'), { target: { value: '22:45' } });
+  expect(screen.queryByText('From and To have to be two different times.')).toBeNull();
+});
+
+test('a PC that has no notifications has no switch, and with no PC there the page says so', async () => {
+  const { links } = await open();
+  await act(async () => links.girni.set({ actions: new Map() }));
+  expect(screen.queryByRole('switch', { name: 'Notifications of girni' })).toBeNull();
+  expect(screen.getByRole('switch', { name: 'Notifications of mercy' })).toBeTruthy();
+  await act(async () => links.mercy.set({ actions: new Map() }));
+  expect(screen.queryByText('Notifications on this computer')).toBeNull();
+  await act(async () => { links.mercy.set({ state: 'offline' }); links.girni.set({ state: 'offline' }); });
+  expect(screen.getByText('No PC answers just now')).toBeTruthy();
+});
+
 test('a locked PC is unlocked first, and a browser "only for today" has no such section', async () => {
   const { links } = await open();
   await act(async () => links.girni.set({ state: 'locked', unlocked: false }));

@@ -4,7 +4,7 @@ import { keyOf } from '../../lib/refs.ts';
 import type { Ref } from '../../types/files.ts';
 import { send } from '../queue/control.ts';
 import { onCopied } from '../queue/copy.ts';
-import { onOver } from '../queue/store.ts';
+import { onMade, onOver, queue } from '../queue/store.ts';
 import type { Picked } from '../types.ts';
 import { files } from '../lib/words.ts';
 
@@ -16,14 +16,17 @@ export function useSending(here: Ref, root: boolean, again: () => Promise<void>)
     let timer = 0;
     // A hundred small files in a second are one look at the folder.
     const soon = () => { if (!timer) timer = window.setTimeout(() => { timer = 0; void again(); }, 400); };
+    const inView = (pc: string, dir: Ref) => pc === name && keyOf(dir).startsWith(key);
     const ends = [
-      onOver(({ pc, dir, state }) => { if (state === 'done' && pc === name && (keyOf(dir) === key || keyOf(dir).startsWith(key))) soon(); }),
+      onOver(({ pc, dir, state }) => { if (state === 'done' && inView(pc, dir)) soon(); }),
+      onMade((pc, dir) => { if (inView(pc, dir)) soon(); }),
       onCopied(({ to }) => { if (to === name) soon(); }),
     ];
     return () => { clearTimeout(timer); ends.forEach((end) => end()); };
   }, [name, key, again]);
   return useCallback((picked, into) => {
     if (!picked.files.length && !picked.folders.length) { if (picked.left.length) toast(`${files(picked.left.length)} cannot be read here.`, 'warn', name); return; }
-    send(picked, { pc: name, dir: into ?? here, root });
+    const id = send(picked, { pc: name, dir: into ?? here, root });
+    if (picked.files.length && !queue.get().items.some(({ batch }) => batch === id)) toast(`${files(picked.files.length)} on the way already.`, 'info', name);
   }, [name, key, root]);
 }

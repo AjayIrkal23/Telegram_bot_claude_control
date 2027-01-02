@@ -93,7 +93,7 @@ async def join(rctx, args: dict, secret: dict) -> dict:
     uuid, name = str(uuids.uuid4()), ssid.decode("utf-8", "replace")
 
     async def keep() -> None:
-        await out(rctx, ["nmcli", "connection", "modify", "uuid", uuid, "connection.autoconnect", "yes"])
+        await nm.call(rctx, ["nmcli", "connection", "modify", "uuid", uuid, "connection.autoconnect", "yes"])
     return await _try(rctx, f"Wi-Fi {_line(name)}", port, uuid,
                       keyfile(uuid, name, ssid, security, args["hidden"]), keep)
 
@@ -103,7 +103,8 @@ async def hotspot(rctx, args: dict, secret: dict) -> dict:
     nm.settled(rctx)
     ssid = args["ssid"].encode()
     if not 0 < len(ssid) <= 32 or not args["ssid"].isprintable():
-        raise VpcError("bad_args", "The name of the hotspot has 1 to 32 characters.")
+        raise VpcError("bad_args", "The hotspot needs a name of at most 32 characters. One with an accent counts "
+                                   "twice, a symbol up to four times.")
     password, port = _password(secret), await nm.wifi(rctx)
     if await nm.only_wifi(rctx):
         raise VpcError("not_supported", f"Wi-Fi is the only link of {rctx.config.pc}. A hotspot needs a cable.")
@@ -113,15 +114,16 @@ async def hotspot(rctx, args: dict, secret: dict) -> dict:
 
 
 async def hotspot_stop(rctx, args: dict, secret: dict) -> None:
+    """Ours is thrown away, also one from before that no longer runs; one that he made himself is only ended."""
     nm.settled(rctx)
     await nm.wifi(rctx)
     stopped = False
     for found in (await nm.profiles(rctx)).values():
-        if found.type in nmcli.WIFI and found.active:
+        if found.type in nmcli.WIFI and (found.active or found.name == HOTSPOT):
             mode = (await nm.values(rctx, found.uuid, ["802-11-wireless.mode"]))["802-11-wireless.mode"]
-            if mode == "ap":                    # ours is thrown away, one that he made himself is only ended
+            if mode == "ap":
                 word = ["delete"] if found.name == HOTSPOT else ["down"]
-                await out(rctx, ["nmcli", "connection", *word, "uuid", found.uuid])
-                stopped = True
+                await nm.direct(rctx, ["nmcli", "connection", *word, "uuid", found.uuid])
+                stopped = stopped or found.active
     if not stopped:
         raise VpcError("not_found", "No hotspot is running.")

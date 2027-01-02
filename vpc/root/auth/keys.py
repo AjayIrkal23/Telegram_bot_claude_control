@@ -108,22 +108,39 @@ class RootKey:
                                                       serialization.NoEncryption()))
         self.public = self._key.public_key().public_bytes(*_X962)
 
+    def exchange(self, point: bytes) -> bytes:
+        """ECDH with the root key of another PC, for the peer link and a move. The private half stays here."""
+        return self._key.exchange(ec.ECDH(), public_key(point))
+
     def open(self, seal: object, sid: bytes) -> Seal:
         """Raises bad_args for whatever is not a whole seal for this PC and this session."""
-        if not isinstance(seal, dict) or set(seal) != {"epk", "iv", "ct"}:
-            raise VpcError("bad_args", "The seal is not whole.")
-        ikm = self._key.exchange(ec.ECDH(), public_key(raw(seal["epk"], 65, "epk")))
-        try:
-            text = AESGCM(self._hkdf(ikm, sid, b"vpc1 seal")).decrypt(
-                raw(seal["iv"], 12, "iv"), raw(seal["ct"], name="ct"), lp("vpc1 seal", self.host))
-            data = strict_json(text)
-        except (InvalidTag, ValueError):
-            raise VpcError("bad_args", "The seal does not open.") from None
+        ikm = self._exchange(seal)
+        data = self._decrypt(seal, self._hkdf(ikm, sid, b"vpc1 seal"), lp("vpc1 seal", self.host))
         if set(data) - SEAL_KEYS or type(data.get("n")) is not int or not 0 < data["n"] < 2**53 \
                 or len({"pin", "bio", "passkey"} & set(data)) > 1 or not isinstance(data.get("secret", {}), dict) \
                 or not all(isinstance(data.get(name, ""), str) for name in ("pin", "bio", "new_pin")):
             raise VpcError("bad_args", "The seal does not hold what it should.")
         return Seal(data, self._hkdf(ikm, sid, b"vpc1 seal reply"), self.host)
+
+    def open_login(self, seal: object, nonce: bytes, pub: bytes) -> dict:
+        """The name and password of a `login` (25.2): bound to this socket's nonce and to this browser's key."""
+        key = self._hkdf(self._exchange(seal), nonce, b"vpc1 login")
+        data = self._decrypt(seal, key, lp("vpc1 login", self.host, pub))
+        if set(data) != {"user", "password"} or not all(isinstance(value, str) for value in data.values()):
+            raise VpcError("bad_args", "The seal does not hold what it should.")
+        return data
+
+    def _exchange(self, seal: object) -> bytes:
+        if not isinstance(seal, dict) or set(seal) != {"epk", "iv", "ct"}:
+            raise VpcError("bad_args", "The seal is not whole.")
+        return self._key.exchange(ec.ECDH(), public_key(raw(seal["epk"], 65, "epk")))
+
+    @staticmethod
+    def _decrypt(seal: dict, key: bytes, aad: bytes) -> dict:
+        try:
+            return strict_json(AESGCM(key).decrypt(raw(seal["iv"], 12, "iv"), raw(seal["ct"], name="ct"), aad))
+        except (InvalidTag, ValueError):
+            raise VpcError("bad_args", "The seal does not open.") from None
 
     @staticmethod
     def _hkdf(ikm: bytes, salt: bytes, info: bytes) -> bytes:

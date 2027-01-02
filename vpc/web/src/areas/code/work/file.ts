@@ -89,7 +89,9 @@ export class OpenFile {
 
   /** Whether an editor shows it or not. */
   apply(spec: TransactionSpec): void {
-    if (this.view) this.view.dispatch(spec);
-    else this.state = this.state.update(spec).state;
+    if (this.view) { this.view.dispatch(spec); return; }
+    const { state, changes } = this.state.update(spec);
+    this.state = state;
+    this.scroll = this.scroll?.map(changes);                          // or he would come back to another line
   }
 }

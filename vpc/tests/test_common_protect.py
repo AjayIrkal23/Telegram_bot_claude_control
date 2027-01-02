@@ -1,7 +1,15 @@
 """Contracts 10.2: what may not be stopped, removed or ended, and what needs the PIN."""
+from pathlib import Path
+
 import pytest
 
-from vpc.common import protect
+from vpc.common import pcs, protect
+
+
+@pytest.fixture(autouse=True)
+def the_list_of_the_tests(monkeypatch):
+    """The two PCs of the tests, whatever the settings say of the PC that the tests run on."""
+    monkeypatch.setattr(pcs, "_given", {"pcs": str(Path(__file__).resolve().parents[1] / "pcs.json")})
 
 # Recorded on mercy with `systemctl show -p Id,RequiredBy,...` on 23 December; the postgresql blocks follow girni's
 # units (postgresql@16-main is PartOf postgresql), in the same format.
@@ -82,6 +90,7 @@ def test_dbus_refuses_everything():
     for op in ("start", "stop", "restart", "enable", "disable", "mask", "unmask", "signal"):
         assert level("unit", "dbus", op, "mercy") == "refuse"
         assert level("unit", "dbus.socket", op, "girni") == "refuse"
+        assert level("user_unit", "dbus-broker.service", op, "mercy") == "refuse"
 
 
 def test_the_desktop():
@@ -92,7 +101,7 @@ def test_the_desktop():
         assert level("process", name, "signal", "mercy") == "danger", name
     mercy, girni = (protect.check("unit", "gdm", "stop", pc)[1] for pc in ("mercy", "girni"))
     assert mercy == "The desktop ends and every open program closes."
-    assert girni == mercy + " The licence app and data uploader in terminal windows stop and do not start again."
+    assert girni == mercy + " What others run in terminal windows stops and does not start again by itself."
     for unit in ("org.gnome.Shell@ubuntu.service", "gnome-session-manager@ubuntu.service"):
         for op in ("stop", "restart", "disable", "mask"):
             assert protect.check("user_unit", unit, op, "mercy") == ("refuse", "Use Log out under Power.")
@@ -145,9 +154,16 @@ def test_processes_of_colleagues_also_by_the_name_the_kernel_cut_at_15_character
     assert level("process", "bash", "signal", "girni") is None
 
 
+@pytest.mark.parametrize("unit", ["systemd-networkd", "systemd-networkd.socket", "netplan-wpa-wlan0.service"])
+def test_the_link_of_a_pc_without_network_manager(unit):
+    for op in ("stop", "disable", "mask", "signal"):
+        assert level("unit", unit, op, "mercy") == "refuse"
+    assert level("unit", unit, "restart", "mercy") == "danger"
+
+
 def test_packages_that_the_app_and_the_way_to_the_pc_need():
-    both = ("network-manager", "wpasupplicant", "systemd-resolved", "systemd", "dbus", "python3",
-            "python3-cryptography", "tmux", "cloudflare-warp")
+    both = ("network-manager", "netplan.io", "wpasupplicant", "systemd-resolved", "systemd", "dbus", "python3",
+            "python3-cryptography", "python3-venv", "tmux", "curl", "iw", "cloudflare-warp", "docketrun-assist")
     for name in both:
         for pc in ("mercy", "girni"):
             assert protect.check("package", name, "remove", pc) == (
@@ -168,6 +184,29 @@ def test_stop_map_follows_to_the_end_and_keeps_services():
     assert protect.stop_map("") == {}
 
 
+def test_stop_map_reads_names_that_systemd_puts_in_quotes():
+    # recorded on girni (systemd 249): a name with a backslash comes in quotes with the backslash doubled, but not as Id
+    disk = "systemd-fsck@dev-disk-by\\x2duuid-4670\\x2d6E14.service"
+    show = "\n\n".join((
+        'Id=a.service\nRequiredBy="srv-data\\\\x2ddisk.mount" b.service\nBoundBy=',
+        "Id=srv-data\\x2ddisk.mount\nRequiredBy=mariadb.service\nBoundBy=",
+        'Id=system-systemd\\x2dfsck.slice\nRequiredBy="systemd-fsck@dev-disk-by\\\\x2duuid-4670\\\\x2d6E14.service"',
+        "Id=broken.service\nRequiredBy=\"half c.service"))
+    found = protect.stop_map(show)
+    assert found["a.service"] == {"b.service", "mariadb.service"}                  # through the disk
+    assert found["system-systemd\\x2dfsck.slice"] == {disk}
+    assert "c.service" in found["broken.service"]
+    assert level("unit", "a", "stop", "girni", also=found["a.service"]) == "danger"
+
+
+@pytest.mark.parametrize("pc", ["mercy", "girni"])
+def test_no_part_of_the_session_is_started_by_hand(pc):
+    # gnome-session-restart-dbus.service restarts D-Bus, gnome-session-failed.service ends the session when it is closed
+    for unit in ("gnome-session-restart-dbus.service", "gnome-session-failed"):
+        assert protect.check("user_unit", unit, "start", pc) == ("refuse", "Use Log out under Power.")
+    assert level("user_unit", "pipewire.service", "start", pc) is None
+
+
 def test_what_stops_along_counts_too():
     found = protect.stop_map(SHOW)
     assert level("unit", "postgresql", "stop", "girni") is None
@@ -175,7 +214,9 @@ def test_what_stops_along_counts_too():
         "danger", "Databases and sites stop.")
     runtime = found["user-runtime-dir@1000.service"]
     assert level("unit", "user-runtime-dir@1000", "stop", "girni", also=runtime) == "refuse"
-    assert level("unit", "harmless", "stop", "mercy", also={"NetworkManager.service"}) == "refuse"   # the strictest
+    assert level("unit", "harmless", "stop", "mercy", also={"NetworkManager.service"}) == "refuse"
+    assert level("unit", "mariadb", "stop", "girni", also={"NetworkManager.service"}) == "refuse"    # the strictest
+    assert level("unit", "NetworkManager", "stop", "girni", also={"mariadb.service"}) == "refuse"
     assert level("unit", "postgresql", "start", "girni", also=found["postgresql.service"]) is None
 
 

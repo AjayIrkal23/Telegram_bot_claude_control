@@ -2,6 +2,7 @@
 
 import asyncio
 import os
+from unittest.mock import patch
 
 from test_agent_core_transfer import get
 from test_agent_core_world import eventually, in_world
@@ -97,8 +98,10 @@ async def test_every_lock_ends_an_address_that_waits(w):
 async def test_ranges_that_make_no_sense_and_too_many_at_once(w):
     b = await w.browser(unlocked=True)
     answer = await film(w, b)
-    status, headers, _ = await ask(w, answer["url"], Range=f"bytes={len(DATA)}-")
-    assert status == 416 and headers["Content-Range"] == f"bytes */{len(DATA)}"
+    with patch.object(w.app.log, "error") as fault:
+        status, headers, _ = await ask(w, answer["url"], Range=f"bytes={len(DATA)}-")
+        assert status == 416 and headers["Content-Range"] == f"bytes */{len(DATA)}"
+        fault.assert_not_called()  # an answer to a browser, and nothing that is broken here
     for odd in ("bytes=5-3,9-", "bytes=-5", "lines=1-2", "bytes=x-"):
         answer = await film(w, b, b"0123456789")
         assert (await ask(w, answer["url"], Range=odd))[2] == b"0123456789", odd  # as if there were no Range

@@ -69,3 +69,26 @@ test('a value beside a search result follows as well, one reading for all result
   expect(await screen.findByText('performance')).toBeTruthy();
   expect(reads(link)).toBe(3);
 });
+
+test('an open list follows the PC while it is untouched, and a begun change starts again when the PC changes the list', async () => {
+  let held = ['firefox', 'files'];
+  const list = (id: string) => (id === 'settings.list' ? [{ id: 'dock.favorites', label: 'Pinned apps', kind: 'list', value: held }] : true);
+  const { link } = renderArea(<SettingRows panel="dock" />, { topics: marked('a'), act: list });
+  const press = async (name: string | RegExp) => { const button = await screen.findByRole('button', { name }); await act(async () => { fireEvent.click(button); }); };
+  const changedAtThePc = async (rev: string, next: string[]) => {
+    held = next;
+    await act(async () => link.tell('displays', { settings_rev: rev }));
+    await act(() => new Promise((done) => { setTimeout(done, 300); }));      // a mark is read after 200 ms
+  };
+  const save = () => screen.getByRole<HTMLButtonElement>('button', { name: 'Save' });
+  await press(/^Pinned apps/);
+  await changedAtThePc('b', ['firefox', 'files', 'pinned-at-the-pc']);
+  expect(screen.getByText('pinned-at-the-pc')).toBeTruthy();
+  expect(save().disabled).toBe(true);               // nothing of his to write over it
+  await press('Remove firefox');
+  expect(save().disabled).toBe(false);
+  await changedAtThePc('c', ['files', 'terminal']);
+  expect(screen.queryByText('pinned-at-the-pc')).toBeNull();
+  expect(screen.getByRole('button', { name: 'Remove terminal' })).toBeTruthy();
+  expect(save().disabled).toBe(true);
+});

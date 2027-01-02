@@ -2,7 +2,7 @@ import { FitAddon } from '@xterm/addon-fit';
 import { Unicode11Addon } from '@xterm/addon-unicode11';
 import { WebLinksAddon } from '@xterm/addon-web-links';
 import { WebglAddon } from '@xterm/addon-webgl';
-import { Terminal, type IBufferLine, type ILink } from '@xterm/xterm';
+import { Terminal, type IBuffer, type ILink } from '@xterm/xterm';
 import '@xterm/xterm/css/xterm.css';
 import { NEW_LINE } from '../input/typing.ts';
 import { findPaths } from '../paths/paths.ts';
@@ -16,18 +16,29 @@ const SETTLED = 120;
 const COPY_MOST = 1_000_000;
 const bytes = new TextEncoder();
 
-/** The text of a row, and in which column each of its characters stands: 你 and 😀 take two. */
-function columns(line: IBufferLine): { text: string; at: number[] } {
+type Cells = { x: number; end: number; y: number };
+
+/** The line through row `y` as it was printed, over all the rows that it was broken into, and the cells of each of its characters: 你 and 😀 take two. */
+function printed(buffer: IBuffer, y: number): { text: string; at: Cells[] } {
+  let row = y - 1;
+  while (row > 0 && buffer.getLine(row)?.isWrapped) row -= 1;
   let text = '';
-  const at: number[] = [];
-  for (let x = 0; x < line.length; x += 1) {
-    const cell = line.getCell(x)!;
-    if (cell.getWidth() === 0) continue;
-    const chars = cell.getChars() || ' ';
-    for (let i = 0; i < chars.length; i += 1) at.push(x + 1);
-    text += chars;
-  }
-  return { text, at: [...at, line.length + 1] };
+  const at: Cells[] = [];
+  do {
+    const line = buffer.getLine(row)!;
+    const goesOn = Boolean(buffer.getLine(row + 1)?.isWrapped);
+    for (let x = 0; x < line.length; x += 1) {
+      const cell = line.getCell(x)!;
+      const width = cell.getWidth();
+      // The second half of a wide letter; and the cell that stays empty where a wide one did not fit at the end of a row.
+      if (width === 0 || (goesOn && x === line.length - 1 && !cell.getChars())) continue;
+      const chars = cell.getChars() || ' ';
+      for (let i = 0; i < chars.length; i += 1) at.push({ x: x + 1, end: x + width, y: row + 1 });
+      text += chars;
+    }
+    row += 1;
+  } while (buffer.getLine(row)?.isWrapped);
+  return { text, at };
 }
 
 /** What a program puts into the clipboard with OSC 52. A program that asks for the clipboard gets no answer: it may be a file from a stranger. */
@@ -37,6 +48,14 @@ function copiedBy(data: string): string | null {
   try {
     return new TextDecoder().decode(Uint8Array.from(atob(content), (one) => one.charCodeAt(0)));
   } catch { return null; }
+}
+
+/** xterm.js answers what a program asks, and the page would type the answer into the shell: a file of a stranger, shown with cat, can ask. */
+function silence({ parser }: Terminal): void {
+  for (const id of [{ final: 'c' }, { prefix: '>', final: 'c' }, { final: 'n' }, { prefix: '?', final: 'n' }, { intermediates: '$', final: 'p' },
+    { prefix: '?', intermediates: '$', final: 'p' }, { prefix: '>', final: 'q' }, { prefix: '?', final: 'u' }]) parser.registerCsiHandler(id, () => true);
+  parser.registerDcsHandler({ intermediates: '$', final: 'q' }, () => true);
+  for (const n of [4, 10, 11, 12]) parser.registerOscHandler(n, (data) => data.includes('?'));      // a colour that is set still counts
 }
 
 /** Drawing by the graphics card. Without it xterm goes on by itself: slower, and right. */
@@ -67,6 +86,8 @@ export async function createEmulator({ host, font, touch, windows, full, on }: E
   const term = new Terminal({
     allowProposedApi: true, fontFamily: family, fontSize: fitting(font), lineHeight: 1, letterSpacing: 0, scrollback: 0, theme: readTheme(host),
     showCursorImmediately: true, cursorInactiveStyle: touch ? 'block' : 'outline', mouseEventsRequireAlt: !touch, macOptionIsMeta: true, rescaleOverlappingGlyphs: true,
+    minimumContrastRatio: 4.5,          // a program may print white on red, or black on green, which in the light colours nobody can read
+    vtExtensions: { colorSchemeQuery: false },     // else a change of the colours is typed into the shell once a program has asked for that
     linkHandler: { activate: (_, address) => on.link(address) },
   });
   const fit = new FitAddon();
@@ -77,20 +98,20 @@ export async function createEmulator({ host, font, touch, windows, full, on }: E
   term.loadAddon(new WebLinksAddon((_, address) => { linked = true; on.link(address); }));
   term.registerLinkProvider({
     provideLinks(y, give) {
-      const line = term.buffer.active.getLine(y - 1);
-      if (!line) { give(undefined); return; }
-      const { text, at } = columns(line);
+      if (!term.buffer.active.getLine(y - 1)) { give(undefined); return; }
+      const { text, at } = printed(term.buffer.active, y);
       give(findPaths(text, windows).map((found): ILink => ({
-        text: text.slice(found.from, found.to), range: { start: { x: at[found.from], y }, end: { x: at[found.to] - 1, y } },
+        text: text.slice(found.from, found.to), range: { start: { x: at[found.from].x, y: at[found.from].y }, end: { x: at[found.to - 1].end, y: at[found.to - 1].y } },
         activate: () => { linked = true; on.path(found); },
       })));
     },
   });
   term.parser.registerOscHandler(52, (data) => { const text = copiedBy(data); if (text) on.copied(text); return true; });
+  silence(term);
   term.open(host);
 
   const input = term.textarea!;
-  if (touch) input.inputMode = 'none';  // he types into the page's own field; xterm's has open faults with phone keyboards
+  if (touch) input.disabled = true;     // he types into the page's own field; xterm's has open faults with phone keyboards
   else {
     try { quick(term, host); } catch { /* no WebGL here */ }
   }
@@ -141,7 +162,7 @@ export async function createEmulator({ host, font, touch, windows, full, on }: E
   const size = () => ({ cols: term.cols, rows: term.rows });
   return {
     write: (data, drawn) => term.write(data, drawn),
-    reset: () => term.reset(),
+    reset: () => term.write('', () => term.reset()),      // after what it has not drawn yet, or that would come back on the empty screen
     fit() {
       if (!host.clientWidth || !host.clientHeight) return null;
       fit.fit();

@@ -1,0 +1,30 @@
+/* What only the speed test draws. The other looks of its page are those of net.module.css. */
+.figure {
+  font-size: var(--size-figure);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.phase:not(:empty) {
+  padding-top: var(--space-20);
+  text-align: center;
+}
+
+.phase:not(:empty) + .gauge {
+  padding-top: var(--space-8);
+}
+
+.gauge {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-8);
+  padding: var(--space-20) 0;
+  text-align: center;
+}
+
+/* What a test was run for stands out from the rest of its result. */
+.strong {
+  color: var(--text);
+  font-size: var(--size-title);
+  font-weight: 600;
+}

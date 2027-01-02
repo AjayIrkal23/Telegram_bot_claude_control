@@ -21,7 +21,7 @@ function Times({ value, onSave }: { value: string; onSave: (quiet: string) => Pr
   const [[from, to], set] = useState(value.split('-'));
   const [busy, run] = useBusy();
   const next = `${from}-${to}`;
-  const wrong = !from || !to || from === to;
+  const wrong = !from || !to ? 'Both need a time.' : from === to ? 'From and To have to be two different times.' : '';
   return (
     <form className={css.times} onSubmit={(event) => { event.preventDefault(); if (!wrong) void run(() => onSave(next)); }}>
       <div>
@@ -32,7 +32,8 @@ function Times({ value, onSave }: { value: string; onSave: (quiet: string) => Pr
         <label htmlFor={`${id}b`}>To</label>
         <input id={`${id}b`} type="time" required value={to} onChange={(event) => set([from, event.target.value])} />
       </div>
-      {(next !== value || busy) && <Button submit kind="primary" busy={busy} disabled={wrong}>Save</Button>}
+      {(next !== value || busy) && <Button submit kind="primary" busy={busy} disabled={Boolean(wrong)}>Save</Button>}
+      {wrong && <p role="status">{wrong}</p>}
     </form>
   );
 }

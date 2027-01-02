@@ -1,0 +1,15 @@
+{
+  "src/core/net/peer.ts#openPeer/channel.onopen[0]": "The direct line to the PC (WebRTC): the fake PC of the stage answers no offer, so no channel ever opens. src/core/net/peer.test.ts \"it is there when the channel is open, and not after its end\" runs it.",
+  "src/core/net/peer.ts#openPeer/channel.onclose[0]": "The direct line to the PC (WebRTC): the fake PC of the stage answers no offer, so no channel ever closes. src/core/net/peer.test.ts \"it is there when the channel is open, and not after its end\" runs it.",
+  "src/core/net/peer.ts#openPeer/channel.onerror[0]": "The direct line to the PC (WebRTC): the fake PC of the stage answers no offer, so no channel ever fails. src/core/net/peer.test.ts \"it is there when the channel is open, and not after its end\" runs it.",
+  "src/core/net/peer.ts#openPeer/connection.onconnectionstatechange[0]": "The direct line to the PC (WebRTC): the fake PC of the stage answers no offer, so its state never changes. src/core/net/peer.test.ts \"a connection that fails is over\" runs it.",
+  "src/core/net/peer.ts#openPeer/connection.onicecandidate[0]": "The direct line to the PC (WebRTC): the fake PC of the stage answers no offer. src/core/net/peer.test.ts \"the channels are made before the offer, and the addresses follow it\" runs it.",
+  "src/core/net/follow.ts#moveDrafts/write.onabort[0]": "Only the browser ends a change of its database, when the disk is full: no press and no script of a page does. `moveKept` goes on without the unsaved texts then, as it does in the step for follow.ts#done/request.onerror[0].",
+  "src/core/net/keyring.ts#run/tx.onabort[0]": "Only the browser ends a change of its database, when the disk is full: no press and no script of a page does. What the page says without its keys is seen in the step for keyring.ts#open/request.onerror[0].",
+  "src/core/kit/Button.tsx#HoldButton/button.onPointerCancel[0]": "Only the system takes a finger away (a call comes in, a gesture of the phone). It runs the same function as letting go too early, which is pressed on every held button (\"early\").",
+  "src/core/kit/Lists.tsx#KeyRow/button.onPointerCancel[0]": "Only the system takes a finger away (a call comes in, a gesture of the phone). It runs the same function as letting go, which is pressed on every key of the row in the scene kit:keys.",
+  "src/core/kit/Slider.tsx#SliderRow/input.onPointerCancel[0]": "Only the system takes a finger away (a call comes in, a gesture of the phone). src/core/kit/controls.test.tsx runs it (`fireEvent.pointerCancel(slider)`).",
+  "src/core/shell/Shell.tsx#MainBar": "No page of the app sets a main button: `useMainButton` is called by tests only, so this bar is never drawn. Where its button comes from is run by src/core/telegram/telegram.test.tsx \"a browser draws the big button itself, from the same state\".",
+  "src/core/shell/Shell.tsx#MainBar/Button.onClick[0]": "In the bar that no page of the app draws, see src/core/shell/Shell.tsx#MainBar.",
+  "src/core/shell/Shell.tsx#MainBar/Button.onClick[1]": "In the bar that no page of the app draws, see src/core/shell/Shell.tsx#MainBar."
+}

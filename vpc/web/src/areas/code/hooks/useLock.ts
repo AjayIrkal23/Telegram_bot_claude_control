@@ -16,12 +16,17 @@ export function unlockNow(link: Link): Promise<boolean> {
   });
 }
 
+/** The refusals on which the core deletes what it keeps of a PC. Another one (a door that was closed, a device that is locked out) waits for him. */
+const GONE = new Set(['unknown_device', 'revoked']);
 const watched = new WeakSet<Link>();
 /** Taken off the list of this PC, wherever he is in the app then: the core deletes the drafts, and here nothing of its files stays either. */
 function watchRemoval(link: Link): void {
   if (watched.has(link)) return;
   watched.add(link);
-  link.subscribe(() => { if (link.get().state === 'unpaired') forgetDesk(link.pc.name); });
+  link.subscribe(() => {
+    const { state, refusal } = link.get();
+    if (state === 'unpaired' && (!refusal || GONE.has(refusal.code))) forgetDesk(link.pc.name);      // no refusal: this device has no key for it
+  });
 }
 
 /**

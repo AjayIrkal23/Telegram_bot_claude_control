@@ -1,0 +1,32 @@
+.unstarted {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: var(--space-4);
+  height: var(--height);
+  padding: var(--space-24) 48px 96px;
+  text-align: center;
+}
+
+.unstarted svg {
+  margin-bottom: var(--space-16);
+  color: var(--hint);
+}
+
+.unstarted b {
+  font-size: var(--size-title);
+  font-weight: 600;
+}
+
+.unstarted p {
+  margin-bottom: var(--space-16);
+  color: var(--hint);
+}
+
+.unstarted button {
+  min-width: 10.5rem;
+}
+
+.unstarted button + button {
+  margin-top: var(--space-4);
+}

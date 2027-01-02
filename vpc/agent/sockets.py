@@ -31,6 +31,7 @@ class Open:
         self.callbacks: list = []
         self.paused = False
         self.sees = ""                  # the terminal that he can see in it now
+        self.root = False               # a terminal of root: it goes on in vpc-root when the agent ends
         self.task: asyncio.Task | None = None
 
 
@@ -77,6 +78,7 @@ class Sockets:
             return
         trusted()
         one = Open(kind, session, ws)
+        one.root = ATTACH in params
 
         def heard(message) -> None:
             self._used(kind, session, message)

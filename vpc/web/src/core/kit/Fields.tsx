@@ -23,9 +23,10 @@ export function Choice<T>({ label, value, options, onChange, note, icon, absent,
   const shown = options.find((option) => same(option.v, value))?.label ?? (value === null || value === undefined ? '—' : String(value));
   return (
     <>
-      <Row title={label} note={note} icon={icon} absent={absent} value={busy ? <span className={css.ring} /> : shown}
-        onClick={disabled ? undefined : () => setOpen(true)} end={menu} />
+      <Row title={label} note={note} icon={icon} absent={absent} value={busy ? <span className={css.ring} /> : <span data-whole>{shown}</span>}
+        onClick={disabled ? undefined : () => { if (!busy) setOpen(true); }} end={menu} />
       <Sheet open={open} onClose={() => setOpen(false)} title={label}>
+        {!options.length && <p className={css.sub}>Nothing to choose from.</p>}
         <div role="radiogroup" aria-label={label} className={css.options}>
           {options.map((option) => (
             <button key={JSON.stringify(option.v)} type="button" role="radio" aria-checked={same(option.v, value)} disabled={Boolean(option.absent)}
@@ -65,14 +66,18 @@ export type TextRowProps = {
   mono?: boolean; secret?: boolean; maxLength?: number; inputMode?: 'text' | 'numeric' | 'decimal' | 'url' | 'email';
   /** The word on the button; it stands there while something is not saved. */
   save?: string; unit?: string; menu?: ReactNode;
+  /** Whether what stands in the field can be saved; without it everything can. */
+  accepts?: (draft: string) => boolean;
 };
 
-export function TextRow({ label, value, onSave, note, placeholder, absent, mono, secret, maxLength, inputMode, save = 'Save', unit, menu }: TextRowProps) {
+export function TextRow({ label, value, onSave, note, placeholder, absent, mono, secret, maxLength, inputMode, save = 'Save', unit, menu, accepts }: TextRowProps) {
   const [draft, setDraft] = useState<string | null>(null);
   const id = useId();
   const [busy, run] = useBusy();
   const changed = draft !== null && draft !== value;
-  const store = async () => { if (changed && await run(() => onSave(draft))) setDraft(null); };
+  const good = draft === null || !accepts || accepts(draft);
+  // What he typed meanwhile stays.
+  const store = async () => { if (changed && good && !busy && await run(() => onSave(draft))) setDraft((now) => (now === draft ? null : now)); };
   if (absent) return <Row title={label} absent={absent} />;
   return (
     <form className={css.field} onSubmit={(event) => { event.preventDefault(); void store(); }}>
@@ -82,7 +87,7 @@ export function TextRow({ label, value, onSave, note, placeholder, absent, mono,
           inputMode={inputMode} type={secret ? 'password' : 'text'} data-mono={mono || undefined} autoComplete="off" autoCapitalize="off"
           autoCorrect="off" spellCheck={false} aria-describedby={note ? `${id}n` : undefined} />
         {unit && <span className={css.unit}>{unit}</span>}
-        {(changed || busy) && <Button submit kind="primary" busy={busy}>{save}</Button>}
+        {(changed || busy) && <Button submit kind="primary" busy={busy} disabled={!good}>{save}</Button>}
         {menu}
       </div>
       {note && <p id={`${id}n`} className={css.sub}>{note}</p>}

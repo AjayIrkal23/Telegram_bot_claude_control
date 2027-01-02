@@ -45,7 +45,9 @@ class _Root:
     async def log(self, ev: str, detail: dict) -> None:
         """An audit line. It never fails for the caller: what was done is done."""
         ctx = self._ctx
-        sid = {"sid": ctx.sid} if ctx.sid and ctx.session.sid else {}
+        # also after the browser has gone, so that the line names the device. Not for `change_reverted`: without a sid
+        # vpc-root knows that he did not see it, and says it in the chat.
+        sid = {"sid": ctx.sid} if ctx.sid and (ctx.session.sid or ev != "change_reverted") else {}
         try:
             await ctx.app.root.call("log", ev=ev, detail=detail, **sid)
         except VpcError as error:
@@ -55,9 +57,9 @@ class _Root:
         """A notification of the desktop, to the phones that want it, and with `chat` to the chat when none took it."""
         await self._ctx.app.root.call("forward", app=app, title=title, body=body, chat=chat)
 
-    async def notice(self, kind: str, text: str, view: str = "", tag: str = "", silent: bool = False) -> None:
-        """Something that the agent has seen (kind job, disk or away), for the phones only."""
-        await self._ctx.app.root.call("notice", kind=kind, text=text, view=view, tag=tag, silent=silent)
+    async def notice(self, kind: str, text: str, view: str = "", tag: str = "", silent: bool = False) -> bool:
+        """Something that the agent has seen (kind job, disk or away), for the phones only. False: no phone took it."""
+        return await self._ctx.app.root.call("notice", kind=kind, text=text, view=view, tag=tag, silent=silent)
 
     async def read(self, what: str):
         return await self._ctx.app.root.call("read", what=what)

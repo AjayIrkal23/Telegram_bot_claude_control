@@ -7,6 +7,7 @@ import { forgetTyped, placeFor, remember } from './commands/commands.ts';
 import { History } from './history/History.tsx';
 import { EditKeys } from './keys/EditKeys.tsx';
 import { answers, useFakes } from './testing/fakes.ts';
+import { agent, PHONE } from './testing/pane.tsx';
 import type { TermState } from './types/term.ts';
 
 beforeEach(() => { useFakes(); forgetTyped(); });
@@ -48,13 +49,79 @@ describe('the history', () => {
     expect(button('Next place').disabled).toBe(true);
   });
 
+  it('stays at the line that he sees when the rest arrives above it', async () => {
+    const all = LONG.split('\n');
+    const answered: (() => void)[] = [];
+    renderArea(<History id="t1" root={false} title="build" state={WAITS} finding={false} onClose={() => {}} />, {
+      act: answers({ 'term.history': ({ lines }: { lines: number }) => new Promise((done) => { answered.push(() => done({ text: all.slice(-lines).join('\n') })); }) }),
+    });
+    await waitFor(() => expect(answered).toHaveLength(1));
+    await settle(async () => answered[0]());
+    const list = screen.getByRole('log');
+    Object.defineProperties(list, { scrollHeight: { value: 18_000 }, clientHeight: { value: 600 } });
+    list.scrollTop = 180;                                                // the tenth of the 1,000 lines; a row counts 18 px here
+    fireEvent.scroll(list);
+    await waitFor(() => expect(answered).toHaveLength(2));
+    await settle(async () => answered[1]());
+    expect(list.scrollTop).toBe(180 + (10_000 - 1000) * 18);
+  });
+
   it('goes from command to command while the shell waits', async () => {
     show({ finding: true });
     await waitFor(() => expect(rows().length).toBeGreaterThan(0));
     const up = button('Command before');
+    expect(up.closest('[data-foot]')).not.toBeNull();                  // a short message stands above this bar (core/shell/Overlays.tsx)
     await waitFor(() => expect(up.disabled).toBe(false));
     fireEvent.click(up);
     expect(rows().some((one) => one.dataset.prompt && one.textContent?.startsWith('mercy@mercy'))).toBe(true);
+  });
+
+  /** The list of the history, 600 px high, with the line that stands at its top. A row counts 18 px here. */
+  const view = () => {
+    const list = screen.getByRole('log');
+    Object.defineProperties(list, { scrollHeight: { value: 190_000 }, clientHeight: { value: 600 } });
+    return { list, at: (line: number) => { list.scrollTop = line * 18; fireEvent.scroll(list); }, shows: (line: number) => expect(list.scrollTop).toBe(line * 18 - 300) };
+  };
+
+  it('counts from the prompt that it jumped to, until he scrolls', async () => {
+    show();
+    await screen.findByText('line 1 ok');
+    const { at, shows } = view();
+    at(5000);
+    fireEvent.click(button('Command before'));
+    shows(4500);
+    fireEvent.click(button('Command before'));
+    shows(4000);
+    fireEvent.click(button('Command after'));
+    shows(4500);                                                             // it stands in the middle: from the top it would be found again
+    at(9000);
+    fireEvent.click(button('Command after'));
+    shows(9500);
+  });
+
+  const PROMPT = 'mercy@mercy:~$ make';
+  const long = (prompted: number[]) => Array.from({ length: 10_000 }, (_, i) => (prompted.includes(i) ? PROMPT : `line ${i}`)).concat('mercy@mercy:~$');
+  const part = (all: string[], asked: number[]) => ({ 'term.history': ({ lines }: { lines: number }) => { asked.push(lines); return { text: all.slice(-lines).join('\n') }; } });
+
+  it('loads the rest at once when the part that opened has no prompt to jump to', async () => {
+    const asked: number[] = [];
+    renderArea(<History id="t1" root={false} title="build" state={WAITS} finding={false} onClose={() => {}} />, { act: answers(part(long([100]), asked)) });
+    await waitFor(() => expect(button('Command before').disabled).toBe(false));
+    expect(asked).toEqual([1000, 10_000]);
+  });
+
+  it('loads the rest when no prompt is further up in the part that opened, and jumps', async () => {
+    const asked: number[] = [];
+    renderArea(<History id="t1" root={false} title="build" state={WAITS} finding={false} onClose={() => {}} />, { act: answers(part(long([100, 9500]), asked)) });
+    await waitFor(() => expect(button('Command before').disabled).toBe(false));
+    const { at, shows } = view();
+    at(900);
+    fireEvent.click(button('Command before'));
+    shows(499);                                                              // line 9500, the 499th of the 1,000 that came
+    expect(asked).toEqual([1000]);
+    fireEvent.click(button('Command before'));
+    await waitFor(() => expect(asked).toEqual([1000, 10_000]));
+    await waitFor(() => shows(99));                                          // of the last 10,000, one line less than there are
   });
 
   it('greys the jump while a program runs, and says why', async () => {
@@ -109,9 +176,13 @@ describe('saved commands', () => {
     fireEvent.click(await screen.findByText('Tests'));
     expect([set.mock.calls, run.mock.calls]).toEqual([[['npm test']], []]);
     draw('npm test');
-    expect(screen.getByText('Tap again to run it')).toBeTruthy();
+    expect(screen.getByText('Click again to run it')).toBeTruthy();
     fireEvent.click(screen.getByText('Tests'));
     expect(run).toHaveBeenCalledWith('npm test');
+    agent(PHONE);
+    draw('npm test');
+    expect(screen.getByText('Tap again to run it')).toBeTruthy();
+    agent();
   });
 
   it('keeps one for this project and one for everywhere, on this PC', async () => {
@@ -162,9 +233,9 @@ it('arranges the key row, and keeps it for all his devices', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Add Control C, stop' }));
   fireEvent.change(screen.getByLabelText('A text of your own'), { target: { value: 'git ' } });
   fireEvent.click(screen.getByRole('button', { name: 'Add' }));
-  expect([kept().first[0], kept().first.slice(-2), kept().second[0]]).toEqual(['BackTab', ['^C', 'text:git '], 'Tab']);
+  expect([kept().first[0], kept().first.slice(-2), kept().second[0]]).toEqual(['ctrl', ['^C', 'text:git '], 'Tab']);
   expect(screen.getByRole('button', { name: 'Add Escape' })).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Back to the first order' }));
   expect(kept()).toBeNull();
-  expect(within(screen.getByRole('list')).getAllByRole('listitem')[0].textContent).toContain('Esc');
+  expect(within(screen.getByRole('list')).getAllByRole('listitem')[0].textContent).toContain('esc');
 });

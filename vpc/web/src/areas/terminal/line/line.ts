@@ -53,8 +53,11 @@ export class Line {
     if (this.#over) return;
     if (ready) { this.#wait = FIRST_WAIT; void this.#connect(); return; }
     this.#drop();
-    this.#set({ phase: locked ? 'locked' : 'away' });
+    this.#set({ phase: locked ? 'locked' : 'away', why: undefined });
   }
+
+  /** The unlock is over, and the picture is gone: so is what it says beside it. One that has ended is fetched again too, or he could not read it any more. */
+  forget(): void { this.#set({ title: '', state: null, ...(this.#state.phase === 'ended' && { phase: 'away' }) }); }
 
   /** At once, also when it would have waited: he taps, or the page is in front again. */
   again(): void { if (this.#allowed && !this.#socket && !this.#over) { this.#wait = FIRST_WAIT; void this.#connect(); } }
@@ -80,10 +83,13 @@ export class Line {
   }
 
   #failed(error: unknown): void {
-    const code = error instanceof VpcError ? error.code : '';
+    const { code, msg } = error instanceof VpcError ? error : { code: 'offline', msg: '' };
     if (code === 'not_found') this.#set({ phase: 'gone' });
     else if (code === 'locked' || code === 'need_pin_setup') this.#set({ phase: 'locked' });
-    else this.#later();
+    else {
+      this.#set({ why: code === 'offline' ? undefined : msg });
+      this.#later();
+    }
   }
 
   #later(): void {
@@ -106,14 +112,15 @@ export class Line {
     if (t === 'ok') {
       [this.#drawn, this.#told, this.#wait] = [0, 0, FIRST_WAIT];
       this.#need.reset();
-      this.#set({ phase: 'open', title: message.title, status: null });
+      this.#set({ phase: 'open', title: message.title, status: null, why: undefined });
       this.resize(this.#need.size());        // it may have changed while the ticket was on its way
       this.seen();
     } else if (t === 'state') this.#set({ state: message as TermState });
     else if (t === 'exit' && !this.#over) {
-      const ended = typeof message.status === 'number' && message.status !== 0;
+      // One that a signal ended has no number, but it stays: the state before it says so. Without that it was closed.
+      const ended = typeof message.status === 'number' ? message.status !== 0 : this.#state.state?.dead === true;
       this.#set({ phase: ended ? 'ended' : 'gone', status: message.status ?? null });
-    } else if (t === 'error' && message.code === 'not_found') this.#set({ phase: 'gone' });
+    } else if (t === 'error') this.#set(message.code === 'not_found' ? { phase: 'gone' } : { why: message.msg });      // the socket closes behind it
   }
 
   #bytes(data: Uint8Array, round: number): void {

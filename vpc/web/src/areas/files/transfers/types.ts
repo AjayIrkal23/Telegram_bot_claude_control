@@ -39,16 +39,20 @@ export type Batch = {
   left: Picked['left']; policy?: Policy;
 };
 
-/** Files from one PC to another. The PCs do it themselves; the page only prepares it and hands it over. */
-export type Source = { ref: Ref; name: string; size: number; mtime: number; dir: Ref; as: string; replace: boolean; there?: boolean; code?: string };
+/** Files from one PC to another. The PCs do it themselves; the page only prepares it and hands it over. `kept`: he said "Skip", so it is there and was not copied. */
+export type Source = { ref: Ref; name: string; size: number; mtime: number; dir: Ref; as: string; replace: boolean; there?: boolean; kept?: boolean; code?: string };
 export type Copy = {
   id: number; from: string; to: string; dir: Ref;
   /** The folder in which he has selected them. */
   source: Ref;
   state: 'reads' | 'full' | 'taken' | 'runs' | 'paused' | 'done' | 'failed' | 'stopped'; note: string;
-  files: Source[]; size: number; left: Picked['left']; policy?: Policy;
+  /** While `from` has not heard of a stop or a pause: what the card says instead. */
+  unheard?: string;
+  files: Source[]; left: Picked['left']; policy?: Policy;
   /** Numbers of `files` in the order in which they were handed over, and the row in the books of both PCs. After a pause it gets a new one: `rows` has all of them. */
   order: number[]; row?: string; rows: string[];
+  /** Since a pause: the bytes that `to` has of files that are not all there, and the file that was on its way. */
+  part?: number; now?: string;
 };
 
 /** A row of the topic `transfers` (contracts 10.4, 22.1, 22.6). */

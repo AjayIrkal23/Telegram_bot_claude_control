@@ -6,13 +6,13 @@ import re
 import time
 
 from ..context import VpcError
-from . import sysfs
+from . import course, sysfs
 
 REAL = frozenset(("ext2", "ext3", "ext4", "xfs", "btrfs", "vfat", "exfat", "ntfs", "ntfs3", "fuseblk"))
 BOARD = "/dev/ipmi0"
 statvfs = os.statvfs
 _HEALTH = 600                           # seconds between two reads of the health of the disks
-_PANES = ["tmux", "-L", "claude-rc", "list-panes", "-a", "-F", "#{session_name} #{pane_dead}"]
+_PANES = ["list-panes", "-a", "-F", "#{session_name} #{pane_dead}"]
 _health: tuple[float, list] | None = None
 
 
@@ -84,8 +84,9 @@ async def _board(ctx) -> dict | None:
 
 
 async def _claude(ctx) -> int:
+    name = os.environ.get("CLAUDE_RC_SOCKET") or "claude-rc"        # the socket of the bot's sessions.py
     try:
-        rc, out, _ = await ctx.run(_PANES, timeout=5)
+        rc, out, _ = await ctx.run(["tmux", "-L", name, *_PANES], timeout=5)
     except VpcError:
         return 0
     if rc != 0:
@@ -97,7 +98,8 @@ async def _claude(ctx) -> int:
 async def read(ctx, args) -> dict:
     (found, (temps, fans)), smart, board, claude = await asyncio.gather(
         asyncio.to_thread(lambda: (disks(), _sensors())), _smart(ctx), _board(ctx), _claude(ctx))
-    data = {"disks": found, "temps": temps, "fans": fans, "smart": smart, "claude_sessions": claude}
+    data = {"disks": found, "temps": temps, "fans": fans, "smart": smart, "claude_sessions": claude,
+            "course": course.read()}
     if board:
         data["temps"] = temps + board["temps"]
         data["fans"] = fans + board["fans"]

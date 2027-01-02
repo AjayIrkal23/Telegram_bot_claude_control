@@ -5,8 +5,10 @@ type Entry = {
   topic: string; args: object; state: TopicState; listeners: Set<() => void>;
   id: number | null; linger: number;
 };
-/** Sends `sub` or `unsub`; `sub` resolves when the PC took it. */
-export type TopicWire = { sub: (topic: string, args: object, id: number) => Promise<unknown>; unsub: (id: number) => void; nextId: () => number };
+/** Sends `sub` or `unsub`; `sub` resolves when the PC took it. `saidLocked`: the PC says that it is locked, whatever the page takes it for. */
+export type TopicWire = {
+  sub: (topic: string, args: object, id: number) => Promise<unknown>; unsub: (id: number) => void; nextId: () => number; saidLocked?: () => void;
+};
 
 const EMPTY: TopicState = { data: null, error: null, stale: true, at: null };
 const LINGER_MS = 400;
@@ -33,14 +35,17 @@ export class Topics {
     }
     const found = entry;
     return {
-      get: () => found.state,
+      get: () => (this.#entries.get(key) ?? found).state,
       subscribe: (listener) => {
-        clearTimeout(found.linger);
-        found.listeners.add(listener);
-        this.#start(found);
+        // `#tidy` may have dropped it while the handle was held: then it is put back, or its values would never arrive.
+        const held = this.#entries.get(key) ?? found;
+        this.#entries.set(key, held);
+        clearTimeout(held.linger);
+        held.listeners.add(listener);
+        this.#start(held);
         return () => {
-          found.listeners.delete(listener);
-          if (!found.listeners.size) found.linger = window.setTimeout(() => this.#stop(found), LINGER_MS);
+          held.listeners.delete(listener);
+          if (!held.listeners.size) held.linger = window.setTimeout(() => this.#stop(held), LINGER_MS);
         };
       },
     };
@@ -49,7 +54,7 @@ export class Topics {
   /** The connection stands: everything that is on view is asked for anew. */
   connected(wire: TopicWire): void {
     this.#wire = wire;
-    this.restart();
+    this.#again();
   }
 
   disconnected(): void {
@@ -60,18 +65,23 @@ export class Topics {
     }
   }
 
-  /** After an unlock or a lock the PC answers differently. */
+  /** After an unlock or a lock the PC answers differently: what a page that he has left had read is not of this answer. */
   restart(): void {
-    for (const entry of this.#entries.values()) {
-      this.#stop(entry);
-      this.#start(entry);
-    }
+    for (const entry of this.#entries.values()) if (!entry.listeners.size) entry.state = EMPTY;
+    this.#again();
   }
 
   hide(hidden: boolean): void {
     if (this.#hidden === hidden) return;
     this.#hidden = hidden;
-    this.restart();
+    this.#again();
+  }
+
+  #again(): void {
+    for (const entry of this.#entries.values()) {
+      this.#stop(entry);
+      this.#start(entry);
+    }
   }
 
   event(id: number, data: unknown): void {
@@ -82,7 +92,15 @@ export class Topics {
 
   /** A reading went wrong after the first one. The PC goes on reading: the subscription stays, and the next `ev` ends the error. */
   failed(id: number, error: VpcError): void {
-    for (const entry of this.#entries.values()) if (entry.id === id) this.#set(entry, { ...entry.state, error, stale: true });
+    for (const entry of this.#entries.values()) if (entry.id === id) this.#refused(entry, error);
+  }
+
+  /** What a locked PC no longer says is not shown from memory: neither here nor on a page that he has left. */
+  #refused(entry: Entry, error: VpcError): void {
+    const locked = error.code === 'locked';
+    if (locked) for (const other of this.#entries.values()) if (!other.listeners.size) other.state = EMPTY;
+    this.#set(entry, { ...(locked ? EMPTY : entry.state), error, stale: true });
+    if (locked) this.#wire?.saidLocked?.();
   }
 
   #start(entry: Entry): void {
@@ -94,7 +112,7 @@ export class Topics {
         if (entry.id !== id) return;
         entry.id = null;
         if (error.code === 'offline') return;
-        this.#set(entry, { ...entry.state, error, stale: true });
+        this.#refused(entry, error);
         // What may pass by itself is asked again; what needs him, or will never work, is not.
         if (PASSES.has(error.code)) window.setTimeout(() => this.#start(entry), AGAIN_MS);
       },

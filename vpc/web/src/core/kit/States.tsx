@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { requestUnlock } from '../act/unlock.tsx';
 import type { VpcError } from '../net/error.ts';
 import { getConfig } from '../state/app.ts';
-import { useLink, usePc } from '../state/hooks.ts';
+import { useLink, useLinkState, usePc } from '../state/hooks.ts';
 import { openChat } from '../telegram/telegram.ts';
 import type { IconType } from '../types/area.ts';
 import { Button } from './Button.tsx';
@@ -34,24 +34,29 @@ export function Empty({ text, note, action, children }: EmptyProps) {
 }
 
 /**
- * Nothing for 150 ms, then the shape of what comes; after 10 s it says that the PC has not answered. `shape`: rows of a list,
- * tiles of an overview, or one block.
+ * Nothing for 150 ms, then the shape of what comes; after 10 s it says that the PC has not answered, and at once when the PC is
+ * gone, because then nothing would fill it. `shape`: rows of a list, tiles of an overview, or one block.
  */
 export function Loading({ shape = 'rows', count = 4, onRetry }: { shape?: 'rows' | 'tiles' | 'block'; count?: number; onRetry?: () => void }) {
   const pc = usePc();
   const link = useLink();
   const [phase, setPhase] = useState<'still' | 'skeleton' | 'silent'>('still');
+  const [round, setRound] = useState(0);      // after "Try again" the wait begins anew
   useEffect(() => {
     const first = window.setTimeout(() => setPhase('skeleton'), SKELETON_MS);
     const second = window.setTimeout(() => setPhase('silent'), SILENT_MS);
     return () => { clearTimeout(first); clearTimeout(second); };
-  }, []);
-  if (phase === 'still') return null;
-  if (phase === 'silent') {
+  }, [round]);
+  const gone = useLinkState().state === 'offline';
+  if (phase === 'still' && !gone) return null;
+  if (phase === 'silent' || gone) {
     return (
-      <Empty text={`${pc.name} has not answered.`} action={(
+      <Empty text={`${pc.name} ${gone ? 'does not answer' : 'has not answered'}.`} action={(
         <>
-          <Button kind="primary" onClick={() => { setPhase('skeleton'); link?.retry(); onRetry?.(); }}>Retry</Button>
+          {/* The page's own handler stands on the button itself, as in `ErrorState`: the press tool tells the pages apart by it. */}
+          <span className={css.through} onClick={() => { setPhase('skeleton'); setRound(round + 1); link?.retry(); }}>
+            <Button kind="primary" onClick={onRetry}>Try again</Button>
+          </span>
           <Button onClick={() => openChat(getConfig().bot)}>Use the chat</Button>
         </>
       )} />

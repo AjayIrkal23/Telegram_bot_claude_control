@@ -14,13 +14,15 @@
 .banner p {
   flex: 1;
   min-width: 0;
+  padding-block: var(--space-8);
 }
 
-.banner button {
+/* [data-kind]: the grey of the kit for a plain button is darker than this line allows, and would win otherwise. */
+.banner button[data-kind] {
   color: inherit;
 }
 
-.banner button:hover:not(:disabled) {
+.banner button[data-kind]:hover:not(:disabled) {
   background: none;
   color: inherit;
 }
@@ -38,22 +40,26 @@
   gap: var(--space-12);
 }
 
-.job b,
+/* A long title is cut, never the name of the PC behind it. */
+.job b {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+  white-space: pre;
+}
+
+.job p > span {
+  flex: none;
+  color: var(--hint);
+  font-variant-numeric: tabular-nums;
+}
+
+.job b > span,
 .job small {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.job b {
-  flex: 1;
-  font-weight: 600;
-}
-
-.job p span {
-  flex: none;
-  color: var(--hint);
-  font-variant-numeric: tabular-nums;
 }
 
 .done {
@@ -91,7 +97,7 @@
 
   .job p {
     flex: none;
-    max-width: 40%;
+    max-width: 70%;        /* the line of how far it is has enough with the rest */
   }
 
   .job .done {
@@ -111,7 +117,8 @@
   position: fixed;
   z-index: 5;
   right: 0;
-  bottom: calc(100% - var(--height) + 16px + var(--under, 0px));
+  /* `--clear` is what the page's own bars cover at the foot (Overlays.tsx). */
+  bottom: max(calc(100% - var(--height) + 16px + var(--under, 0px)), calc(var(--clear, 0px) + 8px));
   left: 0;
   display: grid;
   justify-items: center;
@@ -128,6 +135,10 @@
 }
 
 .toast {
+  /* The sign of the PC is drawn in these two: with those of the page it would have the colour of its ground. */
+  --text: var(--note-text);
+  --page: var(--note-ground);
+
   display: flex;
   align-items: center;
   gap: var(--space-8);
@@ -142,8 +153,15 @@
 
 @container app (min-width: 37.5rem) {
   .toasts {
-    bottom: calc(100% - var(--height) + 48px + var(--under, 0px));
+    bottom: max(calc(100% - var(--height) + 48px + var(--under, 0px)), calc(var(--clear, 0px) + 8px));
   }
+}
+
+/* A sheet has its fields and buttons at the bottom: while one is open the line stands just above it, at the top where it leaves no room. At the
+   top always it covered the keys at the head of the page. */
+:root:has(dialog[open]) .toasts {
+  top: max(calc(var(--safe-top) + 16px), calc(var(--sheet-top, 0px) - var(--said, 0px)));
+  bottom: auto;
 }
 
 @keyframes toast {

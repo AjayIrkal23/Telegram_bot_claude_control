@@ -1,6 +1,8 @@
-import { IconLayoutColumns, IconLayoutRows, IconLayoutSidebar, IconPlus, IconTerminal2 } from '@tabler/icons-react';
+import { IconLayoutColumns, IconLayoutRows, IconLayoutSidebar, IconPlus } from '@tabler/icons-react';
 import { useEffect, useState } from 'react';
-import { Button, Empty, ErrorState, go, Loading, Screen, useBackButton, usePc, useSystem, useTopic } from '../../../core/index.ts';
+import { Button, Empty, go, Screen, useBackButton, usePc, useSession, useSystem, useTopic } from '../../../core/index.ts';
+import { Unread } from '../../overview/Unread.tsx';
+import { useAsked } from '../../overview/useAsked.ts';
 import type { OwnKey } from '../input/own.ts';
 import { hasEditor } from '../lib/kept.ts';
 import { forget, rootOf, withMade } from '../lib/made.ts';
@@ -23,7 +25,10 @@ import { Tabs, type Tab } from './Tabs.tsx';
 export function Desk({ asked, wide }: { asked?: string; wide: boolean }) {
   const pc = usePc();
   const words = useSystem();
-  const { data, error, stale } = useTopic<{ rows: TermRow[] }>('terms');
+  const { unlocked, state: session } = useSession();                  // behind the lock no tab names a terminal (security.md 6)
+  // On a computer each half says that it is locked, and offers the Unlock; the list beside them says nothing.
+  const shut = !unlocked && (session === 'ready' || session === 'locked');
+  const { data, error, stale, again: ask } = useAsked<{ rows: TermRow[] }>('terms');
   const [desk, setDesk] = useState<Kept>(() => { if (asked) bring(pc.name, asked); return readDesk(pc.name); });
   /** Only for a narrow window: a terminal is on view, not the list. */
   const [open, setOpen] = useState(Boolean(asked));
@@ -31,6 +36,7 @@ export function Desk({ asked, wide }: { asked?: string; wide: boolean }) {
   const [printed, setPrinted] = useState<ReadonlySet<string>>(new Set());
   const [met, setMet] = useState<ReadonlySet<string>>(new Set());
   const [inFront, setInFront] = useState<'first' | 'other'>('first');
+  const [again, setAgain] = useState(0);                              // he chose the one that is in front: it takes the keyboard
   const change = (patch: Partial<Kept>) => setDesk((old) => { const next = { ...old, ...patch }; keepDesk(pc.name, next); return next; });
   const listed = data?.rows ?? null;
   const rows = listed && withMade(listed, desk.active);
@@ -50,7 +56,7 @@ export function Desk({ asked, wide }: { asked?: string; wide: boolean }) {
   const toList = () => { if (asked) go([pc.name, 'terminal']); else setOpen(false); };
   useBackButton(!wide && open && !asked ? toList : null);
 
-  const choose = (id: string) => { setInFront('first'); change({ active: id }); };
+  const choose = (id: string) => { if (id === active) setAgain((n) => n + 1); setInFront('first'); change({ active: id }); };
   const show = (id: string) => (wide ? choose(id) : go([pc.name, 'terminal', id]));
   const tabs: Tab[] = [
     ...(rows ?? []).map((row) => ({ id: row.id, title: row.title, root: row.root, busy: isBusy(row), dead: row.dead, printed: printed.has(row.id) })),
@@ -81,31 +87,31 @@ export function Desk({ asked, wide }: { asked?: string; wide: boolean }) {
   const [seen, setSeen] = useState(false);
   useEffect(() => { if (wide && split) setSeen(true); }, [wide, Boolean(split)]);
   const panes = active ? [...new Set([...tabs.map(({ id }) => id), active])].filter((id) => id === active || (wide && met.has(id) && !(beside?.pc === pc.name && beside.id === id))) : [];
-  const list = <List rows={rows} error={error} stale={stale} chosen={wide ? active ?? undefined : undefined} slim={wide} onOpen={show} onNew={setMaking} />;
+  const list = <List rows={rows} error={error} again={ask} stale={stale} chosen={wide ? active ?? undefined : undefined} slim={wide} onOpen={show} onNew={setMaking} />;
   return (
     <div className={css.desk}>
       {wide && rows && (
         <div className={css.top}>
           <Button kind="plain" icon={IconLayoutSidebar} label="List of all terminals" pressed={desk.list} onClick={() => change({ list: !desk.list })} />
-          <Tabs tabs={tabs} active={active} onChoose={choose} />
-          <Button kind="plain" icon={IconPlus} label={`New ${noun(words)}`} onClick={() => setMaking('me')} />
+          <Tabs tabs={unlocked ? tabs : []} active={active} onChoose={choose} />
+          <Button kind="plain" icon={IconPlus} label={`New ${noun(words)}`} disabled={session !== 'ready'} onClick={() => setMaking('me')} />
           <span className={css.grow} />
           {split && <Button kind="plain" icon={split.way === 'beside' ? IconLayoutRows : IconLayoutColumns} label={split.way === 'beside' ? 'One above the other' : 'Side by side'}
             onClick={() => change({ split: { ...split, way: split.way === 'beside' ? 'below' : 'beside' } })} />}
-          {tabs.length > 0 && <Button kind="plain" icon={IconLayoutColumns} label="Split" pressed={Boolean(split)} onClick={divide} />}
+          {tabs.length > 0 && <Button kind="plain" icon={split?.way === 'below' ? IconLayoutRows : IconLayoutColumns} label="Split" pressed={Boolean(split)} onClick={divide} />}
         </div>
       )}
       <div className={css.middle}>
-        {wide ? desk.list && <div className={css.side}>{list}</div> : !active && <div className={css.only}><Screen>{list}</Screen></div>}
+        {wide ? desk.list && !shut && <div className={css.side}>{list}</div> : !active && <div className={css.only}><Screen>{list}</Screen></div>}
         <div className={css.panes} data-way={wide ? split?.way : undefined} hidden={!wide && !active}>
           <div className={css.first} style={wide && split ? { flexBasis: `${split.part * 100}%` } : undefined}>
             {panes.map((id) => (
-              <TerminalPane key={id} pc={pc.name} id={id} root={rootOf(id, listed) ?? undefined} hidden={id !== active} focused={wide && inFront === 'first'} onFocus={() => setInFront('first')} onOwnKey={own}
+              <TerminalPane key={id} pc={pc.name} id={id} root={rootOf(id, listed) ?? undefined} hidden={id !== active} focused={wide && inFront === 'first'} take={again} onFocus={() => setInFront('first')} onOwnKey={own}
                 onBack={wide ? undefined : toList} onGone={() => gone(id)} onPrinted={() => setPrinted((old) => (old.has(id) ? old : new Set(old).add(id)))} />
             ))}
-            {wide && !active && (rows ? (
-              <Empty icon={IconTerminal2} text={`No ${noun(words)} open on ${pc.name}.`} action={<Button kind="primary" icon={IconPlus} onClick={() => setMaking('me')}>New {noun(words)}</Button>} />
-            ) : error ? <ErrorState error={error} /> : <Loading shape="block" />)}
+            {wide && !active && (rows && unlocked ? (
+              <Empty text={`No ${noun(words)} open on ${pc.name}.`} action={<Button kind="primary" disabled={session !== 'ready'} onClick={() => setMaking('me')}>New {noun(words)}</Button>} />
+            ) : <Unread error={error} again={ask} shape="block" />)}
           </div>
           {wide && split && <Edge way={split.way} part={split.part} onMove={(part) => change({ split: { ...split, part } })} />}
           {split && (wide || seen) && (
@@ -113,7 +119,7 @@ export function Desk({ asked, wide }: { asked?: string; wide: boolean }) {
               {beside ? (
                 <TerminalPane key={`${beside.pc} ${beside.id}`} pc={beside.pc} id={beside.id} hidden={!wide} named={beside.pc !== pc.name} focused={wide && inFront === 'other'} onFocus={() => setInFront('other')} onOwnKey={own}
                   onBack={() => change({ split: { ...split, other: null } })} onGone={() => change({ split: { ...split, other: null } })} />
-              ) : <Chooser pc={pc.name} not={active} onChoose={(other) => { change({ split: { ...split, other } }); setInFront('other'); }} onClose={divide} />}
+              ) : <Chooser pc={pc.name} not={active} locked={shut} onChoose={(other) => { change({ split: { ...split, other } }); setInFront('other'); }} onClose={divide} />}
             </div>
           )}
         </div>

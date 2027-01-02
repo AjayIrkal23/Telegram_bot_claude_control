@@ -56,7 +56,10 @@ const send = async (stage, email) => {
   await stage.page.getByLabel('Enter the code').fill('aCode-0123456789abcdef#state-0123456789');
   await press(stage.page, 'Log in');
 };
-const code = (over) => ({ 'claude.login_code': { result: 'ok', screen: '', at: now(), running: 0, ...over } });
+// `at` stands still: it is sent back with the stop of the old sessions, and the visual check reads what was sent.
+const code = (over) => ({ 'claude.login_code': { result: 'ok', screen: '', at: 1_766_500_000, running: 0, ...over } });
+/** A second folder of the same name: until the PC has said which folder this is, its session may be the other one's. */
+const twins = { 'claude.projects': { root: HOME, names: ['GO_UDP', 'old/GO_UDP', ...NAMES.filter((name) => name !== 'GO_UDP')] } };
 const github = async ({ page }) => { await press(page, 'Log in anew'); await sayYes(page); await page.waitForTimeout(300); };
 
 export const scenes = [
@@ -65,7 +68,9 @@ export const scenes = [
   scene('list-stopping', undefined, { topics: { claude: { rows: [{ ...ROWS[0], stopping: true }, ...ROWS.slice(1)] } } }),
   scene('list-empty', undefined, { topics: free, acts: { 'claude.projects': { root: `${HOME} and ${HOME}/more`, names: [] }, 'claude.account': { claude: null, github: null } } }),
   scene('list-loading', undefined, { topics: { claude: undefined }, acts: { 'claude.projects': () => new Promise(() => {}), 'claude.account': () => new Promise(() => {}) }, wait: 700 }),
-  scene('list-error', undefined, { topics: free, acts: { 'claude.projects': fail('failed', `[Errno 2] No such file or directory: '${HOME}/${LONG}'`), 'claude.account': fail('timeout', 'Claude on mercy did not answer within 20 s.') } }),
+  scene('list-error', undefined, { topics: free, acts: { 'claude.projects': fail('failed', 'mercy could not read the folders of your projects.', { folder: `${HOME}/${LONG}` }), 'claude.account': fail('timeout', 'Claude on mercy did not answer within 20 s.') } }),
+  // The list of the folders does not come at all: the kit's page of a fault, with its own "Try again".
+  scene('list-error-late', undefined, { topics: free, acts: { 'claude.projects': fail('timeout', 'Claude on mercy did not answer within 20 s.') } }),
   scene('list-search', undefined, { then: async ({ page }) => { await page.getByRole('searchbox').fill('project'); } }),
   scene('list-no-hit', undefined, { then: async ({ page }) => { await page.getByRole('searchbox').fill('nothing like it'); } }),
   scene('list-offline', undefined, { wait: 2200, then: async ({ pcs }) => { pcs.mercy.online = false; pcs.mercy.drop(); } }),
@@ -76,7 +81,9 @@ export const scenes = [
   scene('project-loading', GO, { topics: free, acts: { 'claude.project': () => new Promise(() => {}) }, wait: 700 }),
   scene('project-gone', GO, { topics: free, acts: { 'claude.project': fail('not_found', 'There is no such project on mercy any more.') } }),
   scene('project-starting', GO, { topics: { ...free, jobs: () => ({ rows: [job('running')] }) }, wait: 1500 }),
-  scene('project-starting-shows', GO, { topics: { claude: { rows: [ROWS[0]] }, claude_session: () => one({ url: null, tail: `Trust ${HOME}/GO_UDP? [y/N]` }), jobs: () => ({ rows: [job('running', { chat: 'c1' })] }) }, wait: 900 }),
+  scene('project-starting-shows', GO, { topics: { claude: () => ({ rows: [{ ...ROWS[0], since: now() }] }), claude_session: () => one({ url: null, tail: `Trust ${HOME}/GO_UDP? [y/N]` }), jobs: () => ({ rows: [job('running', { chat: 'c1' })] }) }, wait: 900 }),
+  scene('project-looking', GO, { topics: { claude_session: () => one({ url: null, tail: 'Connecting…' }), jobs: () => ({ rows: [job('running')] }) }, wait: 900 }),
+  scene('project-unlisted', GO, { topics: { claude: Object.assign(new Error(), { code: 'failed', msg: `tmux on mercy does not answer: ${LONG}` }) } }),
   scene('project-running', GO),
   scene('project-reused', GO, { topics: { claude: comes, jobs: { rows: [job('done', { state: 'running', reused: true, chat: 'c1', url: 'https://claude.ai/code/x' })] } }, wait: 1500, then: ({ page }) => press(page, /^Fix the count/) }),
   scene('project-no-link', GO, { topics: { claude: comes, claude_session: () => one({ url: null, tail: 'Connecting…' }), jobs: { rows: [job('done', { state: 'running', url: null })] } }, wait: 1500, then: ({ page }) => press(page, 'New session') }),
@@ -93,14 +100,31 @@ export const scenes = [
   scene('claude-email', 'claude', { pc: 'girni', then: async ({ page }) => { await press(page, 'Another account'); await page.getByLabel('Email of the account').fill('no address'); await press(page, 'Next'); } }),
   scene('claude-page-comes', 'claude', { acts: { 'claude.login': () => new Promise(() => {}) }, wait: 1300, then: async ({ page }) => { await press(page, 'Another account'); await page.getByLabel('Email of the account').fill('x@y.de'); await press(page, 'Next'); await sayYes(page); } }),
   scene('claude-no-page', 'claude', { acts: { 'claude.login': fail('failed', 'Claude gave no sign-in page.', { screen: `Error: ${'no network '.repeat(30)}` }) }, then: async ({ page }) => { await press(page, 'Another account'); await page.getByLabel('Email of the account').fill('x@y.de'); await press(page, 'Next'); await sayYes(page); } }),
+  // These two stand before the other steps: the check presses one of each look-alike button, and only here do "Paste" and "Log in" work.
+  scene('claude-steps-clipboard', 'claude', { then: async (stage) => { await login(stage); await stage.page.context().grantPermissions(['clipboard-read', 'clipboard-write']); await stage.page.evaluate(() => navigator.clipboard.writeText('aCode-0123456789abcdef#state-0123456789')); } }),
+  scene('claude-steps-typed', 'claude', { acts: code({}), then: async (stage) => { await login(stage); await stage.page.getByLabel('Enter the code').fill('aCode-0123456789abcdef#state-0123456789'); } }),
   scene('claude-steps', 'claude', { then: (stage) => login(stage, `${LONG}@${LONG}.example.com`) }),
   scene('claude-steps-wrong', 'claude', { then: async (stage) => { await login(stage); await stage.page.getByLabel('Enter the code').fill('GO_UDP'); await press(stage.page, 'Log in'); } }),
   scene('claude-steps-reload', 'claude', { set: { init: () => sessionStorage.setItem('vpc-claude-login:mercy', '{"step":"code","email":"x@y.de"}') } }),
+  scene('claude-steps-renews', 'claude', { set: { init: () => sessionStorage.setItem('vpc-claude-login:mercy', '{"step":"code","email":"x@y.de"}') }, acts: { 'claude.login': () => new Promise(() => {}) }, then: async ({ page }) => { await press(page, 'Get a new page'); await sayYes(page); }, wait: 600 }),
   scene('claude-ok', 'claude', { acts: code({ running: 3 }), then: (stage) => send(stage) }),
   scene('claude-failed', 'claude', { acts: code({ result: 'failed', screen: 'OAuth error: invalid code' }), then: (stage) => send(stage) }),
   scene('claude-pending', 'claude', { acts: code({ result: 'pending' }), then: (stage) => send(stage) }),
+  scene('claude-gone', 'claude', { pc: 'girni', acts: code({ result: 'gone' }), then: (stage) => send(stage) }),
+  scene('github-gone', 'github', { pc: 'girni', acts: { 'github.result': { state: 'gone', user: null, screen: '' } }, then: github }),
+  scene('claude-checking', 'claude', { acts: { 'claude.login_code': () => new Promise(() => {}) }, then: (stage) => send(stage), wait: 900 }),
+  scene('list-locked-offline', undefined, { unlocked: false, wait: 2600, then: async ({ page, pcs }) => { await button(page, 'Close').click().catch(() => {}); pcs.mercy.online = false; pcs.mercy.drop(); } }),
+  scene('project-unread', GO, { topics: { claude_session: Object.assign(new Error(), { code: 'failed', msg: `The screen of the chat could not be read: ${LONG}` }) } }),
   scene('github', 'github', { acts: { 'claude.account': { claude: null, github: null } } }),
   scene('github-code', 'github', { pc: 'girni', then: github }),
+  scene('github-late', 'github', { then: async (stage) => { await github(stage); await stage.page.evaluate(() => { const late = Date.now() + 16 * 60_000; Date.now = () => late; }); }, wait: 1300 }),
   scene('github-failed', 'github', { acts: { 'github.result': { state: 'failed', user: null, screen: `failed to authenticate via web browser: ${LONG}` } }, then: github }),
   scene('github-ok', 'github', { acts: { 'github.result': { state: 'ok', user: LONG, screen: '' } }, then: github }),
+  scene('project-unread-chats', GO, { topics: free, acts: { 'claude.project': fail('failed', 'mercy could not read the past chats.') } }),
+  scene('project-twin', GO, { acts: { ...twins, 'claude.project': fail('failed', 'mercy could not say which folder this is.') } }),
+  scene('project-twin-loading', GO, { acts: { ...twins, 'claude.project': () => new Promise(() => {}) }, wait: 700 }),
+  scene('claude-error', 'claude', { acts: { 'claude.account': fail('timeout', 'Claude on mercy did not answer within 20 s.') } }),
+  scene('claude-loading', 'claude', { acts: { 'claude.account': () => new Promise(() => {}) }, wait: 700 }),
+  // The tile of the overview, with the number of sessions that run.
+  scene('quick', undefined, { set: { path: ['mercy', 'overview'] }, topics: { slow: { claude_sessions: 2, disks: [], temps: [], fans: [], smart: [], course: [] } } }),
 ];

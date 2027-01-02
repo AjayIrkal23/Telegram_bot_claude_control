@@ -5,12 +5,12 @@ import { sha256 } from './hash.ts';
 const LONGEST = 255;                       // bytes, on every disk that counts
 
 /** Cuts the stem and keeps the ending, so that a film stays a film. */
-function short(name: string): string {
-  if (utf8(name).length <= LONGEST) return name;
+export function short(name: string, most = LONGEST): string {
+  if (utf8(name).length <= most) return name;
   const dot = name.lastIndexOf('.');
-  const ending = dot > 0 && utf8(name.slice(dot)).length <= LONGEST / 4 ? name.slice(dot) : '';
+  const ending = dot > 0 && utf8(name.slice(dot)).length <= most / 4 ? name.slice(dot) : '';
   let stem = name.slice(0, name.length - ending.length);
-  while (utf8(stem + ending).length > LONGEST) stem = Array.from(stem).slice(0, -1).join('');
+  while (utf8(stem + ending).length > most) stem = Array.from(stem).slice(0, -1).join('');
   return stem.trimEnd() + ending;
 }
 

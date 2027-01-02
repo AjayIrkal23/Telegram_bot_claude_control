@@ -1,0 +1,4 @@
+{
+  "src/areas/screen/line/direct.ts#openDirect/ctl.onmessage[0]": "The direct line to the PC (WebRTC): the fake PC of the stage answers no offer, so no channel ever opens. src/areas/screen/line/direct.test.ts feeds both channels.",
+  "src/areas/screen/line/direct.ts#openDirect/video.onmessage[0]": "The direct line to the PC (WebRTC): the fake PC of the stage answers no offer, so no channel ever opens. src/areas/screen/line/direct.test.ts feeds both channels."
+}

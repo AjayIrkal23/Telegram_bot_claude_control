@@ -64,3 +64,7 @@ export function useSystem(pc?: PcName): SystemWords {
 
 /** Whether this PC has the page (`ready.pages`). A PC that names none has them all; before it answers nobody knows better. */
 export const serves = (state: LinkState | undefined, page: string): boolean => state?.ready?.pages?.includes(page) ?? true;
+
+/** `registry.DESKTOP_PAGES` (system.test.tsx compares them): a PC without GNOME serves none of them, and says why. */
+export const DESKTOP_PAGES = new Set(['screen', 'displays', 'mouse', 'keyboard', 'appearance', 'dock', 'multitasking', 'notifications',
+  'search', 'apps', 'windows', 'clipboard', 'accessibility', 'privacy', 'sharing', 'color', 'accounts', 'guard']);

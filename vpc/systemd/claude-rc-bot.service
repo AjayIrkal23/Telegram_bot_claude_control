@@ -1,0 +1,31 @@
+[Unit]
+Description=Docketrun Assist, the bot
+Wants=network-online.target user@@uid@.service
+After=network-online.target user@@uid@.service
+StartLimitIntervalSec=0
+
+[Service]
+# system service (starts at boot, no login needed) running as the user so claude uses its login and settings
+User=@user@
+Group=@group@
+Environment=HOME=@home@
+WorkingDirectory=/opt/vpc
+EnvironmentFile=@home@/.config/claude-rc-bot/bot.env
+Environment=PATH=@home@/.local/bin:/usr/local/bin:/usr/bin:/bin
+Environment=PYTHONUNBUFFERED=1
+ExecStart=@home@/.local/share/vpc/venv/bin/python bot.py
+ExecReload=/bin/kill -HUP $MAINPID
+Restart=always
+RestartSec=5
+# Only the bot process is stopped on restart/upgrade: the tmux server holding the Claude
+# sessions keeps running, so restarting the bot never kills an open session.
+KillMode=process
+# At reboot/poweroff only (no-op on restarts): Ctrl-C every session and wait, so claude marks its
+# chats offline before systemd's final kill. Up to ~75 s per session, all in parallel.
+ExecStop=@home@/.local/share/vpc/venv/bin/python sessions.py shutdown
+TimeoutStopSec=100
+# One Claude/MCP process killed for memory must not stop the unit (the default would).
+OOMPolicy=continue
+
+[Install]
+WantedBy=multi-user.target

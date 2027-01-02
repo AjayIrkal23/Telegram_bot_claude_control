@@ -1,5 +1,7 @@
 """Terminals of the user (contracts 10.3, 10.4, 13) and sessions of Claude as terminals (21). The work stands in
 vpc/agent/term; root terminals are vpc-root's, and the agent core carries their bytes."""
+import asyncio
+import logging
 import os
 import weakref
 
@@ -9,6 +11,8 @@ from ..env import in_thread
 from ..term import claude, folders, idle, view
 from ..term.terminals import Terminals
 
+log = logging.getLogger("vpc.agent")
+ROOT_WAIT = 5                           # seconds for vpc-root's list; his own terminals are shown without it
 _all: weakref.WeakKeyDictionary = weakref.WeakKeyDictionary()           # app -> Terminals
 
 
@@ -38,7 +42,10 @@ async def new(ctx, args):
     except VpcError:                            # nobody can say what the desktop has: a terminal does without it
         desktop = {}
     term = await of(ctx.app).new(folder, args.get("title"), args["cols"], args["rows"], desktop)
-    await in_thread(folders.remember, ctx.app.state_dir, folder)
+    try:
+        await in_thread(folders.remember, ctx.app.state_dir, folder)
+    except OSError as error:                    # a full disk: the terminal is there all the same
+        log.warning("the folder of the new terminal was not noted: %s", error)
     return {"id": term}
 
 
@@ -90,8 +97,8 @@ async def terms(ctx, args):
     names = ("id", "title", "root", "folder", "command", "created", "dead", "status", "viewers")
     own = [{name: row[name] for name in names} for row in await of(ctx.app).glance()]
     try:
-        roots = await ctx.root.read("terms") or []
-    except VpcError:
+        roots = await asyncio.wait_for(ctx.root.read("terms"), ROOT_WAIT) or []
+    except (VpcError, asyncio.TimeoutError):
         roots = []
     return {"rows": sorted([*own, *roots], key=lambda row: (row["created"], row["id"]))}
 

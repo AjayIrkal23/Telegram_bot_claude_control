@@ -1,14 +1,13 @@
-import { one, within } from '../../lib/refs.ts';
+import { keyOf, one, within } from '../../lib/refs.ts';
 import type { Ref } from '../../types/files.ts';
 import { actOn, pathsOf, reasonOf, VpcError } from '../lib/core.ts';
 import { fitName, timeOf } from '../lib/names.ts';
-import { sizeOf } from '../lib/tree.ts';
 import type { Item, Picked, Policy } from '../types.ts';
 import { askAgain } from './ahead.ts';
 import { insist, wake } from './pause.ts';
-import { getBatch, getItem, newId, queue, setBatch, setItem, setQueue, underWay } from './store.ts';
+import { dropShares, getBatch, getItem, newId, queue, setBatch, setItem, setQueue, tellMade, underWay } from './store.ts';
 import { cutItem, work } from './send.ts';
-import { decide } from './taken.ts';
+import { decide, freeName, namesIn, onItsWay } from './taken.ts';
 import { roomFor } from './room.ts';
 
 const MANY = 4;                            // folders that are made at the same time
@@ -22,13 +21,22 @@ export function send(picked: Picked, to: { pc: string; dir: Ref; root?: boolean 
   const fit = new Map<string, string>();
   const fitted = (name: string): string => fit.get(name) ?? (fit.set(name, fitName(name, paths)), fit.get(name)!);
   const inside = (folders: string[]): Ref => folders.reduce((folder, name) => within(folder, { name: fitted(name) }, paths), dir);
-  const items = picked.files.map(({ file, folders }, i): Item => {
-    const name = fitted(file.name);
-    return { id: newId(), batch, pc, root, file, size: file.size, mtime: timeOf(file), dir: inside(folders), name, was: name === file.name ? undefined : file.name,
-      replace: false, state: 'waits', sent: 0, error: '', shared: shared[i] };
+  const used = new Map<string, Set<string>>();
+  const usedIn = (folder: Ref): Set<string> => used.get(keyOf(folder)) ?? (used.set(keyOf(folder), namesIn(pc, root, folder)), used.get(keyOf(folder))!);
+  const twice = onItsWay(pc, root);
+  const left = [...picked.left];
+  const items = picked.files.flatMap(({ file, folders }, i): Item[] => {
+    const into = inside(folders);
+    // Not a shared one: its place in the database is let go only when it has arrived.
+    if (!shared[i] && twice(into, file)) { left.push({ name: [...folders, file.name].join('/'), why: 'it is on its way already' }); return []; }
+    const name = freeName(fitted(file.name), usedIn(into));
+    usedIn(into).add(name);
+    return [{ id: newId(), batch, pc, root, file, size: file.size, mtime: timeOf(file), dir: into, name, was: name === file.name ? undefined : file.name,
+      replace: false, state: 'waits', sent: 0, error: '', shared: shared[i] }];
   });
-  setQueue((old) => ({ items: [...old.items, ...items], batches: [...old.batches, { id: batch, pc, dir, root, state: 'asks', note: '', left: picked.left }] }));
-  void open(batch, picked.folders.map((folders) => ({ ref: inside(folders), depth: folders.length })), sizeOf(picked));
+  const some = items.length > 0 || picked.folders.length > 0;
+  setQueue((old) => ({ items: [...old.items, ...items], batches: [...old.batches, { id: batch, pc, dir, root, state: some ? 'asks' : 'open', note: '', left }] }));
+  if (some) void open(batch, picked.folders.map((folders) => ({ ref: inside(folders), depth: folders.length })), items.reduce((sum, { size }) => sum + size, 0));
   return batch;
 }
 
@@ -52,6 +60,7 @@ async function open(id: number, folders: Folder[], size: number): Promise<void> 
     }
     waiting.delete(id);
     setBatch(id, { state: 'open' });
+    if (!ofBatch(id).length) tellMade(pc, dir);
     work(pc);
   } catch (error) {
     const note = error instanceof VpcError && error.msg ? error.msg : `${pc} could not make the folders.`;
@@ -94,7 +103,9 @@ export function stop(ids: number[]): void {
     if (!item || !underWay(item)) continue;
     setItem(id, { state: 'stopped', error: '', address: undefined });
     cutItem(id);
-    if (item.row && !item.root && item.state !== 'taken' && item.start !== 0) void actOn(item.pc, 'transfers.cancel', { id: item.row }).catch(() => {});       // 0: nothing of it is there
+    // 0: nothing of it is there. With a broken line the PC is told when it is back, unless he sends it again first: that goes on with the same part.
+    const unsent = () => (getItem(id)?.state ?? 'stopped') !== 'stopped';
+    if (item.row && item.state !== 'taken' && item.start !== 0) void insist(item.pc, () => actOn(item.pc, 'transfers.cancel', { id: item.row }), unsent, () => {}).catch(() => {});
   }
   wake();
 }
@@ -113,6 +124,7 @@ export function retryBatch(id: number): void {
 }
 export function dropBatch(id: number): void {
   waiting.delete(id);
+  dropShares(ofBatch(id));
   setQueue(({ items, batches }) => ({ items: items.filter(({ batch }) => batch !== id), batches: batches.filter((batch) => batch.id !== id) }));
 }
 

@@ -4,7 +4,7 @@ import { sha256 } from '../lib/shape.ts';
 import { AT, FakeDisk, FakeDrafts, PROJECT } from '../testing/disk.ts';
 import { Desk } from './desk.ts';
 import type { OpenFile } from './file.ts';
-import { save } from './versions.ts';
+import { compare, endCompare, look, save } from './versions.ts';
 
 let disk: FakeDisk;
 let drafts: FakeDrafts;
@@ -20,7 +20,7 @@ beforeEach(() => {
 afterEach(() => { desk.forget(); vi.useRealTimers(); });
 
 const open = async (path = AT, root = false): Promise<OpenFile> => { await desk.arrive(path, { root }); return desk.find(path, root)!; };
-const typed = (file: OpenFile, insert: string) => desk.updated(file, { state: file.state.update({ changes: { from: 0, insert } }).state, docChanged: true, selectionSet: true } as never);
+const typed = (file: OpenFile, insert: string, at = desk) => at.updated(file,{ state: file.state.update({ changes: { from: 0, insert } }).state, docChanged: true, selectionSet: true } as never);
 const later = (ms: number) => vi.advanceTimersByTimeAsync(ms);
 const hide = () => { vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden'); document.dispatchEvent(new Event('visibilitychange')); vi.restoreAllMocks(); };
 
@@ -91,6 +91,27 @@ test('a browser that keeps nothing says so', async () => {
   typed(file, 'a');
   await later(2100);
   expect(file.draft).toBe('cannot');
+  drafts.broken = false;                                                        // room again: the same text is tried once more
+  desk.keepDraft(file);
+  await later(0);
+  expect([file.draft, drafts.kept.get(AT)?.text]).toEqual(['kept', 'aone\n']);
+});
+
+test('the version of a draft moves also when its text does not, and a key right behind "drop" is not lost', async () => {
+  const file = await open();
+  typed(file, 'a');
+  await later(2100);
+  disk.write(AT, 'two\n');
+  await look(desk, file);
+  compare(desk, file);
+  endCompare(desk, file);                                                       // he has seen "two", so his text stands on it
+  await later(0);
+  expect(drafts.kept.get(AT)).toMatchObject({ text: 'aone\n', sha256: await sha256('two\n') });
+  desk.drafts.drop(file);
+  typed(file, 'b');
+  desk.drafts.now();                                                            // before the store has answered the drop
+  await later(0);
+  expect(drafts.kept.get(AT)?.text).toBe('baone\n');
 });
 
 test('after a crash the tab is there with its dot, also when the list of tabs was lost', async () => {
@@ -153,6 +174,41 @@ test('a new name takes along what is open of it, also of a whole folder', async 
   expect([...drafts.kept.keys()]).toEqual([`${PROJECT.root}/source/app.ts`]);
   desk.renamed(`${PROJECT.root}/sour`, '/x');                                   // only a part of the name
   expect(file.path).toBe(`${PROJECT.root}/source/app.ts`);
+});
+
+/** A second window of the same browser: a desk of its own on the same drafts, with the same file open and nothing typed. */
+async function twoWindows() {
+  const second = new Desk('mercy', drafts);
+  second.calls = disk;
+  await second.ready;
+  await second.arrive(AT);
+  const file = await open();
+  typed(file, 'mine ');
+  await later(2100);
+  return { file, second, its: second.find(AT)! };
+}
+
+test('a second window that closes its unchanged tab, or takes over a change of Claude, leaves the draft of the first one', async () => {
+  const { second, its } = await twoWindows();
+  disk.write(AT, 'two\n');
+  await look(second, its);
+  await later(0);
+  expect([its.text, drafts.kept.get(AT)?.text]).toEqual(['two\n', 'mine one\n']);
+  second.remove(its);
+  await later(0);
+  expect(drafts.kept.get(AT)?.text).toBe('mine one\n');
+  second.forget();
+});
+
+test('after "Clear drafts" the next draft of the other window is not this one\'s to delete', async () => {
+  const { file, second, its } = await twoWindows();
+  expect(await desk.drafts.clear()).toBe(true);
+  typed(its, 'theirs ', second);
+  await later(2100);
+  desk.remove(file);
+  await later(0);
+  expect(drafts.kept.get(AT)?.text).toBe('theirs one\n');
+  second.forget();
 });
 
 test('taken off the list of the PC: nothing is written any more', async () => {

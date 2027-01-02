@@ -91,6 +91,15 @@
   flex-shrink: 0;
 }
 
+/* However far he draws the terminal: beside it the head of the text keeps room for a name and its buttons. */
+.work[data-way='beside'] .texts {
+  min-width: 18rem;
+}
+
+.work[data-way='beside'] .terminal {
+  flex-shrink: 1;
+}
+
 .edge {
   position: relative;
   z-index: 1;
@@ -123,6 +132,16 @@
   inset: calc(-1 * var(--space-6)) 0;
 }
 
+@media (pointer: coarse) {
+  .edge[data-along='x']::after {
+    inset: 0 calc(-1 * var(--space-12));
+  }
+
+  .edge[data-along='y']::after {
+    inset: calc(-1 * var(--space-12)) 0;
+  }
+}
+
 .edge:active,
 .edge:focus-visible {
   outline: 1px solid var(--text);
@@ -144,6 +163,11 @@
 
 .panes > :only-child {
   flex: 1;
+}
+
+/* An empty state is a grid: stretched to the height of the pane it would share the room out, and its buttons would grow tall. */
+.panes > * {
+  align-content: start;
 }
 
 /* Where a tab lands that he holds over it now */
@@ -177,6 +201,17 @@
   overflow: auto;
 }
 
+/* With nothing to list, what it says stands in the middle of the page, as for every file. */
+.start:not(:has(> section, > [role='status'])) {
+  max-width: none;
+}
+
+/* A sheet has its own edge, and scrolls by itself. */
+:global(dialog) .start {
+  padding: 0;
+  overflow: visible;
+}
+
 /* In the sheets */
 .line {
   display: flex;
@@ -191,7 +226,13 @@
   border: var(--field-border);
   border-radius: var(--corner);
   background: var(--field-ground);
+  color: var(--text);
   font-size: 1rem;
+}
+
+.line input::placeholder {
+  color: var(--hint);
+  opacity: 1;
 }
 
 .four {

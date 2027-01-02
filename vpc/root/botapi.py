@@ -15,13 +15,17 @@ class BotApi:
         self.config, self.waits = config, WAITS
         self.on = bool(config.token and config.bot_api)
 
+    async def post(self, method: str, payload: dict) -> tuple[int, dict]:
+        """One try -> (HTTP status, answer), status 0 when nobody answered."""
+        return await asyncio.get_running_loop().run_in_executor(None, self._post, method, payload)
+
     async def deliver(self, method: str, payload: dict, over=lambda: False) -> int | None:
         """The id of the message, None when it could not be sent. over(): nobody needs it any more."""
         status = 0
         for wait in (*self.waits, None):
             if method != "deleteMessage" and over():
                 return None
-            status, answer = await asyncio.get_running_loop().run_in_executor(None, self._post, method, payload)
+            status, answer = await self.post(method, payload)
             if status == 200:
                 result = answer.get("result")
                 return result.get("message_id") if isinstance(result, dict) else None

@@ -29,14 +29,19 @@ def decode(data: bytes) -> str:
     return text
 
 
+def _normal(found: os.stat_result) -> None:
+    if not stat.S_ISREG(found.st_mode):
+        raise VpcError("refused", "That is not a normal file.", {"reason": "binary"})
+
+
 def read(path: str) -> tuple[bytes, os.stat_result]:
-    """The whole file, a link followed. A pipe or a device is not waited for."""
+    """The whole file, a link followed. A pipe or a device is not even opened: who waits at its other end would be woken up."""
     with errors():
+        _normal(os.stat(path))
         fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK | os.O_CLOEXEC)
         try:
             found = os.fstat(fd)
-            if not stat.S_ISREG(found.st_mode):
-                raise VpcError("refused", "That is not a normal file.", {"reason": "binary"})
+            _normal(found)              # it may be another one by now
             if found.st_size > LIMIT:
                 raise large(found.st_size)
             data = b""

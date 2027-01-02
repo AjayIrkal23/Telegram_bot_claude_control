@@ -1,0 +1,84 @@
+/* What talking has beside the kit. Colours, corners and times are the tokens of the core. */
+/* The button takes the whole first row of the quick switches. */
+.button {
+  display: grid;
+  grid-column: 1 / -1;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+/* One line high also while nothing is known, so that nothing below it moves. */
+.line {
+  min-height: 1lh;
+  overflow-wrap: anywhere;
+  color: var(--hint);
+  font-size: var(--size-note);
+}
+
+.page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-12);
+  overflow-wrap: anywhere;
+}
+
+.state {
+  font-size: var(--size-row);
+}
+
+.warn {
+  color: var(--warn);
+  font-size: var(--size-row);
+}
+
+.note {
+  color: var(--hint);
+  font-size: var(--size-note);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+}
+
+.actions > * {
+  flex: 1 1 auto;
+}
+
+/* One line above the tabs: all of it opens the page, "End" stands at its end. The tabs bring the rest of the room below it. */
+.strip {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-8);
+  padding: var(--space-8) var(--space-12) 0 0;
+}
+
+/* The question "Still there?" stands below the name, or beside it where there is room. */
+.open {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-12);
+  min-width: 0;
+  min-height: var(--target);
+  padding-left: var(--edge);
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  text-align: left;
+}
+
+.open:focus-visible {
+  outline-offset: -2px;
+}
+
+/* On a computer it stands above the line of state, with a line of its own as the files have. */
+@container app (min-width: 37.5rem) {
+  .strip {
+    padding: var(--space-4) var(--edge) var(--space-4) 0;
+    border-top: var(--hairline);
+  }
+}

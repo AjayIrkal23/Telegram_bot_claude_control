@@ -30,7 +30,9 @@ async def _known(ctx, names: list[str]) -> None:
     """apt reads a name that it does not know as a pattern (`python3.1`), as an order (`x-` removes x) or as a file, so
     those never reach it."""
     rc, out, _ = await ctx.run(["apt-cache", "pkgnames"], env=ENV, timeout=30)
-    listed = set(out.split()) if rc == 0 else set()
+    if rc != 0:
+        raise VpcError("failed", "apt could not say which packages there are.")
+    listed = set(out.split())
     for name in names:
         found = _NAME.fullmatch(name)
         if not found or found[1] not in listed:

@@ -5,12 +5,15 @@ import json
 import os
 import re
 import sys
+from types import SimpleNamespace
 
 import pytest
 
+from vpc.install import verify
 from vpc.root import cli
 from vpc.tests.fixtures.rootdevices import PIN  # noqa: F401
 from vpc.tests.fixtures.rootlab import browser, lab, scenario, telegram  # noqa: F401
+from vpc.tests.test_peer_root_lab import answer, invite, join, peered
 
 
 async def vpc(it, *args: str, **env) -> tuple[int, str, str]:
@@ -56,6 +59,45 @@ async def test_status_lock_off_and_on(lab):
         code, out, _ = await vpc(it, "status")
         assert "off (sudo vpc on)" in out and "vpc-agent does not answer" in out
         assert (await vpc(it, "on"))[0] == 0 and not it.core.store.state["off"]
+
+
+@scenario
+async def test_status_says_how_a_joining_stands(lab):
+    """Contracts 27.5: until when it tries, then why it ended, in the words of the last page of the setup."""
+    async with lab() as one, lab(shared=True) as two:
+        home, new = peered(one), peered(two)
+
+        async def status() -> list[str]:
+            code, out, _ = await vpc(new, "status")
+            assert code == 0
+            return out.splitlines()
+
+        alone = await status()
+
+        async def more() -> list[str]:
+            return [line for line in await status() if line not in alone]
+
+        def page() -> str:
+            now = new.core.invites.pending()
+            return "joining:           " + verify._peer(SimpleNamespace(admin=lambda cmd: now))["why"]
+
+        new.core.invites.start(invite(home), False)
+        until = cli.when(new.core.invites.pending()["joining"]["until"])
+        assert await more() == [f"joining:           mercy has not answered yet. This PC tries until {until}."]
+        new.core.invites.join_end({"t": "join_no", "code": "not_found", "msg": "This PC does not know that invitation."})
+        said = "joining:           mercy does not know this invitation. When you have made a newer one, enter that."
+        assert await more() == [f"{said} This PC tries until {until}."]         # a reason, and it goes on
+        assert page().startswith(f"{said} This PC tries until ") and new.core.invites.pending()["joining"]["tries"] is True
+        home.core.invites.drop()
+        new.core.invites.join_end(answer(home, new))
+        assert await more() == [page()] and 'mercy said no: "This invitation is not valid any more.' in page()
+        assert "until" not in page() and new.core.invites.pending()["joining"]["tries"] is False
+        new.core.invites.start(invite(home), False)
+        for it in (home, new):
+            it.pass_time(86401)
+        assert await more() == [page()] and "ran out before mercy answered" in page()
+        join(home, new)
+        assert await status() == alone
 
 
 @scenario
@@ -125,6 +167,27 @@ async def test_on_the_screen_the_code_goes_in_through_standard_input(lab, monkey
     cli.show("Title", "ABCD EFGH")
     assert seen["input"] == "Docketrun Assist\nTitle\nABCD EFGH" and "ABCD" not in " ".join(seen["command"])
     assert "/usr/bin/python3" in seen["command"] and compile(cli.SHOW, "show", "exec")
+
+
+@scenario
+async def test_while_it_is_off_no_code_is_given_out(lab):
+    """The code would be refused: better said at the PC than found out on the phone."""
+    async with lab() as it:
+        await it.admin("off")
+        code, out, err = await vpc(it, "pair")
+        assert code == 1 and "sudo vpc on" in err and out == ""
+
+
+@scenario
+async def test_a_pin_prompt_that_is_closed_changes_nothing_and_breaks_nothing(lab, monkeypatch):
+    async with lab() as it:
+
+        def closed(_):
+            raise EOFError
+
+        monkeypatch.setattr(cli.getpass, "getpass", closed)
+        assert await asyncio.get_running_loop().run_in_executor(None, cli.main, ["pin"]) == 130
+        assert not it.core.pins.is_set
 
 
 @scenario

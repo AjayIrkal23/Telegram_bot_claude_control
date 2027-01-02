@@ -1,9 +1,11 @@
 """Sessions in the chat: output and stop, a start that he leaves or that fails, a PC that goes away, the size of buttons."""
 import asyncio
+from dataclasses import replace
 
 import session_ui
 from agent import mark
 from fakechat import OPENED, SESSION, Chat, fill, on_projects
+from pcs import PCS
 from session_views import screen_text
 
 
@@ -143,6 +145,7 @@ def test_a_failed_start_says_why_and_can_be_tried_again(two):
 
 def test_a_pc_that_goes_offline_in_the_middle_can_be_tried_again(two):
     async def run():
+        two[1].here = True                                  # the bot works on the PC that it runs on
         fill(two[1])
         chat = Chat()
         await on_projects(chat, "girni")
@@ -160,10 +163,51 @@ def test_a_pc_that_goes_offline_in_the_middle_can_be_tried_again(two):
     asyncio.run(run())
 
 
+def test_a_start_without_claude_says_how_to_install_it(two):
+    async def run():
+        fill(two[0], open_chat={"session": "rc-api", "url": None, "state": "exited", "reused": False,
+                                "tail": "zsh:1: command not found: claude\nPane is dead (status 127)"})
+        chat = Chat()
+        await on_projects(chat)
+        await chat.tap("api")
+        await chat.tap("New session")
+        command = "curl -fsSL https://claude.ai/install.sh | bash"
+        assert f"✕ claude is not installed on this PC. Install it with:\n{command}" in chat.text()
+        assert f"<code>{command}</code>" in chat.messages[chat.panel_id].text       # on a line of its own, to copy
+
+    asyncio.run(run())
+
+
+def test_two_long_folder_names_stay_apart_by_their_ends(two):
+    async def run():
+        names = [f"client-reporting-dashboard-for-the-factory-{n}" for n in ("north", "south")]
+        fill(two[0], names=names)
+        chat = Chat()
+        await on_projects(chat)
+        shown = [label for label in chat.labels() if "…" in label]
+        assert [label.endswith(end) for label, end in zip(shown, ("north", "south"))] == [True, True] and max(map(len, shown)) <= 40
+
+    asyncio.run(run())
+
+
+def test_a_page_about_a_pc_that_the_bot_is_not_on_is_not_answered_here(two):
+    async def run():
+        chat = Chat()
+        await chat.command("/start")
+        for data in ("ss:girni:0", "a:girni", "gl:girni", "fl:girni"):
+            await chat.press(data)
+            assert "girni\n✕ Does not answer." in chat.text()
+        assert {op for pc in two for op, _ in pc.calls} <= {"info"}     # the cards only: nothing of mercy under girni's name
+
+    asyncio.run(run())
+
+
 def test_every_button_fits_in_64_bytes(two):
     async def run():
         long = "Ünïcode folder with a very long name " * 6
         two[0].name = "a-very-long-host-name-of-a-pc"
+        PCS.me = replace(PCS.me, name=two[0].name)
+        PCS.all = [PCS.me, *PCS.all[1:]]                    # conftest.py puts the list back
         live = {**SESSION, "name": "rc-" + "x" * 58, "label": long}
         chats = [{"id": "d" * 36, "title": long, "mtime": 0} for _ in range(30)]
         fill(two[0], names=[f"{long}{i}" for i in range(40)], chats=lambda path: chats, running=[live] * 20,
@@ -175,7 +219,7 @@ def test_every_button_fits_in_64_bytes(two):
             datas.update(b.callback_data for b in chat.buttons() if b.callback_data)
             assert all(len(b.text) <= 40 for b in chat.buttons())
 
-        for step in ("a-very-long", "Projects", "›", long[:20], "Resume a chat", "›", "‹ ", "‹ Projects", "‹ a-very",
+        for step in ("a-very-long", "Projects", "›", long[:10], "Resume a chat", "›", "‹ ", "‹ Projects", "‹ a-very",
                      "Sessions", "›", "●", "Output", "‹ ", "Stop"):
             await chat.tap(step)
             keep()

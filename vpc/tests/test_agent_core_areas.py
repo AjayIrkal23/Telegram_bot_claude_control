@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 from test_agent_core_jobs import _alive, _group
-from test_agent_core_world import World, eventually
+from test_agent_core_world import World, eventually, in_world
 
 from vpc.agent import areas as areas_package
 from vpc.agent import config, env
@@ -131,6 +131,10 @@ def test_one_handler_without_the_loader(tmp_path):
         assert ctx.app.sockets.take(ticket, "screen")[1] == {}
         ticket = ctx.ticket("term", {"id": "t1"})
         assert ctx.app.sockets.take(ticket, "term")[1] == {"id": "t1"}
+        with pytest.raises(VpcError) as error:                  # they do not pile up without end
+            for _ in range(300):
+                ctx.ticket("term", {"id": "t1"})
+        assert error.value.code == "busy"
     asyncio.run(without_root())
 
 
@@ -142,15 +146,16 @@ def test_programs():
             await env.run(["no-such-program"])
         assert error.value.code == "not_supported"
         began = time.monotonic()
+        mine = os.getpid()                                      # others on this PC sleep too
         with pytest.raises(VpcError) as error:                  # also what a program leaves behind with its pipe open
-            await env.run(["/bin/sh", "-c", "sleep 301 & echo x"], timeout=0.3)
+            await env.run(["/bin/sh", "-c", f"sleep 301.{mine} & echo x"], timeout=0.3)
         assert error.value.code == "timeout" and time.monotonic() - began < 5
-        assert _group("sleep 301") is None
+        assert _group(f"sleep 301.{mine}") is None
         with pytest.raises(VpcError):                           # one that does not want to end
-            await env.run(["/bin/sh", "-c", "trap '' TERM; sleep 304"], timeout=0.3)
-        assert _group("sleep 304") is None
-        task = asyncio.ensure_future(env.run(["/bin/sleep", "302"]))
-        group = await eventually(lambda: _group("/bin/sleep 302"))
+            await env.run(["/bin/sh", "-c", f"trap '' TERM; sleep 304.{mine}"], timeout=0.3)
+        assert _group(f"sleep 304.{mine}") is None
+        task = asyncio.ensure_future(env.run(["/bin/sleep", f"302.{mine}"]))
+        group = await eventually(lambda: _group(f"/bin/sleep 302.{mine}"))
         task.cancel()
         await asyncio.wait({task})
         assert not _alive(group)
@@ -169,6 +174,15 @@ def test_test_keys_hold_only_in_test_mode(tmp_path, monkeypatch):
     (tmp_path / ".config/vpc").mkdir(parents=True)
     path.rename(tmp_path / ".config/vpc/agent.json")
     assert {key for key in config.load()} == {"pc", "path"}
+
+
+@in_world()
+async def test_a_preference_that_could_not_be_sent_back_is_refused(w):
+    b = await w.browser(unlocked=True)
+    for value in ("NaN", "Infinity", "1e999", "[" * 30 + "]" * 30, "[" * 3000, "nonsense"):
+        assert (await b.req("vpc.prefs.set", key="haptics", value=value))["code"] == "bad_args", value
+    assert (await b.req("vpc.prefs.set", key="haptics", value='{"a":[1,{"b":2}]}'))["ok"]
+    assert (await w.browser()).ready["prefs"] == {"haptics": {"a": [1, {"b": 2}]}}      # and he can log in
 
 
 def test_a_state_file_is_whole_and_private(tmp_path):

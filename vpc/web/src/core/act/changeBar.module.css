@@ -6,6 +6,18 @@
   padding: var(--space-8);
 }
 
+/* In the dialog that lies on top (ChangeBar.tsx, `Above`). A tap beside the bar closes the sheet, as everywhere beside it. */
+.above {
+  position: absolute;
+  inset: auto var(--safe-right) var(--safe-bottom) var(--safe-left);
+  pointer-events: none;
+  animation: appear var(--move) both;
+}
+
+.above .bar {
+  pointer-events: auto;
+}
+
 .bar {
   --hint: color-mix(in srgb, var(--text) 78%, transparent);
 

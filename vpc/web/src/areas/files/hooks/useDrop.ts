@@ -12,8 +12,7 @@ const under = ({ target }: DragEvent): string | null => (target as Element).clos
  */
 export function useDrop(onPicked: ((picked: Picked, into: string | null) => void) | null, paste: boolean) {
   const [over, setOver] = useState<{ into: string | null } | null>(null);
-  const depth = useRef(0);                      // every child sends its own enter and leave
-  const end = () => { depth.current = 0; setOver(null); };
+  const aim = (into: string | null) => setOver((old) => (old && old.into === into ? old : { into }));
   const put = useRef(onPicked);
   put.current = onPicked;
   useEffect(() => {
@@ -30,15 +29,20 @@ export function useDrop(onPicked: ((picked: Picked, into: string | null) => void
   return {
     over,
     on: {
-      onDragEnter: (event: DragEvent) => { if (onPicked && hasFiles(event)) { depth.current += 1; setOver({ into: under(event) }); } },
-      onDragLeave: () => { depth.current -= 1; if (depth.current <= 0) end(); },
+      // Not counted, as every child sends its own: the leave of a row that the list has taken away meanwhile never comes, and the frame would stay for ever.
+      onDragLeave: (event: DragEvent) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOver(null); },
       // Without this a file that is let go would take the place of the whole app.
-      onDragOver: (event: DragEvent) => { if (hasFiles(event)) { event.preventDefault(); event.dataTransfer.dropEffect = onPicked ? 'copy' : 'none'; } },
+      onDragOver: (event: DragEvent) => {
+        if (!hasFiles(event)) return;
+        event.preventDefault();
+        event.dataTransfer.dropEffect = onPicked ? 'copy' : 'none';
+        if (onPicked) aim(under(event));
+      },
       onDrop: (event: DragEvent) => {
         if (!hasFiles(event)) return;
         event.preventDefault();
         const into = under(event);
-        end();
+        setOver(null);
         if (onPicked) void pickedDrop(event.dataTransfer).then((picked) => onPicked(picked, into));
       },
     },

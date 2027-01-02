@@ -21,7 +21,14 @@ _libc = ctypes.CDLL(None, use_errno=True)
 
 WEB = {"times": [], "wrong": 0, "unanswered": 0, "stop_until": 0, "hold": False, "open_until": 0, "sounds": []}
 STATE = {"t": 0, "lead": 0, "off": False, "door": True, "pin_off": False, "pin_known": False, "wrong": {},
-         "wrong_pc": [], "web": WEB, "code": ""}
+         "wrong_pc": [], "web": WEB, "code": "",
+         # joining (27.5): the open invitation, the codes of those that ended, this PC's own joining and old name
+         "invite": {}, "void": [], "joining": {}, "joined_host": "",
+         # the build that a setup has announced (27.6); the host of the last run, and for each peer that has not heard
+         # of a new address the one under which it knows this PC (27.8)
+         "announced": "", "host": "", "moved": {},
+         "lost": {},                    # the PC that listed the others, once taken off (27.1): peerfiles.py
+         "chat": []}                    # the messages that Telegram has not taken yet (16, chatkept.py)
 DEVICES = {"t": 0, "devices": {}, "passkeys": {}, "user_id": "", "removed": []}
 
 
@@ -33,14 +40,19 @@ def _spare(path: Path) -> Path:
     return path.with_name(f".{path.name}.spare")
 
 
-def _fill(path: Path, data: bytes) -> None:
+def _fill(path: Path, data: bytes, mode: int = 0o600) -> None:
     """data at the start of the file, spaces behind it; the file never shrinks, so its room stays its own."""
-    fd = os.open(path, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600)
-    try:
+    flags = os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_CLOEXEC
+    fd = os.open(path, flags, 0o600)
+    found = os.fstat(fd)
+    if not stat.S_ISREG(found.st_mode) or found.st_uid != os.geteuid() or found.st_nlink != 1:
+        # somebody else has a hand on the spare: a new one, or no later write of this file would go through
+        os.close(fd)
+        os.unlink(path)
+        fd = os.open(path, flags | os.O_EXCL, 0o600)
         found = os.fstat(fd)
-        if not stat.S_ISREG(found.st_mode) or found.st_uid != os.geteuid() or found.st_nlink != 1:
-            raise PermissionError(errno.EPERM, "a file of somebody else is in the way")
-        os.fchmod(fd, 0o600)
+    try:
+        os.fchmod(fd, mode)
         size = max(-(-len(data) // BLOCK) * BLOCK, found.st_size, BLOCK)
         view, at = memoryview(data.ljust(size, b" ")), 0
         while at < size:
@@ -66,10 +78,10 @@ def _swap(spare: Path, path: Path) -> None:
         os.replace(spare, path)         # the first time, or a file system without the exchange
 
 
-def write(path: Path, data: bytes) -> None:
+def write(path: Path, data: bytes, mode: int = 0o600) -> None:
     spare = _spare(path)
     try:
-        _fill(spare, data)
+        _fill(spare, data, mode)
         _swap(spare, path)
         _sync(path.parent)
     except OSError as error:

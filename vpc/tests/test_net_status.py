@@ -1,28 +1,21 @@
 """The topics `net`, `wifi` and `net_saved` from recorded outputs of both PCs."""
 import asyncio
 import os
+import types
 
 import pytest
 from vpc.agent.network import counters, status, wifi
 from vpc.tests.data.net_dev import recorded as R
-from vpc.tests.data.net_dev.fakes import FakeCtx
+from vpc.tests.data.net_dev.fakes import FakeCtx, net_folder
 
 UUID = "11111111-1111-1111-1111-111111111111"
 
 
 @pytest.fixture
 def ports(tmp_path, monkeypatch):
-    """/sys/class/net of a PC: a hardware port has a `device` folder."""
+    """/sys/class/net of a PC."""
     def make(hardware: dict, virtual=()):
-        for name, speed in hardware.items():
-            folder = tmp_path / name
-            (folder / "device").mkdir(parents=True)
-            (folder / "statistics").mkdir()
-            (folder / "statistics" / "rx_bytes").write_text("1000\n")
-            (folder / "statistics" / "tx_bytes").write_text("500\n")
-            (folder / "speed").write_text(speed)
-        for name in virtual:
-            (tmp_path / name).mkdir()
+        net_folder(tmp_path, hardware, virtual)
         monkeypatch.setattr(counters, "NET", str(tmp_path))
         monkeypatch.setattr(counters, "RATES", counters.sampler(iter(range(100)).__next__, lambda s: None))
     return make
@@ -35,7 +28,7 @@ def net_runs(devices, routes=R.ROUTE4):
     return [(["nmcli", "-t", "-f", "GENERAL,IP4,IP6", "device", "show"], devices),
             (["nmcli", "-t", "-f", "CONNECTIVITY,WIFI-HW,WIFI", "general", "status"], "full:enabled:enabled\n"),
             (["ip", "-j", "route", "show", "default"], routes), (["ip", "-j", "-6"], "[]"),
-            (["nmcli", "-t", "-f", "IN-USE,SSID,SIGNAL,FREQ"], R.IN_USE), (["iw", "dev"], R.IW_LINK),
+            (wifi.SCAN, R.SCAN), (["iw", "dev"], R.IW_LINK),
             (MODE, "802-11-wireless.mode:infrastructure\n"), (["gsettings", "list-recursively"], R.GSETTINGS)]
 
 
@@ -114,8 +107,7 @@ def test_the_print_of_the_network_changes_with_a_link_a_route_or_a_name_server(p
 def test_net_of_girni_has_one_cable_and_no_wifi(ports, monkeypatch):
     monkeypatch.setattr(status.shutil, "which", lambda name: None)
     ports({"eth0": "1000"}, ("br-42fc", "vethaaaa"))
-    runs = net_runs(R.DEVICES_GIRNI, '[{"dst":"default","dev":"eth0"}]')
-    runs.append((["nmcli", "-t", "-f", "IN-USE,SSID,SIGNAL,FREQ"], 1, "", "no"))
+    runs = [(wifi.SCAN, 1, "", "no"), *net_runs(R.DEVICES_GIRNI, '[{"dst":"default","dev":"eth0"}]')]
     data = read_net(runs)
     assert [d["iface"] for d in data["devices"]] == ["eth0"] and data["wifi"] is None
     assert data["devices"][0]["speed_mbps"] == 1000 and data["devices"][0]["ip4"] == "192.168.29.133/24"
@@ -127,6 +119,29 @@ def test_warp_is_what_its_own_program_says(ports, monkeypatch):
     said = '{"status": "Disconnected", "reason": "Manual"}'
     runs = net_runs(R.DEVICES_MERCY) + [(["warp-cli", "-j", "status"], said)]
     assert read_net(runs)["warp"] == "disconnected"
+
+
+def test_a_change_that_waits_for_keep_is_looked_at_every_time_and_once_more_when_it_ends(ports, monkeypatch):
+    """net.warp is vpc-root's and changes no link or route by itself: without this its switch showed the old state for ten seconds."""
+    monkeypatch.setattr(status.shutil, "which", lambda name: "/usr/bin/warp-cli")
+    monkeypatch.setattr(status, "look_for_change", lambda: ("same",))
+    ports({"wlp13s0": ""})
+    ctx = FakeCtx(runs=net_runs(R.DEVICES_MERCY) + [(["warp-cli", "-j", "status"], '{"status": "Disconnected"}')])
+    net, waits = status.Status(lambda: 0.0), [False]                        # no time passes
+    ctx.app.changes = types.SimpleNamespace(busy=lambda: waits[0])
+
+    def warp(says=None):
+        if says:
+            ctx.runs[-1] = (["warp-cli", "-j", "status"], '{"status": "%s"}' % says)
+        return asyncio.run(net.read(ctx, {}))["warp"]
+
+    assert warp() == "disconnected"
+    waits[0] = True                                                         # switched on, and it waits for Keep
+    assert warp("Connecting") == "connecting" and warp("Connected") == "connected"
+    waits[0] = False                                                        # nobody kept it: it went back
+    assert warp("Disconnected") == "disconnected"
+    before = len(ctx.ran)
+    assert warp() == "disconnected" and len(ctx.ran) == before              # and is kept again as before
 
 
 def test_a_hotspot_is_said_when_the_card_is_one(ports, monkeypatch):

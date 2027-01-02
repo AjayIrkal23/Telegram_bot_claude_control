@@ -19,16 +19,24 @@ type config struct {
 		Addr       string
 		CertSHA256 string `json:"cert_sha256"`
 		Key        string
+		Join       string // lets a name in that the server's list does not hold (27.2); a secret like the key
 	}
 	Origins  []string
 	Acme     struct{ Email, Directory string }
 	WebRoot  string `json:"web_root"`
 	StateDir string `json:"state_dir"` // only in test mode
+	DNS      string `json:"dns"`       // only in test mode: the DNS that is asked for the CAA entry
+	// The files that vpc-root writes anew when the list of PCs changes (27.1). Where one is not named, what the settings and web_root say holds.
+	PCsFile      string `json:"pcs"`
+	PageFile     string `json:"page"`
+	ManifestFile string `json:"manifest"`
 
-	certDir     string // the certificate and the account at Let's Encrypt
-	agentSocket string
-	pin         []byte   // SHA-256 of the front's certificate
-	hosts       []string // of all PCs, which the page may connect to
+	certDir             string // the certificate and the account at Let's Encrypt
+	agentSocket         string
+	pin                 []byte   // SHA-256 of the front's certificate
+	hosts               []string // of all PCs in the config.json of web_root
+	pcs, page, manifest *kept    // nil where the settings name no file
+	dns                 func() string
 }
 
 var hostName = regexp.MustCompile(`^[a-z0-9-]+(\.[a-z0-9-]+)+$`)
@@ -48,15 +56,28 @@ func readConfig(path string) (*config, error) {
 	if err := c.findFolders(); err != nil {
 		return nil, err
 	}
+	if c.PCsFile != "" {
+		c.pcs = &kept{path: c.PCsFile, list: pageOrigins}
+	}
+	if c.PageFile != "" {
+		c.page = &kept{path: c.PageFile, list: pageHosts}
+	}
+	if c.ManifestFile != "" {
+		c.manifest = &kept{path: c.ManifestFile, list: aManifest}
+	}
 	return c, c.readHosts()
 }
 
-// findFolders sets the paths of contracts 2. A test gives its programs a folder of their own instead.
+// findFolders sets the paths of contracts 2. A test gives its programs a folder of their own instead, and asks no DNS but the one that it names.
 func (c *config) findFolders() error {
 	if c.StateDir != "" && os.Getenv("VPC_TEST") == "1" && os.Geteuid() != 0 {
 		c.certDir, c.agentSocket = filepath.Join(c.StateDir, "certs"), filepath.Join(c.StateDir, "agent.sock")
+		if c.DNS != "" {
+			c.dns = func() string { return c.DNS }
+		}
 		return nil
 	}
+	c.dns = systemDNS
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return err
@@ -69,29 +90,40 @@ func (c *config) findFolders() error {
 	return nil
 }
 
-// readHosts takes the names of all PCs from the config.json of the page. They go into a header, so each has to look like a name.
+// readHosts takes the names of all PCs from the config.json of web_root. Where page.json is named, that one counts, and an installed PC has no other.
 func (c *config) readHosts() error {
 	path := filepath.Join(c.WebRoot, "config.json")
-	var page struct{ PCs []struct{ Host string } }
-	if err := readJSON(path, &page); err != nil {
+	data, err := os.ReadFile(path)
+	if err == nil {
+		if c.hosts, err = pageHosts(data); err != nil {
+			err = fmt.Errorf("%s: %w", path, err)
+		}
+	}
+	if c.PageFile == "" {
 		return err
 	}
-	for _, pc := range page.PCs {
-		if !hostName.MatchString(pc.Host) {
-			return fmt.Errorf("%s: %q is no host name", path, pc.Host)
-		}
-		c.hosts = append(c.hosts, pc.Host)
-	}
-	if len(c.hosts) == 0 {
-		return fmt.Errorf("%s names no PC", path)
+	if c.hosts == nil {
+		c.hosts = []string{c.Host}
 	}
 	return nil
 }
 
+// origins are the pages whose sockets, uploads and downloads this PC takes.
+func (c *config) origins() []string {
+	if _, listed, _ := c.pcs.get(); listed != nil {
+		return listed
+	}
+	return c.Origins
+}
+
 // policy is the Content-Security-Policy of a page that only the given sites may show in a frame.
 func (c *config) policy(ancestors string) string {
+	_, hosts, _ := c.page.get()
+	if hosts == nil {
+		hosts = c.hosts
+	}
 	return "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; " +
-		"font-src 'self'; connect-src 'self' https://" + strings.Join(c.hosts, " https://") + " wss://" + strings.Join(c.hosts, " wss://") + "; " +
+		"font-src 'self'; connect-src 'self' https://" + strings.Join(hosts, " https://") + " wss://" + strings.Join(hosts, " wss://") + "; " +
 		"worker-src 'self' blob:; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors " + ancestors
 }
 

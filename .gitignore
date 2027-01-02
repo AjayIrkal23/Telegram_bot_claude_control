@@ -1,5 +1,19 @@
 .env
-.venv/
+# without a slash: in a working copy it is a link
+.venv
+node_modules/
+# what the builds and checks of Docketrun Assist leave
+vpc/web/dist/
+vpc/web/qa/out/
+vpc/dist/
+vpc/web/test-results/
+vpc/web/.tsconfig.check.*
+vpc/tests/machines/out/
+vpc/door/vpc-door
+vpc/door/vpcdoor
+front/vpc-front
+front/vpcfront
+.claude/dox/
 __pycache__/
 .pytest_cache/
 .ruff_cache/

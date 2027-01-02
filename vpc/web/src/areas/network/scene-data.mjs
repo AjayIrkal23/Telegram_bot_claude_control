@@ -42,7 +42,8 @@ export const saved = {
 
 export const girniSaved = {
   rows: [conn({ uuid: 'u-wired', name: 'Wired connection to the office switch', type: 'ethernet', device: 'eth0', ipv4: { method: 'manual', address: '192.168.29.133', prefix: 24, gateway: '192.168.29.1', dns: ['8.8.8.8'], auto_dns: false } })],
-  hosts: [{ ip: '127.0.0.1', name: 'localhost' }],
+  // As on girni: the same line several times over, and the names that the system writes itself.
+  hosts: [{ ip: '127.0.0.1', name: 'localhost' }, { ip: '127.0.0.1', name: 'docketrun-ESC4000A-E10' }, { ip: '127.0.0.1', name: 'docketrun-ESC4000A-E10' }, { ip: '::1', name: 'ip6-localhost' }, { ip: 'ff02::1', name: 'ip6-allnodes' }],
 };
 
 export const firewall = {
@@ -52,6 +53,20 @@ export const firewall = {
 };
 export const ports = {
   rows: Array.from({ length: 24 }, (_, i) => ({ proto: i % 3 ? 'tcp' : 'udp', addr: i % 2 ? '2405:201:d011:f07f::1' : '0.0.0.0', port: 3000 + i, process: i % 5 ? 'DOCKET-Flask_Application-5001' : '', pid: i % 5 ? 4000 + i : null, user: 'docketrun' })),
+};
+/** As many as girni really has, where most programs of others stand open. */
+export const manyPorts = Array.from({ length: 170 }, (_, i) => ({ port: 1024 + i * 97, proto: i % 4 ? 'tcp' : 'udp', process: i % 5 ? 'DOCKET-Flask_Application-5001' : '' }));
+export const shutSsh = { ...firewall, ssh_allowed: false, rules: [{ op: 'deny', port: 22, proto: 'tcp', from: '' }, { op: 'allow', port: 22, proto: 'tcp', from: '' }], would_close: [] };
+export const manyNetworks = {
+  rows: [wifi.rows[0], { ssid: 'Airport Free', ssid_b64: 'Zg', signal: 88, security: 'OWE-TM', freq: 5180, saved_uuid: null, active: false },
+    ...Array.from({ length: 40 }, (_, i) => ({ ssid: `Neighbour ${i + 1}`, ssid_b64: `n${i}`, signal: 80 - i, security: 'WPA2', freq: 2412, saved_uuid: null, active: false }))],
+};
+export const manyHosts = { ...saved, hosts: Array.from({ length: 500 }, (_, i) => ({ ip: '0.0.0.0', name: `ads-${i}.tracker.example` })), hosts_more: 119_500 };
+/** Every state that a cable port can stand in. */
+export const cableStates = {
+  ...net,
+  devices: [port({}), ...['connected', 'connecting (getting IP configuration)', 'connected (externally)', 'deactivating', 'connection failed', 'disconnected', 'unmanaged']
+    .map((state, i) => port({ iface: `enp${i}s0`, type: 'ethernet', state, uplink: false, ip4: i ? null : '10.0.0.2/24', speed_mbps: i ? null : 1000, uuid: i > 3 ? null : `u-${i}`, readonly: [2, 6].includes(i) }))],
 };
 export const containers = {
   rows: [{ id: 'c1', name: 'cvat_server_with_a_very_long_container_name_1', image: '', state: 'running', status: 'Up', project: 'cvat', cpu: 1, mem: GB, ports: ['0.0.0.0:8080->80/tcp', '0.0.0.0:8070->8070/tcp', '127.0.0.1:5432->5432/tcp'] }],

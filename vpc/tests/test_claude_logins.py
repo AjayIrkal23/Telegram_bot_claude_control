@@ -10,6 +10,7 @@ import time
 import pytest
 from test_agent_core_world import eventually
 
+import account
 from vpc.agent.claude import logins
 from vpc.agent.context import VpcError
 from vpc.tests.data.claude.world import desk, do, ended, home, opened, refused, topic  # noqa: F401
@@ -200,6 +201,18 @@ async def test_github_from_the_first_tap_to_the_end(w, home):
 
 
 @scenario
+async def test_two_logins_begun_at_once_both_answer(w, home):
+    """A double tap, or the phone and the laptop: the second takes the place of the first, and neither is refused."""
+    second = await w.browser(device="laptop", unlocked=True)
+    for act, args in (("claude.login", {"email": WHO}), ("github.login", {})):
+        answers = await asyncio.gather(w.b.ask("req", 60, act=act, args=args), second.ask("req", 60, act=act, args=args))
+        assert [answer["ok"] for answer in answers] == [True, True], answers
+        links = sorted(answer["data"].get("code") or answer["data"]["url"] for answer in answers)
+        assert [link.partition("state=")[2] or link for link in links] == (
+            ["state-1-0123456789", "state-2-0123456789"] if act == "claude.login" else ["AB12-0001", "AB12-0002"])
+
+
+@scenario
 async def test_the_logins_need_the_unlock(w, home):
     locked = await w.browser(device="laptop")
     for act, args in {"claude.account": {}, "claude.login": {"email": WHO}, "claude.login_code": {"text": code(1)}, "github.login": {},
@@ -212,7 +225,7 @@ async def test_the_logins_need_the_unlock(w, home):
     ("Login successful.", True), (f"Paste code here > {code(1)}", False), ("  " + code(1)[:20], False), (code(1)[-14:] + " x", False),
     ("Email: new@example.com", True)])
 def test_a_code_that_a_narrow_screen_broke(line, stays):
-    assert logins._without(f"above\n{line}\nbelow", code(1)) == ("above\n" + (f"{line}\n" if stays else "") + "below")
+    assert account.without(f"above\n{line}\nbelow", code(1)) == ("above\n" + (f"{line}\n" if stays else "") + "below")
 
 
 def test_an_error_does_not_say_the_code(monkeypatch):

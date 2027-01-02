@@ -69,7 +69,7 @@ const GONE = 'This file cannot be read any more. Choose it again.';
 /** Asks where to go on, sends the rest, and does that again until the file is whole on the PC or somebody has to decide. */
 async function deliver(id: number, signal: AbortSignal): Promise<void> {
   const pauses = new Pauses();
-  let [sum, damaged]: [Promise<string> | null, boolean] = [null, false];
+  let [sum, damaged, renewed]: [Promise<string> | null, boolean, boolean] = [null, false, false];
   // A line that breaks often, but carries something each time, needs no long pause.
   const moves = (sent: number) => { pauses.reset(); setSent(id, sent); };
   const over = () => signal.aborted || !getItem(id);
@@ -88,6 +88,7 @@ async function deliver(id: number, signal: AbortSignal): Promise<void> {
       if (start < now.size || early !== 'later') came = await send(now, start, early, moves);
       if (!came.saved && came.offset === now.size) {
         setItem(id, { state: 'checks', sent: now.size });
+        if (now.root) await where(getItem(id)!);                            // as root an address is good once
         came = await send(now, now.size, await sum, moves);
       }
       if (over()) return;
@@ -98,7 +99,7 @@ async function deliver(id: number, signal: AbortSignal): Promise<void> {
       const reason = reasonOf(error);
       if (error instanceof Over) setItem(id, { address: undefined });
       else if (reason === 'sum' && !damaged) {
-        // It was thrown away there. As root the PC cannot do that: with another time it is another file, and begins anew.
+        // It was thrown away there. As root, with another time it is another file, which begins anew whatever is left.
         damaged = true;
         sum = null;
         counted.delete(now.file);
@@ -111,6 +112,9 @@ async function deliver(id: number, signal: AbortSignal): Promise<void> {
         setItem(id, { state: 'locked' });
         void afterUnlock(now.pc);
         return;
+      } else if (now.root && reason === 'not_found' && !renewed) {
+        renewed = true;                                                     // vpc-root keeps few addresses and had let this one go
+        setItem(id, { address: undefined });
       } else if (error instanceof VpcError && !passes(error)) {
         failed(id, reason, error.msg);
         return;
@@ -130,10 +134,13 @@ async function deliver(id: number, signal: AbortSignal): Promise<void> {
 const send = ({ id, pc, file }: Item, offset: number, sum: string, tell: (sent: number) => void): Promise<Came> =>
   put(id, pc, getItem(id)!.address!, { body: file.slice(offset), offset, sum }, tell);
 
-/** How much of it is there. The address says so by itself, also while the PC is locked; without one, or when it is over, the PC gives a new one. */
+/**
+ * How much of it is there. An address that nothing has used yet knows it already; one of his own files says it by itself, also while the PC is locked. As root an
+ * address is good once, so there, and without one or when it is over, the PC gives a new one.
+ */
 async function where(item: Item): Promise<number> {
+  if (item.address && item.start !== undefined) { setItem(item.id, { start: undefined }); return item.start; }
   if (item.address && !item.root) {
-    if (item.start !== undefined) { setItem(item.id, { start: undefined }); return item.start; }
     try { return (await put(item.id, item.pc, item.address, { body: null, offset: 0, sum: 'later' }, () => {})).offset; } catch (error) {
       if (!(error instanceof Over)) throw error;
     }

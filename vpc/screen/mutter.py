@@ -1,11 +1,13 @@
 """A monitor of GNOME on Wayland, seen and controlled through Mutter's own interface (ui-screen.md 5; GNOME 42 to 50).
 Mutter answers only whoever made the session, so one connection makes it, uses it and ends it."""
+import collections
+
 import gi
 
 gi.require_version("Gst", "1.0")
 from gi.repository import Gio, GLib, Gst  # noqa: E402
 
-from .desktop import SETTLE, Gone  # noqa: E402
+from .desktop import BUS, SETTLE, Gone  # noqa: E402
 from .encode import Raw  # noqa: E402
 from .loop import later, note, soon  # noqa: E402
 from .mutter_input import Hands  # noqa: E402
@@ -22,25 +24,35 @@ class Screen:
     there is nothing left to see."""
     cursor = "frame"
 
-    def __init__(self, desktop, monitor: str, fps: int, picture, changed, ended, captured: bool | None, freed):
-        """captured, freed: see mutter_input.Hands."""
+    def __init__(self, desktop, monitor: str, fps: int, picture, changed, ended, captured: bool | None, freed, put):
+        """captured, freed, put: see mutter_input.Hands."""
         self._desktop, self._bus, self.monitor, self.fps = desktop, desktop.bus, monitor, fps
         self._picture, self._changed, self._ended = picture, changed, ended
         self._remote = self._stream = self._pipe = None
         self._place = None
         self._signals: list[int] = []
         self._turn = 0                          # counts the sessions, so that a word about an old one is not heard
-        self._newest: tuple | None = None       # (session, picture) that waits for the main loop
+        # (session, picture) that waits for the main loop; a deque, because GStreamer's thread writes it
+        self._newest: collections.deque = collections.deque(maxlen=1)
         self._seen = self._moved = 0            # the session of the first picture, and of the last change of the layout
         shortcut = desktop.shortcut("org.gnome.mutter.keybindings", "cancel-input-capture")
-        self.hands = Hands(self._bus, "<Super><Shift>Escape" in shortcut, captured, freed)
-        desktop.listen((CAPTURE, None, f"{CAPTURE}.Session"), "Activated", lambda *_: self._captured(True))
-        desktop.listen((CAPTURE, None, f"{CAPTURE}.Session"), "Deactivated", lambda *_: self._captured(False))
+        self.hands = Hands(self._bus, "<Super><Shift>Escape" in shortcut, captured, freed, put)
+        self._holders: set[str] = set()         # InputCapture sessions that have mouse and keyboard
+        if self._bus:
+            self._bus.signal_subscribe(CAPTURE, f"{CAPTURE}.Session", None, None, None, 0, self._captured)
+            # a shell that dies says nothing, and the PipeWire of 22.04 reports no error of its stream either
+            self._bus.signal_subscribe(BUS[0], BUS[2], "NameOwnerChanged", BUS[1], REMOTE, 0,
+                                       lambda *_: self._look_again("closed"))
         desktop.on_monitors(lambda *_: self._look_again("monitors"))
         desktop.on_lock(lambda on: on and self._remote and self._ended("locked"))
 
-    def _captured(self, on: bool) -> None:
-        self.hands.captured = on
+    def _captured(self, _bus, _sender, path: str, _interface, signal: str, _args) -> None:
+        if signal == "Activated":
+            self._holders.add(path)
+            self.hands.captured = True
+        elif signal == "Deactivated" or signal in ("Disabled", "Closed") and path in self._holders:
+            self._holders.discard(path)
+            self.hands.captured = bool(self._holders)
 
     # ---- start and stop
 
@@ -73,7 +85,8 @@ class Screen:
                 self._call(REMOTE, self._remote, "Session", "Stop")
             except GLib.Error:                  # Mutter has ended it already
                 pass
-        self._remote = self._stream = self._pipe = self._newest = None
+        self._remote = self._stream = self._pipe = None
+        self._newest.clear()
         self._signals = []
 
     def _open(self) -> None:
@@ -118,14 +131,15 @@ class Screen:
         size = about.get_value("width"), about.get_value("height")
         buffer = sample.get_buffer()
         if buffer.get_size() >= size[0] * size[1] * 4:          # an empty one only says that the pointer has moved
-            waits, self._newest = self._newest is not None, (mine, Raw(buffer, size))
-            if not waits:                       # else the one that waits is replaced: Mutter wants its buffers back
-                soon(self._show)
+            self._newest.append((mine, Raw(buffer, size)))  # replaces the one that waits: Mutter wants its buffers back
+            soon(self._show)
         return Gst.FlowReturn.OK
 
     def _show(self) -> None:
-        (mine, raw), self._newest = self._newest or (0, None), None
-        if raw and mine == self._turn:
+        if not self._newest:                    # the call before this one has taken it
+            return
+        mine, raw = self._newest.popleft()
+        if mine == self._turn:
             self.hands.session(self._remote, self._stream, raw.size)
             self._seen = mine
             self._picture(raw)

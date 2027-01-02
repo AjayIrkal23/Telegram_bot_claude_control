@@ -1,5 +1,8 @@
 """What the topic `git` and code.diff say (contracts 23.3), with repositories of the test. That none of them starts a program
 stands in test_code_harmless.py, and that none stays behind in test_code_left.py."""
+import os
+import shutil
+
 from test_code_world import Repo, do, refused, scenario, topic
 
 from vpc.agent.code import git
@@ -101,6 +104,11 @@ async def test_why_there_is_nothing_to_see(w, tmp_path):
     (repo.root / ".git" / "config").write_text("[broken")
     assert await topic(w, "git", path=str(repo.root)) == {"root": None, "why": "failed"}
     assert (await topic(w, "git"))["code"] == "bad_args"
+    outer = Repo(tmp_path / "outer", w.home)            # a broken one inside a good one: git would answer for the good one
+    outer.write("broken/.git/HEAD", "ref: refs/heads/main\n")
+    outer.write("broken/b.txt", "x")
+    assert await topic(w, "git", path=str(outer.root / "broken")) == {"root": None, "why": "failed"}
+    assert (await do(w, "code.names", root=str(outer.root / "broken")))["names"] == ["b.txt"]
 
 
 @scenario
@@ -115,6 +123,52 @@ async def test_what_cannot_be_compared(w, tmp_path):
     assert await refused(w, "code.diff", path=str(repo.root / "a.bin"), base="head") == ("refused", "binary")
     assert await refused(w, "code.diff", path=str(repo.root / "big.txt"), base="head") == ("refused", "large")
     assert await do(w, "code.diff", path=str(repo.root / "link"), base="head") == {"old": None, "new": "a.bin"}
+
+
+@scenario
+async def test_a_repository_inside_that_has_moved_on(w, tmp_path):
+    """It stands among the changes, so a tap on it says what git itself says: from which commit to which."""
+    inner, outer = Repo(tmp_path / "inner", w.home), Repo(tmp_path / "outer", w.home)
+    inner.write("a.txt", "one\n")
+    inner.commit()
+    outer.git("-c", "protocol.file.allow=always", "submodule", "add", "-q", str(inner.root), "sub")
+    outer.commit()
+    path, before = outer.root / "sub", inner.git("rev-parse", "HEAD").strip()
+    sub = Repo.__new__(Repo)
+    sub.root, sub.home = path, w.home
+    sub.write("a.txt", "two\n")
+    sub.commit()
+    after = sub.git("rev-parse", "HEAD").strip()
+    assert (await topic(w, "git", path=str(outer.root)))["rows"] == [{"path": "sub", "index": ".", "work": "M"}]
+    says = {"old": f"Subproject commit {before}\n", "new": f"Subproject commit {after}\n"}
+    assert await do(w, "code.diff", path=str(path), base="head") == says == await do(w, "code.diff", path=str(path), base="index")
+    (outer.root / "plain").mkdir()
+    assert await refused(w, "code.diff", path=str(outer.root / "plain"), base="head") == ("refused", "binary")
+    outer.write("s*", "a name and no pattern\n")
+    for base in ("head", "index"):
+        assert await do(w, "code.diff", path=str(outer.root / "s*"), base=base) == {"old": None, "new": "a name and no pattern\n"}
+    (outer.root / "s*").unlink()
+    # one that is gone, and a file whose place a folder has taken
+    shutil.rmtree(path)
+    (outer.root / ".gitmodules").unlink()
+    (outer.root / ".gitmodules").mkdir()
+    rows = (await topic(w, "git", path=str(outer.root)))["rows"]
+    assert [(row["path"], row["work"]) for row in rows] == [(".gitmodules", "D"), ("sub", "D")]
+    assert await do(w, "code.diff", path=str(path), base="head") == {"old": says["old"], "new": None}
+    taken = await do(w, "code.diff", path=str(outer.root / ".gitmodules"), base="head")
+    assert taken["new"] is None and "sub" in taken["old"]
+
+
+@scenario
+async def test_renamed_from_a_name_that_is_no_utf_8(w, tmp_path):
+    repo = Repo(tmp_path / "p", w.home)
+    with open(os.path.join(os.fsencode(repo.root), b"caf\xe9.txt"), "w") as file:
+        file.write("a line\n" * 9)
+    repo.commit()
+    os.rename(os.path.join(os.fsencode(repo.root), b"caf\xe9.txt"), repo.root / "café.txt")
+    repo.git("add", "-A")
+    found = await do(w, "code.diff", path=str(repo.root / "café.txt"), base="head")
+    assert found == {"old": "a line\n" * 9, "new": "a line\n" * 9, "from": "caf\ufffd.txt"}
 
 
 @scenario

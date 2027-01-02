@@ -3,9 +3,11 @@
 
 `desk` is what the PC offers (mutter.py, x11.py):
     holds_keys                  False: the PC itself would repeat a held letter, so letters are only tapped
+    placed                      False: there is no picture yet, so no movement goes in either
     move(x, y), button(number, down), wheel(axis, notches), key(evdev, down)
     type(text)                  letters, no control characters
-    clip_set(text), clip_get(done)"""
+    clip_set(text), clip_get(done)
+    pasted()                    after Ctrl+V: what comes next waits until the program has fetched the text"""
 import math
 
 from .keymap import ALT, CONTROL, EVDEV, FUNCTION, MODIFIERS, REFUSED
@@ -79,10 +81,12 @@ class Gate:
         self._looking = True
         self.tell()
 
-    def local(self) -> None:
-        """Somebody at the desk has moved or typed. Whoever took over stays in control until the desk was quiet for a
-        while; the next one who sits down holds the input again."""
-        now = self._clock()
+    def local(self, ago: float = 0.0) -> None:
+        """Somebody at the desk has moved or typed, `ago` seconds ago. Whoever took over stays in control until the desk
+        was quiet for a while; the next one who sits down holds the input again."""
+        if ago >= RECENT:
+            return
+        now = self._clock() - ago
         came = self._local is None or now - self._local >= RECENT
         self._local = now
         if came and not self._looking:
@@ -129,6 +133,8 @@ class Gate:
         if type(number) is not int or not 0 <= number <= 4 or (number in self.buttons) == bool(down):
             return
         if down:
+            if not self._desk.placed:           # it would press what lies under the pointer from before
+                return
             self._there()
         (self.buttons.append if down else self.buttons.remove)(number)
         self._desk.button(number, bool(down))
@@ -137,7 +143,7 @@ class Gate:
         unit = {"px": 1 / PIXELS, "line": 1 / LINES, "page": PAGE}.get(message.get("unit"))
         for axis, name in ((0, "dy"), (1, "dx")):
             delta = _number(message.get(name))
-            if not unit or not delta:
+            if not unit or not delta or not self._desk.placed:
                 continue
             rest = self._rest[axis] if self._rest[axis] * delta > 0 else 0.0        # the other way starts afresh
             total = min(NOTCHES, max(-NOTCHES, rest + delta * unit))
@@ -200,6 +206,7 @@ class Gate:
             self._desk.clip_set(text)
             with _Lifted(self):
                 self._press(EVDEV["KeyV"], [EVDEV["ControlLeft"]])
+                self._desk.pasted()             # else the next text is what this Ctrl+V gets
 
     def _copy(self, message: dict) -> None:
         """What lies in the clipboard. It presses no Ctrl+C: in a terminal that would end the program."""

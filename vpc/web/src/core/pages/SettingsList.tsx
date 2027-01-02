@@ -2,11 +2,14 @@ import { absent } from '../act/texts.ts';
 import { Row, Section } from '../kit/Rows.tsx';
 import { Screen } from '../kit/Screen.tsx';
 import { APP_NAME } from '../name.ts';
+import { newBuild } from '../shell/newBuild.ts';
 import { GROUPS } from '../shell/tabs.tsx';
 import { getAreas } from '../state/app.ts';
 import { useLinkState, usePc } from '../state/hooks.ts';
 import { go } from '../state/nav.ts';
+import { useSize } from '../state/size.ts';
 import { serves } from '../system.ts';
+import { awayText } from './Away.tsx';
 import css from './pages.module.css';
 
 /** The pages of the core itself, at the end of the list. */
@@ -34,8 +37,12 @@ export function SettingsList({ selected }: { selected?: string }) {
       </Section>
     );
   };
+  const phone = useSize() === 'phone';
+  const fresh = Boolean(newBuild.use());
   return (
     <Screen wide>
+      {/* On a phone the values at the side are all there is to see, and they are from before. A computer says it at its foot. */}
+      {phone && state === 'offline' && <p className={css.since}>{awayText(pc.name, session, fresh)}</p>}
       <div className={css.groups}>
         <div>{GROUPS.slice(0, 2).map(group)}</div>
         <div>

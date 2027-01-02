@@ -56,6 +56,16 @@ describe('the page Printers', () => {
     expect(screen.getByText('Add a printer on the live screen.')).toBeTruthy();
   });
 
+  it('offers no live screen on a PC that has none, and says how to add one', async () => {
+    const first = renderArea(<PrintersPage />, { pages: ['printers'], topics: { printers: { rows: [] } } });
+    expect(await screen.findByText('Add it at mercy itself, or with a terminal: sudo lpadmin …')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Open the live screen' })).toBeNull();
+    first.unmount();
+    renderArea(<PrintersPage />, { system: 'windows', pages: ['printers'], topics: { printers: { rows } } });
+    expect(await screen.findByText('Add a printer at mercy itself.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Open the live screen' })).toBeNull();
+  });
+
   it('prints a file that he picked from the PC', async () => {
     const view = show();
     await click((await screen.findAllByRole('button', { name: 'Print a file' }))[0]);

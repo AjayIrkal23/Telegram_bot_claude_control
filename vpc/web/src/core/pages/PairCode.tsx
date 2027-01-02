@@ -23,12 +23,18 @@ export function PairCode({ link, help }: { link: Link; help: ReactNode }) {
     // A clock that is wrong on this device must not hide a code that is good.
     setCode({ text: groupCode(answer.code.replace(/[\s-]/g, '')), until: until > Date.now() && until < Date.now() + VALID_MS ? until : Date.now() + VALID_MS });
   };
-  const copy = () => navigator.clipboard.writeText(code!.text).then(
-    () => toast('Code copied'), () => toast('Copying is not allowed here. Select the code and copy it.', 'warn'));
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(code!.text);          // some browsers have no clipboard at all
+      toast('Code copied');
+    } catch {
+      toast('Copying is not allowed here. Select the code and copy it.', 'warn');
+    }
+  };
   if (!code || left <= 0) {
     return (
-      <div className={css.code}>
-        <p>{code ? 'That code is over.' : help}</p>
+      <div className={css.before}>
+        <p>{code ?'That code is over.' : help}</p>
         <Button kind="primary" wide onClick={show}>Show code</Button>
       </div>
     );

@@ -4,6 +4,7 @@ goes on without vpc-root and is found again. It lives a little longer than its c
 import json
 import os
 import re
+import select
 import signal
 import subprocess
 import sys
@@ -15,7 +16,7 @@ if __package__ in (None, ""):               # started as a file: import from the
 from vpc.common.protocol import VpcError  # noqa: E402
 from vpc.root.runner import ENV, program  # noqa: E402
 
-OUTPUT_MAX = 32 << 20                       # the folder lies in memory: no command may fill it
+OUTPUT_MAX = 32 << 20                       # the folder (/run) lies in memory: no command may fill it
 
 
 def main(folder: Path, job_id: str) -> int:
@@ -33,14 +34,24 @@ def main(folder: Path, job_id: str) -> int:
             path = argv[0] if note.get("worker") and os.geteuid() != 0 else program(argv[0])
             child = subprocess.Popen([path, *argv[1:]], env={**ENV, **note["env"]}, cwd="/", stdin=subprocess.DEVNULL,
                                      stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-            while data := child.stdout.read1(65536):
+            while True:
+                over = child.poll() is not None
+                if not select.select([child.stdout], [], [], 1)[0]:
+                    if over:                # what it left in the background may hold its output open for ever
+                        break
+                    continue
+                if not (data := os.read(child.stdout.fileno(), 65536)):
+                    break
                 out.write(data[:left])
                 left -= len(data[:left])
             rc = child.wait()
         except (OSError, VpcError) as error:
             if child:
                 child.kill()
-            out.write(f"{getattr(error, 'msg', None) or error.strerror}\n".encode())
+            try:
+                out.write(f"{getattr(error, 'msg', None) or error.strerror}\n".encode())
+            except OSError:
+                pass                                        # full: how it ended still has to be written
             rc = 127
     done = base.with_suffix(".tmp")
     done.write_text(str(rc if rc >= 0 else 128 - rc))

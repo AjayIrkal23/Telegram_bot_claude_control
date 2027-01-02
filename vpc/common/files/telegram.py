@@ -1,8 +1,9 @@
 """Files over Telegram's Bot API: fetch one, post an album (contracts 22.4, 22.5). Standard library only.
 
 The token stands in the address of every request, and urllib and http.client keep that address in their errors. So none
-of them leaves `_request`, also not as the cause of another one, and nothing here writes a log."""
+of them leaves `_request`, also not as the cause of another one, and the only line in a log names the class of one."""
 import json
+import logging
 import os
 import secrets
 import stat
@@ -33,7 +34,7 @@ def _request(token: str, kind: str, what: str, wait: float, body: bytes | None =
         request = urllib.request.Request(f"{API}{kind}/bot{token}/{what}", body, {"Content-Type": form} if body else {})
         with urllib.request.urlopen(request, timeout=STALL if body is None else wait) as answer:
             length = answer.headers.get("Content-Length")
-            while piece := answer.read(65536):
+            while piece := answer.read1(65536):      # read() would wait for all of them, past the time
                 data += piece
                 if len(data) > IN or time.monotonic() > until:
                     why = "too much" if len(data) > IN else "too slow"
@@ -49,10 +50,18 @@ def _request(token: str, kind: str, what: str, wait: float, body: bytes | None =
         why = type(reason if isinstance(reason, Exception) else error).__name__
     if refusal is not None:
         with suppress(Exception):
-            data += refusal.read(65536)
+            while len(data) < 65536 and time.monotonic() < until and (piece := refusal.read1(65536)):
+                data += piece
         refusal.close()
         return refusal.code, bytes(data)
-    raise Trouble(LARGE if why == "too much" else f"The line to Telegram broke ({why}).")
+    if why == "too much":
+        raise Trouble(LARGE)
+    if why not in ("too slow", "cut off"):      # a class of Python, some in small letters: for the journal, not him
+        logging.getLogger("vpc.files").warning("Telegram: %s", why)
+        if why == "TimeoutError":
+            raise Trouble("Telegram did not answer in time.")
+        raise Trouble("The line to Telegram broke.")
+    raise Trouble(f"The line to Telegram broke ({why}).")
 
 
 def _call(token: str, method: str, body: bytes, form: str = "application/json", wait: float = STALL):

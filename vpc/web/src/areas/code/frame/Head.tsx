@@ -1,28 +1,33 @@
 import { IconChevronDown, IconChevronLeft, IconDots, IconLayoutColumns, IconLayoutSidebar, IconSearch, IconTerminal2 } from '@tabler/icons-react';
 import { Button, useSystem } from '../../../core/index.ts';
 import { back } from '../../../core/state/nav.ts';
+import { FileName } from '../../../core/kit/FileName.tsx';
 import { useBell } from '../work/bell.ts';
 import type { Work } from '../types/page.ts';
 import css from './bars.module.css';
-import { stateOf } from './Status.tsx';
+import { useSaid } from './Status.tsx';
 import { Tabs } from './Tabs.tsx';
 
 type HeadProps = { work: Work; onSave: () => unknown; onFind: () => void };
+
+/** A difference of another file stands in the place of the text: the head is not about the file underneath, and offers nothing for it. */
+const awayIn = ({ diff, desk }: Work): boolean => Boolean(diff && diff.path !== desk.current?.path);
 
 /** On a phone: which file it is and whether it is saved. The name opens everything of the project. */
 export function PhoneHead({ work, onSave, onFind }: HeadProps) {
   const { desk, ask, project } = work;
   const { path, root } = useSystem();
-  const { current: file } = desk;
-  const says = file?.phase === 'open' ? stateOf(desk, file) : null;
+  const away = awayIn(work);
+  const file = away ? null : desk.current;
+  const says = useSaid(desk, file);
   const open = file?.phase === 'open';
   // "Saved" alone says nothing new on a phone; there the folder stands instead.
-  const under = says && (says.bad || file!.dirty || file!.saving || !file!.canWrite) ? says.text : file ? path.name(path.folder(file.path)) : 'No file is open';
+  const under = says && (says.bad || file!.dirty || file!.saving || !file!.canWrite) ? says.text : file ? path.name(path.folder(file.path)) : away ? 'Changes' : desk.arriving ? 'Opening' : 'No file is open';
   return (
     <header className={css.head}>
       <Button kind="plain" icon={IconChevronLeft} label="Back" onClick={back} />
       <button type="button" className={css.what} aria-label={`${file ? path.name(file.path) : project?.name ?? 'Code'}: files, search and changes`} onClick={() => ask({ kind: 'side' })}>
-        <span className={css.which}><b data-cut>{file ? path.name(file.path) : project?.name ?? 'Code'}</b>{file?.root && <span className={css.asRoot}>{root}</span>}<IconChevronDown size={16} stroke={2} aria-hidden="true" /></span>
+        <span className={css.which}><b data-cut>{file ? <FileName name={path.name(file.path)} /> : project?.name ?? 'Code'}</b>{file?.root && <span className={css.asRoot}>{root}</span>}<IconChevronDown size={16} stroke={2} aria-hidden="true" /></span>
         <small data-cut data-bad={says?.bad || undefined} role="status">{under}</small>
       </button>
       {open && <Button kind="plain" icon={IconSearch} label="Find in this file" onClick={onFind} />}
@@ -38,11 +43,12 @@ export function WideHead({ work, onSave, onFind, onSide, onTerminal, terminal }:
   const words = useSystem();
   const { current: file, second } = desk;
   useBell(desk.bell);
-  const open = file?.phase === 'open';
+  const away = awayIn(work);
+  const open = !away && file?.phase === 'open';
   return (
     <header className={css.head}>
-      <Button kind="plain" icon={IconLayoutSidebar} label="Files, search and changes" pressed={room === 'wide' ? desk.kept.side : undefined} onClick={onSide} />
-      <Tabs desk={desk} ask={ask} />
+      <Button kind="plain" icon={IconLayoutSidebar} label="Files, search and changes" pressed={room === 'wide' && work.project ? desk.kept.side : undefined} onClick={onSide} />
+      <Tabs desk={desk} ask={ask} away={away} onShown={() => work.setDiff(null)} />
       <span className={css.grow} />
       {second && <Button kind="plain" icon={IconLayoutColumns} label="One file again" onClick={desk.endBeside} />}
       {open && <Button kind="plain" icon={IconSearch} label="Find in this file, Ctrl F" onClick={onFind} />}

@@ -6,9 +6,9 @@ import * as hands from './checks/hands.mjs';
 import * as keeping from './checks/keeping.mjs';
 import { result, say } from './checks/window.mjs';
 
-const { keyboard, quick, oddEnds, finger, changed, above } = hands;
-const { place, large, drafts, lock, later, terminal } = keeping;
-const PARTS = { keyboard, quick, oddEnds, finger, changed, above, place, large, drafts, lock, later, terminal };
+const { keyboard, quick, oddEnds, finger, changed, expression, deep, above } = hands;
+const { place, difference, large, drafts, lock, later, terminal } = keeping;
+const PARTS = { keyboard, quick, oddEnds, finger, changed, expression, deep, above, place, difference, large, drafts, lock, later, terminal };
 const wanted = process.argv.slice(2);
 await withBuild(['code', 'terminal'], async (dist) => {
   for (const [name, part] of Object.entries(PARTS)) {

@@ -14,6 +14,13 @@ export function find(lines: string[], query: string, exact: boolean): Found[] {
   return found;
 }
 
+/** Where the history stands sideways for a hit from `start` to `end`: at its left edge if the hit fits there, where it is if the hit shows, else just so far. */
+export function aside(now: number, width: number, start: number, end: number): number {
+  if (end <= width) return 0;
+  if (start >= now && end <= now + width) return now;
+  return Math.max(0, Math.min(start, end - width));
+}
+
 /** Programs that wait for a command. While another one runs in front, the last line is no prompt. */
 export const SHELLS = new Set(['zsh', 'bash', 'sh', 'dash', 'fish']);
 

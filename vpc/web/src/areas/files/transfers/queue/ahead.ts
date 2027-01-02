@@ -8,9 +8,11 @@ import { taken } from './taken.ts';
 /**
  * An address works for twelve hours, also after the idle lock (contracts 22.6), and asking for one does not put that lock off. So the page asks for those of all
  * files as soon as he has chosen them, and not when their turn comes: then a queue of hours goes on after the PC has locked itself. The PC keeps 8,192 for
- * everybody (`TOKENS` in `vpc/agent/transfer.py`).
+ * everybody (`TOKENS` in `vpc/agent/transfer.py`). As root an address is good once, and vpc-root keeps 200 for everybody (`MAX` in `vpc/root/tickets.py`), so
+ * fewer are asked for there.
  */
 export const AHEAD = 3000;
+export const ROOT_AHEAD = 150;
 const SIDE_BY_SIDE = 8;
 
 type Answer = { url: string; offset: number; id: string };
@@ -32,12 +34,11 @@ export const known = ({ url, offset, id }: Answer): Partial<Item> => ({ address:
 const refused = new Set<number>();
 export const askAgain = (ids: number[]): void => ids.forEach((id) => refused.delete(id));
 
-/** As root an address is good only while the PC is unlocked, and vpc-root keeps few: there each file asks when its turn comes. */
 const wants = (item: Item, pc: string): boolean =>
-  item.pc === pc && !item.root && !item.address && (item.state === 'waits' || item.state === 'paused') && !refused.has(item.id) && getBatch(item.batch)?.state === 'open';
+  item.pc === pc && !item.address && (item.state === 'waits' || item.state === 'paused') && !refused.has(item.id) && getBatch(item.batch)?.state === 'open';
 
 const asks = new Set<string>();
-/** Asks for the addresses of all files that wait for this PC, in their order, until all have one or there are `AHEAD`. A PC that is locked is waited for. */
+/** Asks for the addresses of all files that wait for this PC, in their order, until all have one or there are as many as the PC keeps. A PC that is locked is waited for. */
 export async function askAhead(pc: string): Promise<void> {
   if (asks.has(pc)) return;
   asks.add(pc);
@@ -45,7 +46,10 @@ export async function askAhead(pc: string): Promise<void> {
   const next = (): Item[] => {
     const { items } = queue.get();
     const some = items.filter((item) => wants(item, pc));
-    return some.length ? some.slice(0, Math.max(0, Math.min(SIDE_BY_SIDE, AHEAD - items.filter((item) => item.pc === pc && outlivesLock(item)).length))) : [];
+    if (!some.length) return [];
+    const held = (root: boolean) => items.filter((item) => item.pc === pc && item.root === root && outlivesLock(item)).length;
+    let [user, root] = [AHEAD - held(false), ROOT_AHEAD - held(true)];
+    return some.filter((item) => (item.root ? (root -= 1) : (user -= 1)) >= 0).slice(0, SIDE_BY_SIDE);
   };
   try {
     for (let some = next(); some.length; some = next()) {

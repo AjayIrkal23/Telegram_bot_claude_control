@@ -25,6 +25,7 @@ SETTLE = 12                                 # seconds in which NetworkManager co
 CERTS = "/root/.cert/nm-openvpn"            # where its OpenVPN plugin leaves the keys of an imported file
 MEMORY = "/run/NetworkManager/system-connections"
 IMPORTED = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,31}")
+TAGS = "ca|cert|key|pkcs12|secret|tls-auth|tls-crypt|tls-crypt-v2|extra-certs|crl-verify"    # what it knows inline
 
 
 class Failed(Exception):
@@ -34,7 +35,9 @@ class Failed(Exception):
 def _out(run, argv: list[str]) -> str:
     rc, out, err = run(argv, timeout=25)
     if rc != 0:
-        raise Failed(((err or out).strip().splitlines() or [f"{argv[0]} ended with {rc}"])[-1])
+        why = nmcli.why(err or out, f"{argv[0]} ended with {rc}")
+        # this goes into the journal of the timer, where the line keeps its word
+        raise Failed(f"Error: {why}" if f"Error: {why}" in (err or out) else why)
     return out
 
 
@@ -92,8 +95,12 @@ def gone(run, word: str, sleep=time.sleep) -> None:
 
 
 def certificates(name: str) -> list[str]:
-    """The files that importing <name>.ovpn has left. name: one that vpn.py has let through, nothing else."""
-    return glob(f"{CERTS}/{escape(name)}-*.pem") if IMPORTED.fullmatch(name) else []
+    """The files that importing <name>.ovpn has left. name: one that vpn.py has let through, nothing else.
+    The plugin calls them <name>-<tag in the file>.pem. The tag counts too, or `office` would take `office-2`'s."""
+    if not IMPORTED.fullmatch(name):
+        return []
+    own = re.compile(rf"{re.escape(name)}-(?:{TAGS})\.pem")
+    return [path for path in glob(f"{CERTS}/{escape(name)}-*.pem") if own.fullmatch(os.path.basename(path))]
 
 
 def main(argv: list[str]) -> int:

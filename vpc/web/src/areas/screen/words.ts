@@ -1,4 +1,4 @@
-import { useSystem } from '../../core/index.ts';
+import { inTelegram, useSystem } from '../../core/index.ts';
 import type { Over } from './types/view.ts';
 
 /** Keys as he reads them. The name of the Super key belongs to the system of the PC; everything else is the same on every keyboard. */
@@ -33,7 +33,7 @@ export function overText(over: Over, pc: string, text: string): string {
     case 'app_locked': return `${pc} is locked.`;
     case 'logout': return text || `Nobody is logged in at ${pc}, so there is no desktop.`;
     case 'monitor_gone': return text || 'This monitor is not connected any more.';
-    case 'no_codec': return 'This app cannot show the screen here. Open in a browser.';
+    case 'no_codec': return inTelegram ? 'This app cannot show the screen here. Open in a browser.' : 'This browser cannot show the live screen. Try Chrome or Edge.';
     case 'stopped': return text || 'The picture has stopped.';
     case 'refused': return text || `${pc} could not open this screen.`;
   }

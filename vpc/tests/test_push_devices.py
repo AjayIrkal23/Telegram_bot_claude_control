@@ -78,10 +78,13 @@ async def test_what_a_pc_does_not_tell_is_not_offered(lab, monkeypatch, tmp_path
         assert [one["kind"] for one in (await who.act("push.get"))["result"]["all"]] == ALL  # no forward: colleagues
         await refused(who.act("push.set", {"kinds": ["forward"]}), "bad_args")
     (tmp_path / "pcs.json").write_text('[{"name": "mercy"}]')
-    monkeypatch.setattr("vpc.root.push.subs.PCS", tmp_path / "pcs.json")
+    monkeypatch.setattr("vpc.common.pcs.COPY", tmp_path / "pcs.json")
     async with world(lab) as (it, _):
         who = await it.ready(tg=False)
         assert "away" not in [one["kind"] for one in (await who.act("push.get"))["result"]["all"]]
+        # a PC joins while vpc-root runs
+        (tmp_path / "pcs.json").write_text('[{"name": "mercy"}, {"name": "lab", "host": "pc-lab.example.org"}]')
+        assert "away" in [one["kind"] for one in (await who.act("push.get"))["result"]["all"]]
 
 
 @scenario

@@ -57,5 +57,3 @@ export function pickedDrop(data: DataTransfer): Promise<Picked> {
     return picked;
   })();
 }
-
-export const sizeOf = ({ files }: Picked): number => files.reduce((sum, { file }) => sum + file.size, 0);

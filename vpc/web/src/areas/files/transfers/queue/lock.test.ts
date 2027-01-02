@@ -5,7 +5,7 @@ import { goesOf } from '../lib/goes.ts';
 import { summarize } from '../lib/summary.ts';
 import { file, line, type Disk } from '../testing/disk.ts';
 import { ids, items, pcs, send, settle, states, withQueue } from '../testing/queue.ts';
-import { AHEAD } from './ahead.ts';
+import { AHEAD, ROOT_AHEAD } from './ahead.ts';
 import * as control from './control.ts';
 import { queue } from './store.ts';
 
@@ -82,22 +82,79 @@ describe('the PC locks itself in the middle of a queue', () => {
     expect(count('done')).toBe(20);
   });
 
-  it('as root none goes on, and none is asked for before its turn: such an address dies with the lock', async () => {
+  it('as root too: the addresses are asked for when he chooses the files, and all of them go on', async () => {
     let let_go!: () => void;
     line.hold = new Promise((done) => { let_go = done; });
     send(many(6), { root: true });
     await settle();
-    expect(mercy.of('rfiles.upload')).toHaveLength(2);
+    expect(mercy.of('rfiles.upload')).toHaveLength(6);
     lock();
-    mercy.forget();
+    expect(strip()!.note).toMatch(/^f0000, /);                                // nothing to say about the lock
     line.hold = null;
     let_go();
-    await settle(40_000);
-    expect([count('done'), count('locked'), count('waits')]).toEqual([0, 2, 4]);
+    await allOfIt();
+    expect([count('done'), mercy.files.size, mercy.of('rfiles.upload').length]).toEqual([6, 6, 6]);
+  });
+
+  it('as root none gets through after a lock that somebody asked for, and all go on after the unlock', async () => {
+    let let_go!: () => void;
+    line.hold = new Promise((done) => { let_go = done; });
+    send(many(6), { root: true });
+    await settle();
+    lock();
+    mercy.forget();                                                           // Lock ends every address
+    line.hold = null;
+    let_go();
+    // two at a time find their address dead and pause before they ask again: each pause starts after real work, so the
+    // clock is moved step by step
+    for (let i = 0; i < 12; i += 1) await settle(1000);
+    expect([count('done'), count('locked') + count('waits')]).toEqual([0, 6]);
     expect(strip()!.note).toMatch(/^Waits at 0 % until mercy is unlocked/);
     unlock();
     for (let i = 0; i < 6; i += 1) await settle(1000);
     expect(count('done')).toBe(6);
+  });
+});
+
+describe('a file for the root service', () => {
+  it('is asked for no further ahead than vpc-root has room for', async () => {
+    let let_go!: () => void;
+    line.hold = new Promise((done) => { let_go = done; });
+    send(many(ROOT_AHEAD + 10), { root: true });
+    await settle();
+    expect(ROOT_AHEAD).toBeLessThan(200);                                     // `MAX` in vpc/root/tickets.py
+    expect(mercy.of('rfiles.upload')).toHaveLength(ROOT_AHEAD);
+    line.hold = null;
+    let_go();
+    await allOfIt();
+    expect(mercy.files.size).toBe(ROOT_AHEAD + 10);
+  }, 60_000);
+
+  it('takes a new address for each request, because there each is good once', async () => {
+    const taken = vi.spyOn(mercy, 'take')
+      .mockResolvedValueOnce({ status: 200, response: { offset: 10 } })       // all there, and not yet counted
+      .mockResolvedValueOnce({ status: 200, response: { saved: '/d/f0000', checked: true } });
+    send(many(1), { root: true });
+    await settle();
+    expect(count('done')).toBe(1);
+    expect(new Set(taken.mock.calls.map(([url]) => url.split('?')[0])).size).toBe(2);
+  });
+
+  it('asks once more when vpc-root had let its address go', async () => {
+    vi.spyOn(mercy, 'take').mockResolvedValueOnce({ status: 400, response: { ok: false, code: 'not_found', msg: 'That took too long. Open it again.', extra: {} } });
+    send(many(1), { root: true });
+    await settle();
+    await settle(1000);
+    expect([count('done'), mercy.of('rfiles.upload').length]).toEqual([1, 2]);
+  });
+
+  it('that he stops is deleted on the PC, when something of it is there', async () => {
+    line.hold = new Promise(() => {});
+    send(many(3), { root: true });
+    await settle();
+    control.stop(ids());
+    await settle();
+    expect(mercy.of('transfers.cancel')).toHaveLength(2);
   });
 });
 

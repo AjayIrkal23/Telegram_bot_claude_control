@@ -25,6 +25,11 @@
   font-size: var(--size-row);
 }
 
+/* No "Clear" stands beside an empty field: its hint has that room. */
+.search input:placeholder-shown {
+  padding-right: var(--space-12);
+}
+
 .search input:focus-visible {
   border-color: var(--text);
   outline: none;

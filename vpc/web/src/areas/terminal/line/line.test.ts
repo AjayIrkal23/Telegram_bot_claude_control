@@ -118,6 +118,25 @@ it('ends when the unlock ends, and comes back with the next one', async () => {
   expect(line.get().phase).toBe('locked');
 });
 
+it('keeps the reason that the PC gives, until it is open or the PC is away', async () => {
+  const line = made();
+  tickets = [async () => { throw new VpcError('refused', 'tmux is not installed.'); }];
+  line.allow(true, false);
+  await vi.advanceTimersByTimeAsync(0);
+  expect(line.get()).toMatchObject({ phase: 'away', why: 'tmux is not installed.' });
+  await vi.advanceTimersByTimeAsync(400);
+  wires[0].say({ t: 'error', code: 'busy', msg: 'Too many pages show it.' });
+  wires[0].breaks();
+  expect(line.get().why).toBe('Too many pages show it.');
+  await vi.advanceTimersByTimeAsync(800);
+  wires[1].say({ t: 'ok', id: 't1', title: 'build', root: false });
+  expect(line.get()).toMatchObject({ phase: 'open', why: undefined });
+  tickets = [async () => { throw new VpcError('offline', 'x'); }];
+  wires[1].breaks();
+  await vi.advanceTimersByTimeAsync(400);
+  expect(line.get()).toMatchObject({ phase: 'away', why: undefined });      // the page says that by itself
+});
+
 it('knows how it ended', async () => {
   const failed = made();
   (await open(failed)).say({ t: 'exit', status: 3 });
@@ -130,6 +149,11 @@ it('knows how it ended', async () => {
   wire.say({ t: 'exit', status: 0 });
   wire.say({ t: 'exit', status: null });
   expect(well.get()).toMatchObject({ phase: 'gone', status: 0 });
+  const killed = made();
+  const last = await open(killed);
+  last.say({ t: 'state', alternate_on: false, mouse: false, command: '', folder: '/', dead: true, status: null });
+  last.say({ t: 'exit', status: null });
+  expect(killed.get()).toMatchObject({ phase: 'ended', status: null });     // a signal ended it: no number, and it is still there
   tickets = [async () => { throw new VpcError('not_found', 'x'); }];
   const closed = made();
   closed.allow(true, false);

@@ -9,6 +9,7 @@ from ..context import VpcError
 from . import gs, windows
 
 _owners: weakref.WeakKeyDictionary = weakref.WeakKeyDictionary()      # app -> the helper that owns the selection
+_turns: weakref.WeakKeyDictionary = weakref.WeakKeyDictionary()       # app -> the lock of its copies
 HELD = "clipboard.py"
 
 
@@ -28,6 +29,9 @@ async def _hold(ctx, env: dict, text: str) -> None:
         said = await asyncio.wait_for(proc.stdout.readline(), 10)
     except (OSError, asyncio.TimeoutError):
         said = b""
+    except BaseException:                       # the page went away: nobody would ever end it
+        await programs.end(proc)
+        raise
     if said.strip() != b"ok":
         await programs.end(proc)
         raise VpcError("failed", "The clipboard did not take it.")
@@ -40,8 +44,9 @@ async def set_(ctx, args: dict) -> None:
     env = await ctx.env()
     if await windows.backend(ctx, env) == "extension":
         await windows.ask_extension(ctx, env, "SetClipboard", args["text"])
-    else:
-        await _hold(ctx, env, args["text"])
+    else:                                       # in turn: one that loses it at once could not say that it had it
+        async with _turns.setdefault(ctx.app, asyncio.Lock()):
+            await _hold(ctx, env, args["text"])
 
 
 async def teardown(app) -> None:

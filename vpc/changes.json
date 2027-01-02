@@ -1,5 +1,18 @@
 [
   {
+    "build": "2026-12-25.1",
+    "what": [
+      "Your PCs come together in one app, and you can copy files from one PC to another.",
+      "You can sign in from a browser with a name and a password; it only looks until you confirm it on your phone.",
+      "Start Claude in a project from your phone and answer it there.",
+      "Talk with the people at a PC, when it has a microphone and a speaker.",
+      "The setup, from the package file or from the script beside it, asks first, shows what it will do, and puts everything back when a step fails or you stop it.",
+      "An update is built beside the running version and takes over in one step; after a power cut in the middle the setup offers to go on or to put everything back.",
+      "The bot you use now runs until the new one takes its place, and can be brought back while no other PC uses the same bot.",
+      "Removing it leaves your other programs alone, and your PIN and devices stay unless you ask to delete them."
+    ]
+  },
+  {
     "build": "2026-12-24.1",
     "what": [
       "Your PCs in one app: the live screen with mouse and keyboard, terminals, files and every setting.",

@@ -1,0 +1,14 @@
+{
+  "src/core/kit/Button.tsx#HoldButton/button.onPointerLeave[0]": [
+    null,
+    { "pc": "mercy", "id": "vpc.web.approve", "args": { "number": "5456 7992" } },
+    { "pc": "mercy", "id": "vpc.pair.code", "args": {} }
+  ],
+  "src/core/pin/NewPin.tsx#NewPin/PinPad.onSubmit[0]": [null, { "pc": "girni", "id": "auth.pin.set", "args": {} }],
+  "src/core/pin/NewPin.tsx#NewPin/Button.onClick[0]": [{ "pc": "girni", "id": "auth.pin.set", "args": {} }],
+  "src/core/pages/Connect.tsx#ConnectPage/Button.onClick[0]": [
+    null,
+    { "pc": "mercy", "id": "vpc.audit", "args": { "limit": 8 } },
+    { "pc": "girni", "id": "vpc.audit", "args": { "limit": 8 } }
+  ]
+}

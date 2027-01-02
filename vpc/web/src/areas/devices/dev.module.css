@@ -1,34 +1,73 @@
 /* What the device pages have beside the kit. Colours, corners and times are the tokens of the core. */
+/* Rows stand at the edge of the column, so nothing here has a side padding of its own. */
 .buttons {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-8);
-  padding: var(--space-12) var(--space-16);
+  padding: var(--space-12) 0;
 }
 
 .buttons > * {
   flex: 1 1 auto;
 }
 
+/* Alone on the last line, what removes would be the widest button of all. */
+.buttons > [data-kind='danger'] {
+  flex-grow: 0;
+}
+
+/* Under a long name that wraps, the ring of the keyboard met the letters that hang below the line. */
+.plain input[type='range']:focus-visible {
+  outline-offset: -2px;
+}
+
+/* The tracks of Volume and Balance end on one edge: the same room for the figure and for Mute, which Balance leaves empty.
+   With large text on a small phone there is no room for the empty place, and the kit's own line stays. */
+@container app (min-width: 22rem) {
+  .device div:has(> div > input[type='range']) {
+    display: grid;
+    grid-template-columns: minmax(6rem, 1fr) 10ch 4.5rem;
+  }
+}
+
 .block {
   margin-top: var(--space-20);
 }
 
+/* Rows that all end in a button: on a phone a button is as high as its row, and without this they touch each other. */
+.apart,
+.near [data-card] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-8);
+}
+
 .note {
-  padding: var(--space-8) var(--space-16) 0;
+  padding: var(--space-8) 0 0;
   color: var(--hint);
   font-size: var(--size-note);
   overflow-wrap: anywhere;
 }
 
 .warn {
-  padding: var(--space-8) var(--space-16);
-  color: var(--danger);
+  padding: var(--space-8) 0;
+  color: var(--warn);
   font-size: var(--size-note);
+  overflow-wrap: anywhere;
 }
 
 .pad {
-  padding: var(--space-8) var(--space-16);
+  padding: var(--space-8) 0;
+}
+
+/* A fieldset only so that one word switches off every control of a page. Names of printers, players and programs may come without
+   a single place to break a line (HP_LaserJet_of_the_second_floor), so everything inside may break anywhere. */
+.plain {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow-wrap: anywhere;
 }
 
 .stale {
@@ -39,6 +78,7 @@
   display: block;
   width: 100%;
   height: auto;
+  margin-top: var(--space-8);
   border-radius: var(--corner-card);
 }
 
@@ -47,13 +87,6 @@
   display: grid;
   grid-column: 1 / -1;
   gap: var(--space-4);
-}
-
-.under {
-  border-radius: var(--corner-card);
-  background: var(--card-ground);
-  box-shadow: var(--card-edge);
-  backdrop-filter: var(--card-blur);
 }
 
 .form {

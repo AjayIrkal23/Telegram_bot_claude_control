@@ -48,6 +48,36 @@ async def test_downloads(w, tmp_path):
 
 
 @scenario
+async def test_what_would_break_on_the_way_is_refused_before(w, tmp_path):
+    """Once the address is given, a fault is only a download that breaks off."""
+    (tmp_path / "a").write_text("x")
+    (tmp_path / "dir").mkdir()
+    (tmp_path / "all").symlink_to("/")
+    assert await refused(w, "files.download", items=[str(tmp_path / "a"), str(tmp_path / "gone")]) == ("not_found", "gone")
+    for items in (["/"], [str(tmp_path / "all")], [str(tmp_path / "a"), "/"]):
+        answer = await w.b.req("files.download", items=items)
+        assert (answer.get("code"), answer.get("msg")) == ("refused", "Not the whole disk."), items
+
+
+@scenario
+async def test_chosen_links_bring_what_they_lead_to(w, tmp_path):
+    """As a single one does. ~/CODE_FILES of girni is a link, and a zip of two links was empty."""
+    (tmp_path / "one").write_text("1")
+    (tmp_path / "real").mkdir()
+    (tmp_path / "real/x").write_text("x")
+    (tmp_path / "real/inside").symlink_to("/etc/passwd")
+    (tmp_path / "to file").symlink_to(tmp_path / "one")
+    (tmp_path / "to folder").symlink_to(tmp_path / "real")
+    (tmp_path / "dead").symlink_to("/nowhere")
+    answer = await do(w, "files.download", items=[str(tmp_path / name) for name in ("to file", "to folder", "dead")])
+    inside = zipfile.ZipFile(io.BytesIO((await got(w, answer["url"]))[2]))
+    assert sorted(inside.namelist()) == ["one", "real/", "real/x"] and inside.read("one") == b"1"
+    assert await refused(w, "files.download", items=[str(tmp_path / "dead")] * 2) == ("not_found", "gone")
+    (tmp_path / "all").symlink_to("/")
+    assert (await refused(w, "files.download", items=[str(tmp_path / "all"), str(tmp_path / "one")]))[0] == "refused"
+
+
+@scenario
 async def test_an_upload(w, tmp_path):
     args = {"dir": str(tmp_path), "name": "x.txt", "size": 5, "mtime": 1700000000000, "overwrite": False}
     answer = await do(w, "files.upload", **args)

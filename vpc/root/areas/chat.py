@@ -1,5 +1,5 @@
-"""His yes for files in the chat (contracts 22.5): vpc.chat.files gives it, vpc.chat.close takes it back, and the agent asks
-for it with `read chat` each time.
+"""His yes for files in the chat (contracts 22.5): vpc.chat.files gives it, vpc.chat.close takes it back, and the agent
+asks for it with `read chat` each time.
 
 It lives in memory only, so a restart ends it, and Lock everything and Turn off end it at once."""
 import secrets

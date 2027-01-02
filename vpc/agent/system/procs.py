@@ -1,9 +1,10 @@
-"""The topic `procs`: the programs that run, the busiest 60 or what was searched for. Only /proc/<pid>/stat is read for
-every program at every look; the rest (procinfo) is read once for each. A command line leaves the PC masked, and only
-unlocked. With `top` only the first few come, without verdicts and commands: what the overview shows."""
+"""The topic `procs`: the programs that run, the busiest 60 or what was searched for. At a look only /proc/<pid>/stat
+is read, of a resting program not even that every time; the rest (procinfo) is kept for each. A command line leaves the
+PC masked, and only unlocked. With `top` only the first few come, without verdicts and commands: for the overview."""
 import asyncio
 import os
 import threading
+import time
 
 from ..context import VpcError
 from . import procinfo, sysfs
@@ -11,16 +12,26 @@ from .sampler import Sampler
 
 TOP, MOST = 60, 500                     # rows without and with a search
 _BRIEF = 3.9                            # seconds an answer holds for the overview: every program is read half as often
+_STILL, _AGAIN = 4.0, 5.0               # seconds: what has not run for _STILL is read again only after _AGAIN
 _TICKS = os.sysconf("SC_CLK_TCK")
 _PAGE = os.sysconf("SC_PAGE_SIZE")
 _SORTS = {"cpu": lambda row: (-row["cpu"], -row["rss"], row["pid"]), "mem": lambda row: (-row["rss"], row["pid"]),
           "name": lambda row: (row["name"].lower(), row["pid"])}
 _lock = threading.Lock()                # one collection at a time: the two kinds of viewers read in two threads
+_seen: dict[int, tuple] = {}            # pid -> (stat, when it was read, when it was last seen to have run)
 
 
 def forget() -> None:
     """For tests."""
+    global _seen
+    _seen = {}
     procinfo.forget()
+
+
+def reread(pid: int) -> None:
+    """After an action on a program: it counts as one that just ran, so the next look reads it and shows the change."""
+    if old := _seen.get(pid):
+        _seen[pid] = (old[0], old[1], old[1])
 
 
 def _stat(pid: str):
@@ -39,23 +50,40 @@ def _stat(pid: str):
         return None
 
 
-def _take() -> dict:
-    found = {int(pid): _stat(pid) for pid in os.listdir(sysfs.PROC) if pid.isdigit()}
-    return {pid: stat for pid, stat in found.items() if stat}
+def _take(now: float) -> dict:
+    """pid -> (stat, when it was read, when it last ran). The kernel writing /proc/<pid>/stat is what this page costs,
+    and most programs only wait: one that has not run for a while keeps its last reading for a few seconds. A new one is
+    read at once; one that wakes up shows at the latest at the first look after _AGAIN."""
+    global _seen
+    found = {}
+    for name in os.listdir(sysfs.PROC):
+        if not name.isdigit():
+            continue
+        pid = int(name)
+        old = _seen.get(pid)
+        if old and old[1] - old[2] >= _STILL and now - old[1] < _AGAIN:
+            found[pid] = old
+        elif stat := _stat(name):
+            same = old and (old[0][0], old[0][2], old[0][4]) == (stat[0], stat[2], stat[4])     # name, ticks, start
+            found[pid] = (stat, now, old[2] if same else now)
+    _seen = found
+    return found
 
 
-def _busy(before: dict, now: dict, seconds: float) -> dict:
-    """pid -> (stat, share of one core in per cent, as `top` counts it)."""
+def _busy(before: dict, now: dict, _seconds: float) -> dict:
+    """pid -> (stat, share of one core in per cent, as `top` counts it), over the time since it was read before."""
     out = {}
-    for pid, stat in now.items():
+    for pid, (stat, at, _) in now.items():
         old = before.get(pid)
-        ticks = stat[2] - old[2] if old and old[4] == stat[4] else 0
-        out[pid] = (stat, round(max(ticks, 0) / _TICKS / seconds * 100, 1))
+        share = 0.0
+        if old and old[0][4] == stat[4] and at > old[1]:
+            share = max(stat[2] - old[0][2], 0) / _TICKS / (at - old[1]) * 100
+        out[pid] = (stat, round(share, 1))
     return out
 
 
-def sampler(clock=None, sleep=None) -> Sampler:
-    return Sampler(_take, _busy, **({"clock": clock, "sleep": sleep} if clock else {}))
+def sampler(clock=time.monotonic, sleep=time.sleep) -> Sampler:
+    return Sampler(lambda: _take(clock()), _busy, clock=clock, sleep=sleep)
 
 
 SAMPLER = sampler()
@@ -71,6 +99,11 @@ def _ancestors(chosen: list[dict], every: dict) -> list[int]:
             add.append(parent)
             parent = every[parent][0][1]
     return add
+
+
+def fits(row: dict, q: str) -> bool:
+    """The page narrows its last list by the same rule while this one reads: web/src/areas/system/fits.ts."""
+    return any(q.lower() in str(row.get(field, "")).lower() for field in ("name", "user", "pid", "cmd"))
 
 
 def collect(sort: str, q: str, tree: bool, top: int, unlocked: bool, pc: str) -> tuple[int, list[dict]]:
@@ -98,10 +131,9 @@ def collect(sort: str, q: str, tree: bool, top: int, unlocked: bool, pc: str) ->
         else:
             rows = [row(pid) for pid in every]
             if q:
-                needle = q.lower()
-                rows = [r for r in rows
-                        if any(needle in str(r.get(f, "")).lower() for f in ("name", "user", "pid", "cmd"))]
-            rows = sorted(rows, key=_SORTS[sort])[:MOST if q and not top else most]
+                rows = [r for r in rows if fits(r, q)]
+            # the program with exactly this number first: the process sheet asks by it whether it has ended
+            rows = sorted(rows, key=lambda r: (str(r["pid"]) != q, *_SORTS[sort](r)))[:MOST if q and not top else most]
         if not top:
             if tree:
                 rows += [row(pid) for pid in _ancestors(rows, every)]
@@ -112,8 +144,8 @@ def collect(sort: str, q: str, tree: bool, top: int, unlocked: bool, pc: str) ->
 
 def _args(args: dict) -> tuple[str, str, bool, int]:
     sort, q, tree, top = args.get("sort", "cpu"), args.get("q", ""), args.get("tree", False), args.get("top", 0)
-    if sort not in _SORTS or not isinstance(q, str) or len(q) > 100 or not isinstance(tree, bool) \
-            or not isinstance(top, int) or not 0 <= top <= TOP:
+    if not isinstance(sort, str) or sort not in _SORTS or not isinstance(q, str) or len(q) > 100 \
+            or not isinstance(tree, bool) or not isinstance(top, int) or not 0 <= top <= TOP:
         raise VpcError("bad_args", "sort is cpu, mem or name; q a short text; tree true or false; top up to 60.")
     return sort, q, tree, top
 

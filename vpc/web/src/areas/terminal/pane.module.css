@@ -4,9 +4,12 @@
   min-height: 0;
 }
 
-.pane {
-  --frame: 3px;
+/* One that is hidden takes no room: its box is as high as the whole place, and the one in front would stand below it. */
+.scope:has(> .pane[hidden]) {
+  display: none;
+}
 
+.pane {
   position: absolute;
   inset: 0;
   display: flex;
@@ -38,32 +41,55 @@
   visibility: visible;
 }
 
-/* The picture in the frame that says whose it is */
+/* The picture, from edge to edge */
 .picture {
   position: relative;
+  display: flex;
   flex: 1;
+  flex-direction: column;
   min-height: 0;
   margin: 0 0 var(--space-4);
-  border: var(--frame) solid var(--line);
 }
 
 /* xterm.js paints its own ground: where no whole letter fits any more, the same one has to be. Until a new size has reached the PC its picture is larger. */
 .ground {
-  position: absolute;
-  inset: 0;
+  position: relative;
+  isolation: isolate;                    /* xterm numbers its layers: what stands over the picture stays over them */
+  flex: 1;
+  min-height: 0;
   overflow: hidden;
   background: var(--term-ground, black);
 }
 
+/* Under the history, and of one that is closed: a keyboard and a screen reader find nothing there either. */
+.ground[data-under] {
+  visibility: hidden;
+}
+
+/* Until a new size has reached xterm (a drag, a keyboard that comes up) its picture can be higher than the box: then the top goes
+   out of sight and the line with the prompt stays. While it fits it stands at the top, by the filling below it. */
 .host {
   position: absolute;
-  inset: var(--space-4);
+  inset: 0 var(--space-8);
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
   touch-action: none;
   -webkit-touch-callout: none;
 }
 
+.host::after {
+  flex: 1 0 0;
+  content: '';
+}
+
 .host[data-old] {
   opacity: 0.6;
+}
+
+/* xterm draws faint text at half strength, 3:1 in light. Text of its own colour is left; the desktop's canvas cannot be reached. */
+.host :global(.xterm-rows .xterm-dim:not([class*='xterm-fg'], [class*='xterm-bg'], [style*='color'])) {
+  color: color-mix(in srgb, var(--term-text) 70%, var(--term-ground)) !important;
 }
 
 .typing {
@@ -75,21 +101,20 @@
   display: none;
 }
 
-.row {
-  display: flex;
-  align-items: center;
-  min-width: 0;
+/* Nothing of it goes to the PC now. */
+.typing[aria-disabled] {
+  opacity: 0.45;
 }
 
-.row > :last-child {
-  flex: 1;
+/* Where the command line stands, as high as it is: the keys below keep the whole width, and the picture keeps its size. */
+.modes {
+  display: flex;
+  padding: var(--space-4) var(--space-8) 0;
 }
 
 .mode {
-  flex: none;
   min-width: var(--target);
   min-height: var(--target);
-  margin-left: var(--space-8);
   padding: 0 var(--space-10);
   border-radius: var(--corner);
   background: var(--tint);

@@ -13,14 +13,18 @@ gi.require_version("Gdk", "3.0")
 from gi.repository import Gdk, GLib, Gtk  # noqa: E402
 
 
+def _ours(owner) -> bool:
+    """Our own taking of the clipboard is announced too, and only another program may end this one. Who it is shows in
+    the window, never in the text: Gtk hands out every line end as a newline."""
+    return owner is not None and owner.get_window_type() != Gdk.WindowType.FOREIGN
+
+
 def main() -> None:
     board = Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD)
     if sys.argv[1:] == ["hold"]:
-        text = json.loads(sys.stdin.readline())["text"]
-        board.set_text(text, -1)
+        board.set_text(json.loads(sys.stdin.readline())["text"], -1)
         Gdk.Display.get_default().sync()
-        # our own taking of it is announced too: only another text ends this program
-        board.connect("owner-change", lambda *_: board.wait_for_text() == text or Gtk.main_quit())
+        board.connect("owner-change", lambda _, event: _ours(event.owner) or Gtk.main_quit())
         GLib.idle_add(lambda: print("ok", flush=True))
         Gtk.main()
         return

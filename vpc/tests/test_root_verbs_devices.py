@@ -6,7 +6,14 @@ from vpc.tests.data.root_verbs.drives import ANSWER, DISK, GET, OPEN, SNAP, STIC
 from vpc.tests.fixtures.rootlab import browser, lab, refused, scenario, telegram  # noqa: F401
 
 SECRET = {"passphrase": "Geheim & lang"}
-UNLOCK = ["udisksctl", "unlock", "--no-user-interaction", "--key-file=/dev/stdin", "--block-device=/dev/sda2"]
+
+def unlock_of(it, device: str) -> list[str]:
+    """As the user: a stick that root has opened, udisks lets him neither eject nor lock without the administrator."""
+    config = it.core.config
+    return ["/usr/sbin/runuser", "-u", config.user, "--", "/usr/bin/env", "-i", "PATH=/usr/bin",
+            f"XDG_RUNTIME_DIR=/run/user/{config.uid}", "systemd-run", "--user", "--wait", "--pipe", "--collect", "-q",
+            "sh", "-c", 'cat | udisksctl unlock --no-user-interaction --key-file=/dev/stdin --block-device="$1"',
+            "sh", device]
 
 
 def writes(it) -> list[list[str]]:
@@ -25,7 +32,16 @@ async def test_a_locked_stick_by_any_name_that_stays(lab, name, monkeypatch):
 
         monkeypatch.setattr(it.core.runner.__class__, "__call__", run)
         assert await it.verb("drive.unlock", {"id": name}, SECRET) is None
-        assert writes(it) == [UNLOCK] and given[-1] == "Geheim & lang"  # as it is: a line break would belong to it
+        # as it is: a line break would belong to it
+        assert writes(it) == [unlock_of(it, "/dev/sda2")] and given[-1] == "Geheim & lang"
+
+
+@scenario
+async def test_a_card_counts_as_removable_as_the_page_shows_it(lab):
+    """The agent offers Unlock where the media come out (`MediaRemovable`), so the verb has to take it."""
+    async with lab(answers=[ANSWER]) as it:
+        assert await it.verb("drive.unlock", {"id": "mmcblk0p1"}, SECRET) is None
+        assert writes(it) == [unlock_of(it, "/dev/mmcblk0p1")]
 
 
 @pytest.mark.parametrize(
@@ -57,7 +73,7 @@ async def test_no_passphrase(lab, secret):
 
 @scenario
 async def test_a_wrong_passphrase_is_not_repeated(lab, capfd):
-    fails = {"argv": UNLOCK, "rc": 1, "err": "Error unlocking /dev/sda2: Geheim & lang\n"}
+    fails = {"argv": ["/usr/sbin/runuser"], "rc": 1, "err": "Error unlocking /dev/sda2: Geheim & lang\n"}
     async with lab(answers=[ANSWER, fails]) as it:
         phone = await it.ready()
         error = await refused(phone.act("drive.unlock", {"id": "sda2"}, seal=phone.seal(secret=SECRET)), "failed")

@@ -1,6 +1,5 @@
-/* What stands below or beside the PCs on Home. */
-.list h2,
-.load th {
+/* The lists below or beside the PCs on Home. */
+.list h2 {
   color: var(--hint);
   font-size: var(--size-note);
   font-weight: 400;
@@ -20,6 +19,8 @@
   width: 100%;
   min-height: 44px;
   margin: -2px 0;
+  padding: var(--space-4) 0;
+  overflow-wrap: anywhere;               /* a long name takes a second line */
 }
 
 /* It says something and opens nothing. */
@@ -37,10 +38,8 @@
 }
 
 .list b {
-  overflow: hidden;
+  min-width: 0;
   font-weight: 500;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .list b[data-warn] {
@@ -52,15 +51,28 @@
   font-style: normal;
 }
 
-.list code {
+/* The name of a terminal, and where it is: on one line, else the one below the other. */
+.list li button > .what {
+  display: flex;
   flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-8);
+}
+
+.what > span {
   min-width: 0;
-  overflow: hidden;
+}
+
+.list code {
   color: var(--hint);
   font-family: var(--mono);
   font-size: var(--size-mono);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+}
+
+.what em,
+.what code:not(:last-child) {
+  margin-right: var(--space-8);
 }
 
 .list li button > span:last-child,
@@ -71,12 +83,13 @@
   font-size: var(--size-note);
 }
 
-.list li button > span[data-cut] {
-  flex: 0 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+/* The words come first: what says more about them gets the room that is left, and never less than its longest word. */
+.list li button > span.about {
+  flex: 1 1 0;
+  min-width: min-content;
+  max-width: 65%;
+  overflow-wrap: break-word;
+  text-align: right;
 }
 
 .list time {
@@ -84,13 +97,26 @@
   font-size: var(--size-mono);
 }
 
+.list small {
+  flex: none;
+  margin-left: auto;
+  color: var(--hint);
+  font-size: var(--size-note);
+}
+
+.list small + time {
+  margin-left: 0;
+}
+
 .list .job button {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);          /* else a long name widens the list */
   gap: var(--space-8);
   padding: var(--space-4) 0;
 }
 
-.list .job button > span {
+/* `li.job`: else, without a bar under it, the title is taken for the note at the end of a row and runs out of the list. */
+.list li.job button > span {
   display: flex;
   gap: var(--space-8);
   margin: 0;
@@ -103,7 +129,8 @@
   font-weight: 600;
 }
 
-.job span span {
+.job span > span {
+  flex: none;
   color: var(--hint);
   font-size: var(--size-note);
 }
@@ -114,74 +141,15 @@
   background: linear-gradient(90deg, var(--text) var(--done), var(--unlit) var(--done));
 }
 
-/* Each column ends where the picture of its PC ends, and the names of the figures stand in the first one. */
-.load {
-  display: grid;
-  width: 100%;
-}
-
-.load thead,
-.load tbody {
-  display: contents;
-}
-
-.load tr {
-  display: grid;
-  grid-template-columns: repeat(var(--pcs), minmax(0, 1fr));
-  column-gap: var(--space-16);
-}
-
-.load tr > :first-child {
-  position: absolute;
-}
-
-.load thead th {
-  display: flex;
-  justify-content: space-between;
-  padding: 0;
-}
-
-.load thead th:not(:nth-child(2)) {
-  justify-content: flex-end;
-}
-
-.load td {
-  padding: 0;
-}
-
-.load button {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-4);
-  width: 100%;
-  min-height: 44px;
-  margin: -2px 0;
-}
-
-.load td:not(:nth-child(2)) button {
-  justify-content: flex-end;
-}
-
-.load i {
-  font-family: var(--mono);
-  font-style: normal;
-  white-space: nowrap;
-}
-
-.load td[data-old] i {
-  color: var(--hint);
-}
-
-.list button:focus-visible,
-.load button:focus-visible {
+.list button:focus-visible {
   border-radius: var(--corner);
 }
 
 @media (hover: hover) {
-  .list button:hover,
-  .load button:hover {
-    color: color-mix(in srgb, var(--text) 72%, transparent);
+  .list button:hover {
+    border-radius: var(--corner);
+    background: var(--softer);
+    box-shadow: calc(-1 * var(--space-8)) 0 var(--softer), var(--space-8) 0 var(--softer);
   }
 }
 

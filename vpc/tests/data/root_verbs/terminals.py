@@ -47,6 +47,25 @@ async def types(it, term, line) -> None:
     await terminals.tmux(it.core, "send-keys", "-t", f"={term}:", "Enter")
 
 
+async def runs(it, term, name, seconds=8) -> None:
+    """Until `name` is the program in front: what is typed earlier may be taken by the shell, or lost at its start."""
+    for _ in range(int(seconds / 0.05)):
+        if any(row["id"] == term and row["command"] == name for row in await it.op("read", what="terms")):
+            return
+        await asyncio.sleep(0.05)
+    raise AssertionError(f"{name} does not run in {term}")
+
+
+async def ended(it, term, seconds=8) -> dict:
+    """The row of a terminal at the first look that finds its program ended."""
+    for _ in range(int(seconds / 0.05)):
+        row = next(row for row in await it.op("read", what="terms") if row["id"] == term)
+        if row["dead"]:
+            return row
+        await asyncio.sleep(0.05)
+    raise AssertionError(f"{term} has not ended")
+
+
 async def new(it, folder, **more) -> str:
     answer = await it.verb("term.root.new", {"folder": str(folder), **SIZE, **more})
     assert set(answer) == {"id"}
